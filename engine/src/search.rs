@@ -96,7 +96,7 @@ pub struct Searcher {
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
-    telo_tables: Vec<((bool, bool), crate::solve::Solution)>,
+    telo_tables: Vec<((bool, bool, bool), crate::solve::Solution)>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
 }
@@ -297,33 +297,54 @@ impl Searcher {
     /// Best move by the solved table: quickest win, else a draw, else the slowest loss.
     fn telo_best(&mut self, root: &Position, moves: &[Move]) -> (Move, i32) {
         use crate::solve::Value;
-        let key = (root.telo_capture, self.rules.telo_no_center_opening);
-        if !self.telo_tables.iter().any(|(k, _)| *k == key) {
-            let rules = Rules {
-                telo: if root.telo_capture {
-                    crate::rules::TeloRules::Capture
-                } else {
-                    crate::rules::TeloRules::Row
-                },
-                ..self.rules
-            };
-            self.telo_tables
-                .push((key, crate::solve::solve_with(rules)));
-        }
-        let table = &self.telo_tables.iter().find(|(k, _)| *k == key).unwrap().1;
-        let mut best = (moves[0], i32::MIN);
-        for m in moves {
-            // value of the child is from the opponent's side
-            let score = match table.value(&root.make(m)) {
-                Value::Loss(n) => WIN - 1 - n as i32,
-                Value::Draw => 0,
-                Value::Win(n) => -WIN + 1 + n as i32,
-            };
-            if score > best.1 {
-                best = (*m, score);
+        let key = (
+            root.telo_capture,
+            self.rules.telo_no_center_opening,
+            self.rules.telo_line_needs_moved,
+        );
+        let solved = self
+            .telo_tables
+            .iter()
+            .position(|(k, t)| *k == key && t.lookup(root).is_some());
+        let idx = match solved {
+            Some(i) => i,
+            None => {
+                let rules = Rules {
+                    telo: if root.telo_capture {
+                        crate::rules::TeloRules::Capture
+                    } else {
+                        crate::rules::TeloRules::Row
+                    },
+                    ..self.rules
+                };
+                // From the start position if possible (covers whole games), else from this one.
+                let start = Position::startpos(crate::geometry::Variant::Telo, root.telo_capture);
+                let mut t = crate::solve::solve_from(start, rules);
+                if t.lookup(root).is_none() {
+                    t = crate::solve::solve_from(*root, rules);
+                }
+                self.telo_tables.push((key, t));
+                self.telo_tables.len() - 1
             }
-        }
-        best
+        };
+        let table = &self.telo_tables[idx].1;
+        let scored: Vec<(Move, i32)> = moves
+            .iter()
+            .map(|m| {
+                // value of the child is from the opponent's side
+                let score = match table.value(&root.make(m)) {
+                    Value::Loss(n) => WIN - 1 - n as i32,
+                    Value::Draw => 0,
+                    Value::Win(n) => -WIN + 1 + n as i32,
+                };
+                (*m, score)
+            })
+            .collect();
+        let top = scored.iter().map(|x| x.1).max().unwrap();
+        // Vary play among equally good moves, so games are not all alike.
+        let ties: Vec<&(Move, i32)> = scored.iter().filter(|x| x.1 == top).collect();
+        let pick = (self.rand() % ties.len() as u64) as usize;
+        *ties[pick]
     }
 
     fn noisy_root(

@@ -34,10 +34,10 @@ impl Outcome {
 pub fn position_outcome(pos: &Position, rules: &Rules, legal: &[Move]) -> Outcome {
     let stm = pos.stm;
     if pos.is_telo_row() {
-        if telo_line(pos.them()) {
+        if telo_line(pos.line_stones(stm.other(), rules)) {
             return Outcome::Win(stm.other(), "line");
         }
-        if telo_line(pos.us()) {
+        if telo_line(pos.line_stones(stm, rules)) {
             return Outcome::Win(stm, "line");
         }
     } else {

@@ -24,6 +24,8 @@ fn handshake_and_errors() {
     assert!(
         o.contains("id name")
             && o.contains("option name velaThresholdTsivy")
+            && o.contains("option name velaMustLeaveCapture")
+            && o.contains("option name teloLineNeedsMoved")
             && o.contains("fepok\nreadyok\n")
     );
     assert!(o.contains("error unknown command 'bogus'"));
