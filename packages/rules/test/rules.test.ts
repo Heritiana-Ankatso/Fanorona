@@ -144,16 +144,28 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
 });
 
 describe('vela', () => {
-  it('attacker takes exactly one stone per move with one step; vela side cannot capture', () => {
+  it('default: the vela side may not capture while above the threshold; the attacker plays normally', () => {
     const g = new Game({ variant: 'tsivy', vela: 2 });
-    const moves = g.legalMoves();
-    expect(moves.every((m) => m.type === 'move' && m.steps.length === 1)).toBe(true);
-    const pm = g.play(parseLegal(g.position, g.options, 'f2-e3A')!);
-    expect(pm.captured.length).toBe(1);
-    // Black (vela side) must play a non-capturing step that leaves White a capture.
+    g.play(parseLegal(g.position, g.options, 'f2-e3A')!);
+    // Black (vela side, 20 stones > 7) only has non-capturing steps.
     const bm = g.legalMoves();
     expect(bm.length).toBeGreaterThan(0);
-    expect(bm.every((m) => m.type === 'move' && m.steps[0].cap === null)).toBe(true);
+    expect(bm.every((m) => m.type === 'move' && m.steps.length === 1 && m.steps[0].cap === null)).toBe(true);
+  });
+  it('default: at the threshold the vela side captures again', () => {
+    // Black (vela side) has exactly 7 stones, the tsivy threshold.
+    const fen = 'BBBBBB3/9/9/1W1B5/W8 b 0 20 vB';
+    const pos = parseFen(fen);
+    expect(legalMoves(pos, opts).some((m) => m.type === 'move' && m.steps[0].cap)).toBe(true);
+    const strict = withDefaults({ velaThresholdTsivy: 6 });
+    expect(legalMoves(pos, strict).every((m) => m.type === 'move' && m.steps[0].cap === null)).toBe(true);
+  });
+  it('smith style: attacker takes one stone per move; vela side leaves a capture', () => {
+    const g = new Game({ variant: 'tsivy', vela: 2, options: { velaStyle: 'smith', velaThresholdTsivy: 5 } });
+    expect(g.legalMoves().every((m) => m.type === 'move' && m.steps.length === 1)).toBe(true);
+    const pm = g.play(parseLegal(g.position, g.options, 'f2-e3A')!);
+    expect(pm.captured.length).toBe(1);
+    expect(g.legalMoves().every((m) => m.type === 'move' && m.steps[0].cap === null)).toBe(true);
   });
 });
 

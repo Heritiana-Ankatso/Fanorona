@@ -54,7 +54,7 @@ export interface GameSetup {
   /** Start from this position instead of the variant's start. */
   fen?: string;
   options?: Partial<RuleOptions>;
-  /** Vela game: the colour of the vela side (the previous winner). */
+  /** Vela game: the colour of the vela side (the previous winner). The previous loser plays White, so this is normally BLACK. */
   vela?: Color;
 }
 
@@ -94,7 +94,7 @@ export class Game {
     const legal = this.legalMoves();
     const m = legal.find((x) => movesEqual(x, move));
     if (!m) throw new Error(`Illegal move ${toStored(before, move)} in ${toFen(before)}`);
-    const r = applyMove(before, m);
+    const r = applyMove(before, m, this.options);
     const pm: PlayedMove = {
       move: m,
       stored: toStored(before, m),

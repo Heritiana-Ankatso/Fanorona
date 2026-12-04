@@ -1,0 +1,61 @@
+/**
+ * The app's single entry point to a computer player. Today it runs the placeholder
+ * search in ai.ts inside a Web Worker; when the Rust engine's WASM build is ready,
+ * this is the only file that changes ("position fen ..." / "go level N" -> "bestmove ...").
+ */
+import type { RuleOptions } from '@fanorona/rules';
+import { chooseMove, type SearchResult } from './ai';
+import type { AiRequest } from './ai-worker';
+
+let worker: Worker | null = null;
+let nextId = 1;
+const pending = new Map<number, (r: SearchResult | null) => void>();
+
+function getWorker(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<{ id: number; result: SearchResult | null }>) => {
+      pending.get(e.data.id)?.(e.data.result);
+      pending.delete(e.data.id);
+    };
+  }
+  return worker;
+}
+
+let workersBroken = false;
+
+export function requestMove(fen: string, options: RuleOptions, level: number, avoidKeys: string[]): Promise<SearchResult | null> {
+  const id = nextId++;
+  const req: AiRequest = { id, fen, options, level, avoidKeys };
+  const onMainThread = () =>
+    new Promise<SearchResult | null>((resolve) => setTimeout(() => resolve(chooseMove(fen, options, level, avoidKeys)), 30));
+  if (workersBroken) return onMainThread();
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    try {
+      const w = getWorker();
+      // Some hosts block module workers: fall back to searching on the page itself.
+      w.onerror = () => {
+        workersBroken = true;
+        worker = null;
+        pending.delete(id);
+        onMainThread().then(resolve);
+      };
+      w.postMessage(req);
+    } catch {
+      workersBroken = true;
+      pending.delete(id);
+      onMainThread().then(resolve);
+    }
+  });
+}
+
+/** Abandon any search in progress (new game, undo). */
+export function cancelSearch(): void {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+  for (const resolve of pending.values()) resolve(null);
+  pending.clear();
+}

@@ -6,7 +6,7 @@
  */
 import { DIRS, OPPOSITE, TELO_LINES, type Dir } from './board.js';
 import { countStones, EMPTY, other, type Color, type Position } from './position.js';
-import type { RuleOptions } from './options.js';
+import { DEFAULT_OPTIONS, type RuleOptions } from './options.js';
 
 export type CaptureKind = 'A' | 'W';
 
@@ -65,9 +65,13 @@ export function hasThreeInRow(pos: Position, color: Color): boolean {
   return TELO_LINES.some(([x, y, z]) => b[x] === color && b[y] === color && b[z] === color);
 }
 
-/** Vela phase 1 is active while the vela side keeps more than 5 stones. */
-export function velaPhase1(pos: Position): boolean {
-  return pos.vela !== 0 && countStones(pos, pos.vela) > 5;
+export function velaThreshold(pos: Position, opts: RuleOptions): number {
+  return pos.variant === 'dimy' ? opts.velaThresholdDimy : pos.variant === 'tsivy' ? opts.velaThresholdTsivy : 0;
+}
+
+/** Vela phase 1 (vela side restricted) is active while the vela side keeps more stones than the threshold. */
+export function velaPhase1(pos: Position, opts: RuleOptions = DEFAULT_OPTIONS): boolean {
+  return pos.vela !== 0 && countStones(pos, pos.vela) > velaThreshold(pos, opts);
 }
 
 /** Does `color` have any capturing first step on `board`? */
@@ -90,7 +94,7 @@ function hasCapture(pos: Position, board: Uint8Array, color: Color): boolean {
 /** True if the side to move must capture this turn (used by the UI). */
 export function mustCapture(pos: Position, opts: RuleOptions): boolean {
   if (isTeloRow(pos, opts)) return false;
-  if (velaPhase1(pos) && pos.turn === pos.vela) return false;
+  if (velaPhase1(pos, opts) && pos.turn === pos.vela) return false;
   return hasCapture(pos, pos.board, pos.turn);
 }
 
@@ -176,13 +180,19 @@ export function legalMoves(pos: Position, opts: RuleOptions): Move[] {
 
   if (countStones(pos, other(me)) === 0) return out;
 
-  if (velaPhase1(pos)) {
+  if (velaPhase1(pos, opts)) {
     if (me === pos.vela) {
-      // The vela side never captures, and (D7 default) must leave the attacker a capture.
+      // The vela side may not capture: non-capturing steps only.
       const steps: Move[] = [];
       simpleSteps(pos, steps);
-      if (opts.velaNoCapture === 'vela-ends') return steps;
-      return steps.filter((m) => hasCapture(pos, applyMove(pos, m).position.board, other(me)));
+      if (opts.velaStyle !== 'smith' || opts.velaNoCapture === 'vela-ends') return steps;
+      // Smith: the vela side must leave the attacker a capture.
+      return steps.filter((m) => hasCapture(pos, applyMove(pos, m, opts).position.board, other(me)));
+    }
+    if (opts.velaStyle !== 'smith') {
+      captureMoves(pos, opts, false, false, out);
+      if (!out.length) simpleSteps(pos, out);
+      return out;
     }
     // Attacker: one step, exactly one stone.
     captureMoves(pos, opts, true, true, out);
@@ -199,13 +209,13 @@ export function legalMoves(pos: Position, opts: RuleOptions): Move[] {
 }
 
 /** Apply a move without checking legality. Use Game.play or legalMoves to validate. */
-export function applyMove(pos: Position, move: Move): MoveResult {
+export function applyMove(pos: Position, move: Move, opts: RuleOptions = DEFAULT_OPTIONS): MoveResult {
   const board = pos.board.slice();
   const me = pos.turn;
   const opp = other(me);
   const captured: number[] = [];
   const path: number[] = [];
-  const attackerInVela = velaPhase1(pos) && me !== pos.vela;
+  const attackerInVela = opts.velaStyle === 'smith' && velaPhase1(pos, opts) && me !== pos.vela;
 
   if (move.type === 'drop') {
     board[move.to] = me;
@@ -227,13 +237,8 @@ export function applyMove(pos: Position, move: Move): MoveResult {
     }
   }
 
-  let vela = pos.vela;
-  if (vela) {
-    let left = 0;
-    for (let i = 0; i < board.length; i++) if (board[i] === vela) left++;
-    if (left <= 5) vela = 0; // phase 2: normal rules
-    else if (attackerInVela && captured.length === 0) vela = 0; // D7 'vela-ends'
-  }
+  // Smith style with 'vela-ends': an attacker without a capture ends the vela phase for good.
+  const vela = attackerInVela && captured.length === 0 ? 0 : pos.vela;
 
   return {
     position: {
@@ -262,6 +267,6 @@ export function perft(pos: Position, opts: RuleOptions, depth: number): number {
   const moves = legalMoves(pos, opts);
   if (depth === 1) return moves.length;
   let n = 0;
-  for (const m of moves) n += perft(applyMove(pos, m).position, opts, depth - 1);
+  for (const m of moves) n += perft(applyMove(pos, m, opts).position, opts, depth - 1);
   return n;
 }

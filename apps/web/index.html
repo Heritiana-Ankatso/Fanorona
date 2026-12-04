@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#7a4a22" />
+    <meta name="description" content="Play Fanorona, the Malagasy strategy game: Fanoron-telo, Fanoron-dimy and Fanoron-tsivy, against a friend or the computer." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>Fanorona</title>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><use href="#logo" /></svg>
+        <span>Fanorona</span>
+      </div>
+      <button id="btn-new" class="primary">New game</button>
+    </header>
+
+    <main class="layout">
+      <section class="board-wrap">
+        <svg id="board" role="grid" aria-label="Fanorona board"></svg>
+        <div id="choose" class="choose" hidden>
+          <button id="btn-approach" class="cap-a">Approach</button>
+          <button id="btn-withdraw" class="cap-w">Withdrawal</button>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="game-head">
+          <h1 id="game-title">Fanoron-tsivy</h1>
+          <p id="game-sub" class="muted"></p>
+        </div>
+        <p id="status" class="status" aria-live="polite"></p>
+        <p id="score" class="score"></p>
+        <div class="actions">
+          <button id="btn-end" class="primary" hidden>End move</button>
+          <button id="btn-undo">Undo</button>
+          <button id="btn-flip" title="Turn the board around">Flip</button>
+        </div>
+        <h2 class="small-head">Moves</h2>
+        <ol id="moves" class="moves"></ol>
+        <div class="actions quiet">
+          <button id="btn-copy">Copy game</button>
+          <button id="btn-draw">Agree draw</button>
+          <button id="btn-resign">Resign</button>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="new-dialog">
+      <form id="new-form" method="dialog">
+        <h2>New game</h2>
+        <fieldset class="variants">
+          <legend>Game</legend>
+          <label><input type="radio" name="variant" value="telo" /><span><b>Fanoron-telo</b><small>3 × 3 · beginners</small></span></label>
+          <label><input type="radio" name="variant" value="dimy" /><span><b>Fanoron-dimy</b><small>5 × 5 · 12 stones</small></span></label>
+          <label><input type="radio" name="variant" value="tsivy" /><span><b>Fanoron-tsivy</b><small>9 × 5 · the main game</small></span></label>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>Opponent</legend>
+          <label><input type="radio" name="mode" value="computer" /><span>Computer</span></label>
+          <label><input type="radio" name="mode" value="local" /><span>Two players, one device</span></label>
+        </fieldset>
+        <div id="computer-opts" class="row2">
+          <label>Level <select name="level"></select></label>
+          <label>You play
+            <select name="color">
+              <option value="w">White (moves first)</option>
+              <option value="b">Black</option>
+              <option value="r">Random</option>
+            </select>
+          </label>
+        </div>
+        <details class="rules">
+          <summary>Rule options <span id="rules-badge" class="badge"></span></summary>
+          <p class="muted">Rules as settled on 4 December 2026. The vela stone counts are still to be checked.</p>
+          <label class="check"><input type="checkbox" name="openingSingleStep" /> First move of each player: one capture step only</label>
+          <label>A player who cannot move
+            <select name="blockade"><option value="loses">loses</option><option value="draw">draws</option></select>
+          </label>
+          <label class="check"><input type="checkbox" name="repetition" /> Draw when the same position occurs three times</label>
+          <label>Draw after this many moves each without a capture (0 = never)
+            <input type="number" name="noCapture" min="0" max="500" step="1" inputmode="numeric" />
+          </label>
+          <label>Vela game rules
+            <select name="velaStyle">
+              <option value="no-capture">The vela side may not capture until it is down to:</option>
+              <option value="smith">Paul Smith's rules (one stone per capture)</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label>Fanoron-tsivy stones <input type="number" name="velaThresholdTsivy" min="0" max="22" inputmode="numeric" /></label>
+            <label>Fanoron-dimy stones <input type="number" name="velaThresholdDimy" min="0" max="12" inputmode="numeric" /></label>
+          </div>
+          <button type="button" id="btn-rules-reset" class="link">Reset to the agreed rules</button>
+        </details>
+        <div class="dialog-actions">
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="start" class="primary">Start</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="result-dialog">
+      <form method="dialog">
+        <h2>Game over</h2>
+        <p id="result-text"></p>
+        <div class="dialog-actions">
+          <button value="close">Look at the board</button>
+          <button type="button" id="btn-vela" hidden>Play the vela game</button>
+          <button type="button" id="btn-again" class="primary">Play again</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="logo" viewBox="0 0 32 32">
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="#7a4a22" />
+        <path d="M8 8h16v16H8zM8 8l16 16M24 8 8 24M16 8v16M8 16h16" stroke="#f3d9a8" stroke-width="1.6" fill="none" />
+        <circle cx="8" cy="24" r="3.6" fill="#fbf6ec" /><circle cx="24" cy="8" r="3.6" fill="#231d19" stroke="#f3d9a8" stroke-width=".8" />
+      </symbol>
+    </svg>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
