@@ -463,7 +463,10 @@ function statusText(): string {
         ? `${who} to move. Vela: no capturing, and you must leave the opponent a capture.`
         : `${who} to capture. Vela: one stone per move.`;
     }
-    if (pos.turn === pos.vela) return `${who} to move. Vela: no capturing until you are down to ${n} stones.`;
+    if (pos.turn === pos.vela) {
+      const leave = game.options.velaMustLeaveCapture ? ', and leave the opponent a capture' : '';
+      return `${who} to move. Vela: no capturing until you are down to ${n} stones${leave}.`;
+    }
   }
   if (mustCapture(pos, game.options)) return `${who} to move. A capture is available, so you must capture.`;
   return `${who} to move.`;
@@ -611,6 +614,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('velaStyle') as HTMLSelectElement).value = o.velaStyle;
   (f.elements.namedItem('velaThresholdTsivy') as HTMLInputElement).value = String(o.velaThresholdTsivy);
   (f.elements.namedItem('velaThresholdDimy') as HTMLInputElement).value = String(o.velaThresholdDimy);
+  (f.elements.namedItem('velaMustLeaveCapture') as HTMLInputElement).checked = o.velaMustLeaveCapture;
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -641,6 +645,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     velaStyle: val('velaStyle') as RuleOptions['velaStyle'],
     velaThresholdTsivy: count('velaThresholdTsivy', DEFAULT_OPTIONS.velaThresholdTsivy),
     velaThresholdDimy: count('velaThresholdDimy', DEFAULT_OPTIONS.velaThresholdDimy),
+    velaMustLeaveCapture: checked('velaMustLeaveCapture'),
   });
 }
 

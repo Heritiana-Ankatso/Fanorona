@@ -36,6 +36,8 @@ export interface RuleOptions {
   velaThresholdTsivy: number;
   /** The same for Fanoron-dimy. Default 5 (unconfirmed). */
   velaThresholdDimy: number;
+  /** 'no-capture' style: the vela side must also leave the attacker a capture, or it loses. Default false (to confirm). */
+  velaMustLeaveCapture: boolean;
   /** 'smith' style only: if the attacker has no capture, 'vela-loses' (vela side must always leave one) or 'vela-ends'. */
   velaNoCapture: 'vela-loses' | 'vela-ends';
   /** D8. Fanoron-telo as three-in-a-row with 3 stones placed then moved ('row', default) or the 4-stone capture game ('capture'). */
@@ -52,6 +54,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   velaStyle: 'no-capture',
   velaThresholdTsivy: 7,
   velaThresholdDimy: 5,
+  velaMustLeaveCapture: false,
   velaNoCapture: 'vela-loses',
   teloVariant: 'row',
 });

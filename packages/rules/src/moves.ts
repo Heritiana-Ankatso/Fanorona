@@ -185,8 +185,9 @@ export function legalMoves(pos: Position, opts: RuleOptions): Move[] {
       // The vela side may not capture: non-capturing steps only.
       const steps: Move[] = [];
       simpleSteps(pos, steps);
-      if (opts.velaStyle !== 'smith' || opts.velaNoCapture === 'vela-ends') return steps;
-      // Smith: the vela side must leave the attacker a capture.
+      const mustLeave = opts.velaStyle === 'smith' ? opts.velaNoCapture === 'vela-loses' : opts.velaMustLeaveCapture;
+      if (!mustLeave) return steps;
+      // The vela side must leave the attacker a capture (no such move = it loses, as a blockade).
       return steps.filter((m) => hasCapture(pos, applyMove(pos, m, opts).position.board, other(me)));
     }
     if (opts.velaStyle !== 'smith') {
