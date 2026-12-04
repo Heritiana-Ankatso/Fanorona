@@ -57,6 +57,9 @@ pub struct Rules {
     /// Fanoron-telo (three in a row): the first stone of the game may not go on the centre b2.
     /// Without it White wins by force (only via b2); with it the game is a draw. Off by default.
     pub telo_no_center_opening: bool,
+    /// Fanoron-telo (three in a row), decided by Heritiana 2026-12-04: a line wins only when
+    /// all three of its stones have moved at least once since they were placed. Default on.
+    pub telo_line_needs_moved: bool,
 }
 
 impl Rules {
@@ -83,6 +86,7 @@ impl Default for Rules {
             vela_style: VelaStyle::NoCapture,
             vela_must_leave_capture: true,
             telo_no_center_opening: false,
+            telo_line_needs_moved: true,
         }
     }
 }

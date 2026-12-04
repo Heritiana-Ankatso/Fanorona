@@ -635,81 +635,303 @@ pub fn tablebase_report(tb: &Tablebase) -> String {
 // ---------------------------------------------------------------------------------------------
 // Fanoron-telo, exhaustively
 
-/// Every Fanoron-telo (three in a row) position by phase: who wins, and how the centre matters.
+/// Losing horizon of a move: plies after it until the opponent's forced win, if it loses.
+fn loses_in(s: &crate::solve::Solution, child: &Position) -> Option<u16> {
+    match s.value(child) {
+        crate::solve::Value::Win(n) => Some(n),
+        _ => None,
+    }
+}
+
+/// Fanoron-telo (three in a row) with the engine's default rules, every reachable position:
+/// value of each opening, and how far a player must look ahead to be sure never to lose.
 pub fn telo_report() -> String {
+    use crate::solve::Value;
+    use std::collections::{HashMap, HashSet, VecDeque};
     let s = crate::solve::solve(false);
+    let rules = s.rules;
     let g = Variant::Telo.geometry();
-    let mut out = String::from(
-        "# Fanoron-telo (three in a row), every position, values from the side to move\n\n",
-    );
-    // Placement phase: value of each first placement and of each reply.
     let start = Position::startpos(Variant::Telo, false);
+    let val = |v: Value, stm: Color| match v {
+        Value::Win(n) => format!("{} wins in {n} plies", stm.name()),
+        Value::Loss(n) => format!("{} wins in {n} plies", stm.other().name()),
+        Value::Draw => "draw".into(),
+    };
+    let mut out = format!(
+        "# Fanoron-telo (three in a row), engine default rules (a line counts only once all three \
+         of its stones have moved: {})\n\nStart position: {}\n\n",
+        rules.telo_line_needs_moved,
+        val(s.value(&start), start.stm)
+    );
     let mut moves = Vec::new();
-    generate(&start, &s.rules, &mut moves);
-    out.push_str("first\treply\tvalue for White\n");
+    generate(&start, &rules, &mut moves);
+    out.push_str("first\treply\tvalue\n");
     for m in &moves {
         let p1 = start.make(m);
         let mut replies = Vec::new();
-        generate(&p1, &s.rules, &mut replies);
+        generate(&p1, &rules, &mut replies);
         for r in &replies {
             let p2 = p1.make(r);
-            let v = match s.value(&p2) {
-                crate::solve::Value::Win(n) => format!("White wins in {n}"),
-                crate::solve::Value::Loss(n) => format!("Black wins in {n}"),
-                crate::solve::Value::Draw => "draw".into(),
-            };
-            out.push_str(&format!("{}\t{}\t{v}\n", m.path(g), r.path(g)));
+            out.push_str(&format!("{}\t{}\t{}\n", m.path(g), r.path(g), val(s.value(&p2), p2.stm)));
         }
     }
-    // Movement phase: all positions with 3 stones each and no line.
-    let mut stats = std::collections::BTreeMap::<&str, [u64; 3]>::new();
-    for code in 0..19683u32 {
-        let mut bb = [0u64; 2];
-        let mut c = code;
-        for i in 0..9 {
-            match c % 3 {
-                1 => bb[0] |= 1 << i,
-                2 => bb[1] |= 1 << i,
-                _ => {}
+
+    // Every reachable position with the side to move not lost: how soon do its losing moves lose?
+    let mut seen = HashSet::new();
+    let mut queue = VecDeque::from([start]);
+    seen.insert((start.bb, start.unmoved, start.stm));
+    // key: (placement phase?, plies until loss)
+    let mut horizon: HashMap<(bool, u16), (u64, Option<(Position, Move)>)> = HashMap::new();
+    let (mut safe_positions, mut with_losing) = (0u64, 0u64);
+    let mut buf = Vec::new();
+    while let Some(p) = queue.pop_front() {
+        generate(&p, &rules, &mut buf);
+        if crate::game::position_outcome(&p, &rules, &buf) != Outcome::Ongoing {
+            continue;
+        }
+        let mv = buf.clone();
+        if !matches!(s.value(&p), Value::Loss(_)) {
+            safe_positions += 1;
+            let mut any = false;
+            for m in &mv {
+                if let Some(n) = loses_in(&s, &p.make(m)) {
+                    any = true;
+                    let placing = m.kind == MoveKind::Drop;
+                    let e = horizon.entry((placing, n)).or_insert((0, None));
+                    e.0 += 1;
+                    if e.1.is_none() {
+                        e.1 = Some((p, *m));
+                    }
+                }
             }
-            c /= 3;
+            if any {
+                with_losing += 1;
+            }
         }
-        if bb[0].count_ones() != 3 || bb[1].count_ones() != 3 {
-            continue;
+        for m in &mv {
+            let c = p.make(m);
+            if seen.insert((c.bb, c.unmoved, c.stm)) {
+                queue.push_back(c);
+            }
         }
-        if crate::moves::telo_line(bb[0]) || crate::moves::telo_line(bb[1]) {
-            continue;
-        }
-        let mut p = start;
-        p.bb = bb;
-        p.stm = Color::White;
-        p.hash = p.compute_hash();
-        let v = s.value(&p);
-        let k = if bb[0] & 0x10 != 0 {
-            "side to move holds the centre"
-        } else if bb[1] & 0x10 != 0 {
-            "opponent holds the centre"
-        } else {
-            "centre empty"
-        };
-        let e = stats.entry(k).or_insert([0; 3]);
-        e[match v {
-            crate::solve::Value::Win(_) => 0,
-            crate::solve::Value::Draw => 1,
-            crate::solve::Value::Loss(_) => 2,
-        }] += 1;
     }
-    out.push_str(
-        "\n# Movement phase (3 stones each, no line yet)\ncase\tpositions\twin\tdraw\tloss\n",
-    );
-    for (k, c) in stats {
+    out.push_str(&format!(
+        "\n# Losing moves in positions that are not lost\n\
+         {safe_positions} reachable positions where the side to move is not lost; {with_losing} of them \
+         have at least one losing move.\nphase\tplies_until_loss_after_the_move\tlosing_moves\texample\n"
+    ));
+    let mut hs: Vec<_> = horizon.into_iter().collect();
+    hs.sort_by_key(|h| h.0);
+    for ((placing, n), (count, ex)) in &hs {
+        let (p, m) = ex.unwrap();
         out.push_str(&format!(
-            "{k}\t{}\t{}\t{}\t{}\n",
-            c[0] + c[1] + c[2],
-            c[0],
-            c[1],
-            c[2]
+            "{}\t{n}\t{count}\t{} plays {}\n",
+            if *placing { "placement" } else { "movement" },
+            p.to_fen(),
+            m.path(g)
         ));
+    }
+
+    // The exact test: a player who only rejects moves that lose within k plies (looking k plies
+    // past its own move), against every possible opponent. Does it ever lose?
+    out.push_str("\n# Lookahead strategy: reject any move after which the opponent can force a line within k plies\n");
+    out.push_str("k\tplayer\tcan_lose\tfirst_losing_choice\n");
+    out.push_str("(perfect_placement = placements are taken from the solved table, only movement uses the lookahead)\n");
+    let kmax = hs.iter().map(|h| h.0 .1).max().unwrap_or(1);
+    for (perfect_placement, k) in (1..=kmax)
+        .step_by(2)
+        .map(|k| (false, k))
+        .chain((1..=kmax).step_by(2).map(|k| (true, k)))
+    {
+        for side in [Color::White, Color::Black] {
+            let mut seen = HashSet::new();
+            let mut queue = VecDeque::from([start]);
+            seen.insert((start.bb, start.unmoved, start.stm));
+            let mut bad: Option<(Position, Move, u16)> = None;
+            while let Some(p) = queue.pop_front() {
+                generate(&p, &rules, &mut buf);
+                if crate::game::position_outcome(&p, &rules, &buf) != Outcome::Ongoing {
+                    continue;
+                }
+                let mut mv = buf.clone();
+                if p.stm == side {
+                    let ok: Vec<Move> = mv
+                        .iter()
+                        .copied()
+                        .filter(|m| {
+                            let l = loses_in(&s, &p.make(m));
+                            if perfect_placement && m.kind == MoveKind::Drop {
+                                l.is_none()
+                            } else {
+                                l.is_none_or(|n| n > k)
+                            }
+                        })
+                        .collect();
+                    if !ok.is_empty() {
+                        mv = ok;
+                    }
+                    if bad.is_none() && !matches!(s.value(&p), Value::Loss(_)) {
+                        for m in &mv {
+                            if let Some(n) = loses_in(&s, &p.make(m)) {
+                                bad = Some((p, *m, n));
+                                break;
+                            }
+                        }
+                    }
+                }
+                for m in &mv {
+                    let c = p.make(m);
+                    if seen.insert((c.bb, c.unmoved, c.stm)) {
+                        queue.push_back(c);
+                    }
+                }
+            }
+            out.push_str(&format!(
+                "{k}{}\t{}\t{}\t{}\n",
+                if perfect_placement { " (perfect_placement)" } else { "" },
+                side.name(),
+                if bad.is_some() { "yes" } else { "no" },
+                bad.map(|(p, m, n)| format!("{} plays {} (loses in {n})", p.to_fen(), m.path(g)))
+                    .unwrap_or_default()
+            ));
+        }
+    }
+
+    // Lookahead plus a simple preference among the moves that survive it. Ties are all
+    // explored (the worst case counts), so a "no" means the rule never loses.
+    out.push_str("\n# Lookahead plus a preference (all equally preferred moves explored)\n");
+    out.push_str("k\tpreference\tplayer\tcan_lose\tfirst_losing_choice\n");
+    let mobility = |p: &Position, buf: &mut Vec<Move>| -> i32 {
+        generate(p, &rules, buf);
+        let theirs = buf.len() as i32;
+        let mut f = *p;
+        f.stm = p.stm.other();
+        generate(&f, &rules, buf);
+        buf.len() as i32 - theirs // ours minus theirs, p after our move (they are to move)
+    };
+    let prefs: [(&str, u8); 3] = [("mobility", 0), ("centre", 1), ("centre-then-mobility", 2)];
+    for k in [1u16, 3, 5] {
+        for (pname, pk) in prefs {
+            for side in [Color::White, Color::Black] {
+                let mut seen = HashSet::new();
+                let mut queue = VecDeque::from([start]);
+                seen.insert((start.bb, start.unmoved, start.stm));
+                let mut bad: Option<(Position, Move, u16)> = None;
+                let mut b2 = Vec::new();
+                while let Some(p) = queue.pop_front() {
+                    generate(&p, &rules, &mut buf);
+                    if crate::game::position_outcome(&p, &rules, &buf) != Outcome::Ongoing {
+                        continue;
+                    }
+                    let mut mv = buf.clone();
+                    if p.stm == side {
+                        let ok: Vec<Move> = mv
+                            .iter()
+                            .copied()
+                            .filter(|m| loses_in(&s, &p.make(m)).is_none_or(|n| n > k))
+                            .collect();
+                        if !ok.is_empty() {
+                            mv = ok;
+                        }
+                        let score = |m: &Move, b2: &mut Vec<Move>| -> i32 {
+                            let c = p.make(m);
+                            let centre = (c.bb[side.idx()] >> 4 & 1) as i32;
+                            match pk {
+                                0 => mobility(&c, b2),
+                                1 => centre,
+                                _ => centre * 100 + mobility(&c, b2),
+                            }
+                        };
+                        let best = mv.iter().map(|m| score(m, &mut b2)).max().unwrap();
+                        mv.retain(|m| score(m, &mut b2) == best);
+                        if bad.is_none() && !matches!(s.value(&p), Value::Loss(_)) {
+                            for m in &mv {
+                                if let Some(n) = loses_in(&s, &p.make(m)) {
+                                    bad = Some((p, *m, n));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    for m in &mv {
+                        let c = p.make(m);
+                        if seen.insert((c.bb, c.unmoved, c.stm)) {
+                            queue.push_back(c);
+                        }
+                    }
+                }
+                out.push_str(&format!(
+                    "{k}\t{pname}\t{}\t{}\t{}\n",
+                    side.name(),
+                    if bad.is_some() { "yes" } else { "no" },
+                    bad.map(|(p, m, n)| format!("{} plays {} (loses in {n})", p.to_fen(), m.path(g)))
+                        .unwrap_or_default()
+                ));
+            }
+        }
+    }
+
+    // How often does a k-lookahead player (random among the moves that survive the lookahead)
+    // lose against a perfect opponent? 20,000 games per line; perfect = fastest win if it has one,
+    // otherwise a random move that keeps the draw.
+    out.push_str("\n# k-lookahead player (random among surviving moves) against a perfect opponent, 20000 games each\n");
+    out.push_str("k\tplayer\tlost%\tof_which_by_blockade%\n");
+    let mut rng = 0x2545_F491_4F6C_DD1Du64;
+    for k in [1u16, 3, 5, 7, 9, 11] {
+        for side in [Color::White, Color::Black] {
+            let mut lost = 0;
+            let mut blocked = 0;
+            let games = 20000;
+            for _ in 0..games {
+                let mut game = Game::new(start, rules);
+                while game.outcome() == Outcome::Ongoing && game.moves.len() < 200 {
+                    let p = game.pos;
+                    generate(&p, &rules, &mut buf);
+                    let mv = buf.clone();
+                    let pick: Vec<Move> = if p.stm == side {
+                        let ok: Vec<Move> = mv
+                            .iter()
+                            .copied()
+                            .filter(|m| loses_in(&s, &p.make(m)).is_none_or(|n| n > k))
+                            .collect();
+                        if ok.is_empty() { mv } else { ok }
+                    } else {
+                        // perfect: shortest win, else any move that does not lose
+                        let mut wins: Vec<(u16, Move)> = mv
+                            .iter()
+                            .filter_map(|m| match s.value(&p.make(m)) {
+                                Value::Loss(n) => Some((n, *m)),
+                                _ => None,
+                            })
+                            .collect();
+                        if !wins.is_empty() {
+                            wins.sort_by_key(|w| w.0);
+                            vec![wins[0].1]
+                        } else {
+                            let ok: Vec<Move> =
+                                mv.iter().copied().filter(|m| loses_in(&s, &p.make(m)).is_none()).collect();
+                            if ok.is_empty() { mv } else { ok }
+                        }
+                    };
+                    let m = pick[(xorshift(&mut rng) % pick.len() as u64) as usize];
+                    game.play(&m);
+                }
+                if let Outcome::Win(c, why) = game.outcome() {
+                    if c != side {
+                        lost += 1;
+                        if why == "blockade" {
+                            blocked += 1;
+                        }
+                    }
+                }
+            }
+            out.push_str(&format!(
+                "{k}\t{}\t{:.1}\t{:.0}\n",
+                side.name(),
+                100.0 * lost as f64 / games as f64,
+                100.0 * blocked as f64 / lost.max(1) as f64
+            ));
+        }
     }
     out
 }

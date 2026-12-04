@@ -333,7 +333,27 @@ fn telo_row_game() {
         assert_eq!(g.outcome(), Outcome::Ongoing);
         g.play_str(m).unwrap();
     }
+    // a line of stones that have not moved yet does not win (Heritiana's rule)...
+    assert_eq!(g.outcome(), Outcome::Ongoing);
+    assert_eq!(g.pos.to_fen(), "b1w/bw1/w2 b 0 3 -");
+    // ...but it does under the old rule
+    let old = Rules {
+        telo_line_needs_moved: false,
+        ..r
+    };
+    assert_eq!(
+        Game::new(g.pos, old).outcome(),
+        Outcome::Win(Color::White, "line")
+    );
+    // a line wins once all three stones have moved (the mover counts as moved)
+    let mut g = Game::new(Position::from_fen("1B1/BWw/W1B w 0 9 -").unwrap(), r);
+    g.play_str("c2-c3").unwrap();
     assert_eq!(g.outcome(), Outcome::Win(Color::White, "line"));
+    // but not while one of them (a1) has never moved
+    let mut g = Game::new(Position::from_fen("1B1/BWW/w1B w 0 9 -").unwrap(), r);
+    g.play_str("c2-c3").unwrap();
+    assert_eq!(g.outcome(), Outcome::Ongoing);
+    assert_eq!(g.pos.to_fen(), "1BW/BW1/w1B b 1 9 -");
     // after placing, stones move along lines; diagonal only from strong points
     let p = Position::from_fen("WB1/B1W/W1B b 1 4 -").unwrap();
     let l = legal(&p, &r);

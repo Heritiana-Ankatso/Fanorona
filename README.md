@@ -43,7 +43,8 @@ always leave the opponent a capture, or loses. The app offers it at the end of a
 
 **Fanoron-telo** (3 stones each, empty board). Players take turns placing their three stones, then take
 turns moving one stone along a line to an empty neighbouring point. Three in a row on any of the eight
-lines wins. Tip from the engine: White can force a win by opening on the centre point; an option forbids it.
+lines wins, but only once all three stones have moved since they were placed: a row made while placing
+does not count. The app marks stones that have not moved yet with a dashed ring.
 
 **Notation.** The app lists moves as point paths: `f2-e3A` is a stone moving from f2 to e3 capturing by
 approach (`W` for withdrawal), `b2-c2A-c3A` a two-step chain, `@b2` a telo placement. Game records
@@ -82,15 +83,12 @@ cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-re
 ## Releases
 
 GitHub Actions (`.github/workflows`) test every pull request, deploy the web app to GitHub Pages on
-every push to `main`, build an APK for every pull request and push, and publish a GitHub release with
-the APK when a tag like `v0.2.0` is pushed:
+every push to `main`, and build an APK for every pull request and push. To release a version, publish
+a GitHub release with a tag like `v0.2.0` (on GitHub: *Releases → Draft a new release*); the Android
+workflow then builds the APK with that version and attaches it to the release.
 
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-**Signing.** APKs are signed with `apps/web/android/app/fanorona-sideload.jks`, which is kept in the
-repository so every build can update the previous install. That is fine for sharing the APK directly,
-but before publishing on Google Play, create a private key and pass it through the
-`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
-environment variables (for example from repository secrets).
+**Signing.** Release APKs are signed with a private key that is not in the repository. GitHub Actions
+reads it from four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep a backup of the
+keystore and its password: without it, new versions cannot be installed as updates. Pull-request and
+local builds without the secrets are signed with a debug key and are only for testing.

@@ -1,0 +1,107 @@
+name: Engine release
+
+# When engine/Cargo.toml on main carries a version with no release yet, build the
+# engine for Linux, macOS, Windows and WebAssembly and publish release engine-v<version>.
+# (Pushing a tag engine-v* does the same.) Can also be run by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["engine/Cargo.toml", ".github/workflows/engine-release.yml"]
+    tags: ["engine-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '^version' engine/Cargo.toml | cut -d'"' -f2)
+          tag="engine-v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: fanorona-engine-linux-x86_64
+            bin: fanorona-engine
+          - os: macos-latest
+            asset: fanorona-engine-macos-arm64
+            bin: fanorona-engine
+          - os: windows-latest
+            asset: fanorona-engine-windows-x86_64.exe
+            bin: fanorona-engine.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: engine
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test --release
+      - run: cargo build --release
+      - run: mkdir -p ../dist && cp target/release/${{ matrix.bin }} ../dist/${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  wasm:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - run: ./wasm/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node wasm/smoke-test.mjs
+      - run: mkdir -p ../dist && cp wasm/fanorona_engine.wasm wasm/fanorona-engine.js ../dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm
+          path: dist/*
+
+  release:
+    needs: [check, build, wasm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ needs.check.outputs.tag }}"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" \
+            --title "Engine ${tag#engine-}" \
+            --notes "Fanorona engine (telo, dimy, tsivy): command-line binaries speaking the FEP text protocol, and the WebAssembly build with its JavaScript wrapper for web and Android apps. See engine/README.md."

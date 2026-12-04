@@ -12,7 +12,7 @@ use crate::position::Position;
 use crate::rules::{ChainRule, Rules, TeloRules, VelaStyle};
 use crate::search::{score_text, Limits, Searcher};
 
-pub const NAME: &str = "Fanorona Engine 0.1";
+pub const NAME: &str = "Fanorona Engine 0.3";
 
 pub struct Engine {
     pub rules: Rules,
@@ -216,6 +216,18 @@ impl Engine {
             ),
             "option name velaStyle type combo default no-capture var no-capture var smith"
                 .to_string(),
+            format!(
+                "option name velaMustLeaveCapture type check default {}",
+                r.vela_must_leave_capture
+            ),
+            format!(
+                "option name teloNoCenterOpening type check default {}",
+                r.telo_no_center_opening
+            ),
+            format!(
+                "option name teloLineNeedsMoved type check default {}",
+                r.telo_line_needs_moved
+            ),
         ] {
             out.push_str(&line);
             out.push('\n');
@@ -265,6 +277,7 @@ impl Engine {
             }
             "velathresholdtsivy" => self.rules.vela_threshold_tsivy = num()? as u32,
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
             "telonocenteropening" => self.rules.telo_no_center_opening = bool_opt(&value)?,
             "velamustleavecapture" => self.rules.vela_must_leave_capture = bool_opt(&value)?,
             "velastyle" => {
@@ -408,7 +421,7 @@ FEP commands (one per line; responses end with the line shown in brackets):
                                     compulsoryContinuation, blockadeLoses, repetitionDraw,
                                     noCaptureLimit, teloVariant, velaThresholdTsivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
-                                    teloNoCenterOpening
+                                    teloNoCenterOpening, teloLineNeedsMoved
   newgame [tsivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
   position fen <fen> [moves ...]

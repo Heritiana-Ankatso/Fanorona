@@ -36,8 +36,8 @@ export interface PlayedMove {
 /** Result of a position on its own (no repetition, which needs the history). */
 export function positionResult(pos: Position, opts: RuleOptions, moves = legalMoves(pos, opts)): GameResult | null {
   if (isTeloRow(pos, opts)) {
-    if (hasThreeInRow(pos, other(pos.turn))) return { winner: other(pos.turn), reason: 'three-in-a-row' };
-    if (hasThreeInRow(pos, pos.turn)) return { winner: pos.turn, reason: 'three-in-a-row' };
+    if (hasThreeInRow(pos, other(pos.turn), opts)) return { winner: other(pos.turn), reason: 'three-in-a-row' };
+    if (hasThreeInRow(pos, pos.turn, opts)) return { winner: pos.turn, reason: 'three-in-a-row' };
   } else {
     if (countStones(pos, pos.turn) === 0) return { winner: other(pos.turn), reason: 'all-captured' };
     if (countStones(pos, other(pos.turn)) === 0) return { winner: pos.turn, reason: 'all-captured' };

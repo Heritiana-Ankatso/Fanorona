@@ -10,7 +10,7 @@ Rules follow the project's rules specification, with Heritiana's decisions of
 Written in Rust with no dependencies.
 
 ```sh
-cargo test --release                 # 28 tests
+cargo test --release                 # 31 tests
 cargo build --release                # target/release/fanorona-engine
 ./wasm/build.sh                      # wasm/fanorona_engine.wasm (needs the wasm32-unknown-unknown target)
 node wasm/smoke-test.mjs             # checks the WASM build
@@ -63,7 +63,8 @@ always followed by its direction token (`7A`).
 **Scores** are `cp <n>` (hundredths of a stone, from the side to move) or
 `win <plies>` / `loss <plies>`.
 
-**FEN** as in spec section 11, flags `-`, `o` (opening single step), `vB`/`vW`
+**FEN** as in spec section 11 (in telo, a lowercase `w`/`b` is a stone that has not
+moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 (vela game, naming the vela side), `c` (telo capture version), combinable (`ovB`).
 
 ### Options
@@ -84,6 +85,7 @@ always followed by its direction token (`7A`).
 | `velaThresholdDimy` | 5 | same for dimy |
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
+| `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 
 ## In an app (WebAssembly)
@@ -119,20 +121,43 @@ mistakes rather than random ones, but never miss a forced win. Self-play on tsiv
 one below: 1–2: 1–9 (2 draws), 2–3: 2–10, 3–4: 3–8 (1), 4–5: 0–11 (1), 5–6: 2–8 (2),
 6–7: 1–9 (2); 7 against 10 (0.5 s per move): 0–4 with 2 draws.
 
-The search is alpha-beta (PVS) with iterative deepening, a transposition table, and
-up to 4 extra plies past the horizon while the side to move must capture. Evaluation:
+The search is alpha-beta (PVS) with iterative deepening, aspiration windows, a
+transposition table, killer and history move ordering, late-move reductions for
+non-capturing moves, and up to 4 extra plies past the horizon while the side to move
+must capture. Version 0.2 scored 56% against 0.1 (40 tsivy games, 0.15 s per move). Evaluation:
 material, a small bonus for stones on strong points, and in endgames a pull toward
 the enemy stones. About 1.5–2 million positions per second natively.
+
+**Fanoron-telo** is solved outright: from level 6 up the engine plays from the
+retrograde solution (computed in about 0.3 s natively on first use), so it never spoils a won
+or drawn position. `cargo test --test telo` checks this over every reachable position.
+Levels 1–5 still search with noise, so beginners can beat it.
+
+## Measuring changes
+
+`tools/duel.py NEW OLD --games 60 --movetime 150 [--variant dimy]` plays two engine
+binaries against each other over random openings, each played with both colours.
+At 40–60 games the noise is about ±7%, so only keep changes that clear it.
+Tried without measurable gain (v0.2): threat and liberty terms in the evaluation, and
+wider or deeper capture extensions.
+
+## Releases
+
+Bump `version` in `engine/Cargo.toml` and merge to main: `.github/workflows/engine-release.yml`
+sees a version with no release yet, tests and builds Linux, macOS and Windows binaries
+plus the WASM build, and publishes them as release `engine-v<version>`.
 
 ## Results so far
 
 * **Perft** (complete moves; each stopping point of a chain counts) matches the app's
   TypeScript rules core: tsivy 5, 39, 724, 18026; dimy 5, 21, 202, 3469;
-  telo 9, 72, 504, 3024, 15120, 54720.
-* **Fanoron-telo (three in a row) is a win for White**, but only by placing the first
-  stone on b2 (win in 9 plies). Every other first placement draws (corners) or loses
-  (edge midpoints). With the option `teloNoCenterOpening` (first stone not on b2)
-  the game is a draw; `fanorona-engine solve telo --no-center-opening` shows it.
+  telo 9, 72, 504, 3024, 15120, 60480, 241920, 924480.
+* **Fanoron-telo is a draw** under Heritiana's rule that a line wins only when all
+  three of its stones have moved since they were placed (`teloLineNeedsMoved`, on by
+  default). Every first placement draws. Without that rule (plain three men's morris
+  with one-step moves) White wins by placing first on b2; forbidding that first
+  placement (`teloNoCenterOpening`) also makes it a draw. Checked by the engine's
+  solver and by an independent Python solver (149,150 reachable positions).
 * The 4-stone capture version of telo is a White win in 11 plies, matching
   Schadd et al. 2008, which validates the move generator against a published result.
 

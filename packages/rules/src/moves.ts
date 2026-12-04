@@ -60,9 +60,13 @@ export function isTeloRow(pos: Position, opts: RuleOptions): boolean {
   return pos.variant === 'telo' && opts.teloVariant === 'row';
 }
 
-export function hasThreeInRow(pos: Position, color: Color): boolean {
+/** Three in a row for `color`; with teloLineNeedsMoved, only stones that have moved since placement count. */
+export function hasThreeInRow(pos: Position, color: Color, opts: RuleOptions = DEFAULT_OPTIONS): boolean {
   const b = pos.board;
-  return TELO_LINES.some(([x, y, z]) => b[x] === color && b[y] === color && b[z] === color);
+  const fresh = opts.teloLineNeedsMoved ? pos.unmoved : 0;
+  return TELO_LINES.some(
+    ([x, y, z]) => b[x] === color && b[y] === color && b[z] === color && !(fresh & ((1 << x) | (1 << y) | (1 << z))),
+  );
 }
 
 export function velaThreshold(pos: Position, opts: RuleOptions): number {
@@ -169,7 +173,7 @@ export function legalMoves(pos: Position, opts: RuleOptions): Move[] {
   const me = pos.turn;
 
   if (isTeloRow(pos, opts)) {
-    if (hasThreeInRow(pos, other(me)) || hasThreeInRow(pos, me)) return out;
+    if (hasThreeInRow(pos, other(me), opts) || hasThreeInRow(pos, me, opts)) return out;
     if (countStones(pos, me) < 3) {
       const first = pos.board.every((v) => v === EMPTY);
       for (let c = 0; c < pos.board.length; c++) {
@@ -223,10 +227,13 @@ export function applyMove(pos: Position, move: Move, opts: RuleOptions = DEFAULT
   const path: number[] = [];
   const attackerInVela = opts.velaStyle === 'smith' && velaPhase1(pos, opts) && me !== pos.vela;
 
+  let unmoved = pos.unmoved;
   if (move.type === 'drop') {
     board[move.to] = me;
     path.push(move.to);
+    if (move.to < 31) unmoved |= 1 << move.to;
   } else {
+    if (move.from < 31) unmoved &= ~(1 << move.from);
     let cur = move.from;
     path.push(cur);
     for (const st of move.steps) {
@@ -254,6 +261,7 @@ export function applyMove(pos: Position, move: Move, opts: RuleOptions = DEFAULT
       noCapture: captured.length ? 0 : pos.noCapture + 1,
       moveNumber: me === 2 ? pos.moveNumber + 1 : pos.moveNumber,
       vela,
+      unmoved,
     },
     captured,
     path,

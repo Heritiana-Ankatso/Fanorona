@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMove, Game, legalMoves, parseFen, parseLegal, parseSquare, perft, START_FEN, startFen,
-  toFen, toPointPath, toStored, withDefaults, isStrong, geometryFor, squareName, type Move,
+  toFen, toPointPath, positionKey, toStored, withDefaults, isStrong, geometryFor, squareName, type Move,
 } from '../src/index.js';
 
 const opts = withDefaults();
@@ -124,11 +124,28 @@ describe('game end', () => {
 });
 
 describe('Fanoron-telo (three in a row, D8 default)', () => {
-  it('starts with 9 placements and wins on three in a row', () => {
+  it('starts with 9 placements; a line of placed stones does not win yet', () => {
     const g = new Game({ variant: 'telo' });
     expect(g.legalMoves().length).toBe(9);
     for (const t of ['@a1', '@a3', '@b2', '@b3', '@c3']) g.play(parseLegal(g.position, g.options, t)!);
+    expect(g.result).toBeNull();
+    expect(toFen(g.position).split(' ')[0]).toBe('bbw/1w1/w2');
+  });
+  it('wins with three in a row once all three stones have moved', () => {
+    const g = new Game({ fen: 'WBB/1W1/BW1 w 0 5 -' });
+    g.play(parseLegal(g.position, g.options, 'b1-c1')!);
     expect(g.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
+    const h = new Game({ fen: 'wBB/1W1/BW1 w 0 5 -' });
+    h.play(parseLegal(h.position, h.options, 'b1-c1')!);
+    expect(h.result).toBeNull();
+    expect(toFen(h.position)).toBe('wBB/1W1/B1W b 1 5 -');
+    const old = new Game({ fen: 'wBB/1W1/BW1 w 0 5 -', options: { teloLineNeedsMoved: false } });
+    old.play(parseLegal(old.position, old.options, 'b1-c1')!);
+    expect(old.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
+  });
+  it('round-trips unmoved stones in FEN and counts them for repetition', () => {
+    expect(toFen(parseFen('w1b/3/3 w 0 2 -'))).toBe('w1b/3/3 w 0 2 -');
+    expect(positionKey(parseFen('w1b/3/3 w 0 2 -'))).not.toBe(positionKey(parseFen('W1B/3/3 w 0 2 -')));
   });
   it('can forbid the first stone on b2', () => {
     const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
