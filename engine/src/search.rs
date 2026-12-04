@@ -97,6 +97,8 @@ pub struct Searcher {
     rng: u64,
     /// Evaluation weights (the defaults unless a study changes them).
     pub eval: EvalParams,
+    /// Play the first move from the opening book at full-strength levels (7 and up).
+    pub own_book: bool,
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
@@ -119,6 +121,7 @@ impl Searcher {
             move_bufs: (0..MAX_PLY + 2).map(|_| Vec::with_capacity(64)).collect(),
             rng: crate::clock::seed(),
             eval: EvalParams::default(),
+            own_book: true,
             killers: vec![[0; 2]; MAX_PLY + 2],
             telo_tables: Vec::new(),
             history: vec![0; 64 * 64],
@@ -224,6 +227,30 @@ impl Searcher {
             };
         }
 
+        // Opening book: White's first move at full strength (levels 7 and up, no depth limit).
+        if self.own_book
+            && limits.level.unwrap_or(10) >= 7
+            && limits.depth.is_none()
+            && limits.nodes.is_none()
+            && game.history.len() == 1
+        {
+            if let Some(m) = self.book_move(&root, &moves) {
+                on_info(&SearchInfo {
+                    depth: 0,
+                    score: 0,
+                    nodes: 0,
+                    time_ms: (now_ms() - start) as u64,
+                    pv: vec![m],
+                });
+                return SearchResult {
+                    best: Some(m),
+                    score: 0,
+                    depth: 0,
+                    nodes: 0,
+                };
+            }
+        }
+
         // Fanoron-telo is small enough to solve outright: from level 6 up, play perfectly.
         if root.variant == crate::geometry::Variant::Telo
             && limits.level.unwrap_or(10) >= 6
@@ -303,6 +330,29 @@ impl Searcher {
     }
 
     /// Best move by the solved table: quickest win, else a draw, else the slowest loss.
+    /// First moves that keep the balance, from the strategy study (study/FINDINGS.md):
+    /// in Fanoron-tsivy d3-e3A and f2-e3A (both drawn in Schadd et al.'s solution); in
+    /// Fanoron-dimy only b2-c3A holds, the other first moves lose. Only from the standard
+    /// start position with standard first-move rules and no vela.
+    fn book_move(&mut self, root: &Position, moves: &[Move]) -> Option<Move> {
+        let lines: &[&str] = match root.variant {
+            crate::geometry::Variant::Sivy => &["d3-e3A", "f2-e3A"],
+            crate::geometry::Variant::Dimy => &["b2-c3A"],
+            crate::geometry::Variant::Telo => return None,
+        };
+        let start = Position::startpos(root.variant, false);
+        if root.bb != start.bb
+            || root.stm != start.stm
+            || root.vela.is_some()
+            || root.opening_single_step
+        {
+            return None;
+        }
+        let pick = lines[((self.rand() >> 33) % lines.len() as u64) as usize];
+        let _ = moves;
+        crate::moves::find_move(root, &self.rules, pick).ok()
+    }
+
     fn telo_best(&mut self, root: &Position, moves: &[Move]) -> (Move, i32) {
         use crate::solve::Value;
         let key = (

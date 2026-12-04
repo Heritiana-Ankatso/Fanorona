@@ -91,6 +91,8 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 | `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
+| `edgePenalty` | 10 | evaluation: hundredths of a stone per own stone on the board's edge (0 = the v0.3 evaluation) |
+| `ownBook` | true | levels 7–10 play White's first move from the opening book |
 
 ## In an app (WebAssembly)
 
@@ -129,8 +131,16 @@ The search is alpha-beta (PVS) with iterative deepening, aspiration windows, a
 transposition table, killer and history move ordering, late-move reductions for
 non-capturing moves, and up to 4 extra plies past the horizon while the side to move
 must capture. Version 0.2 scored 56% against 0.1 (40 Sivy games, 0.15 s per move). Evaluation:
-material, a small bonus for stones on strong points, and in endgames a pull toward
-the enemy stones. About 1.5–2 million positions per second natively.
+material, a small bonus for stones on strong points, a penalty of 0.1 stone per stone on
+the board's edge, and in endgames a pull toward the enemy stones. The edge penalty comes
+from the strategy study (`study/FINDINGS.md`: about +120 Elo on Sivy, +35 on dimy at
+depth 4). At equal time (0.15 s per move, 80 games, random openings) version 0.4 scored
+58% against 0.3 on Sivy (+34 −21 =25, about +55 Elo) and 51% on dimy (+30 −28 =22, even).
+
+**Opening book** (levels 7–10, option `ownBook`): from the standard start position,
+White plays d3-e3A or f2-e3A on Sivy (both drawn in Schadd et al.'s solution; the other
+first moves give Black about two thirds of a stone) and b2-c3A on dimy (the other first
+moves lose, three of them by force). Black and later moves are searched. About 1.5–2 million positions per second natively.
 
 **Fanoron-telo** is solved outright: from level 6 up the engine plays from the
 retrograde solution (computed in about 0.3 s natively on first use), so it never spoils a won
@@ -192,5 +202,5 @@ the engine: penalising edge stones (`edge=-10`) gains about 110–130 Elo on Fan
 ## Not done yet
 
 * `stop` during a search (the native binary searches synchronously; use `movetime`).
-* Opening book, endgame tables, tuned evaluation (the strategy study should feed this).
+* A deeper opening book, endgame tables, and exposure in the evaluation (worth testing at equal time).
 * Android build: the same crate compiles for Android targets, or the app can use the WASM build.
