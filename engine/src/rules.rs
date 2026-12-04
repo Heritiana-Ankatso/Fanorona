@@ -51,6 +51,9 @@ pub struct Rules {
     pub vela_threshold_tsivy: u32,
     pub vela_threshold_dimy: u32,
     pub vela_style: VelaStyle,
+    /// D7 (decided 2026-12-04): while restricted, every vela-side move must leave the
+    /// attacker a capture; a vela side that cannot do so loses (no legal move).
+    pub vela_must_leave_capture: bool,
 }
 
 impl Rules {
@@ -75,6 +78,7 @@ impl Default for Rules {
             vela_threshold_tsivy: 7,
             vela_threshold_dimy: 5,
             vela_style: VelaStyle::NoCapture,
+            vela_must_leave_capture: true,
         }
     }
 }

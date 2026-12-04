@@ -265,6 +265,7 @@ impl Engine {
             }
             "velathresholdtsivy" => self.rules.vela_threshold_tsivy = num()? as u32,
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "velamustleavecapture" => self.rules.vela_must_leave_capture = bool_opt(&value)?,
             "velastyle" => {
                 self.rules.vela_style = match value.as_str() {
                     "no-capture" => VelaStyle::NoCapture,
@@ -405,7 +406,7 @@ FEP commands (one per line; responses end with the line shown in brackets):
   setoption name <N> value <V>      Level 1-10, Hash, Seed, openingSingleStep, directionRule,
                                     compulsoryContinuation, blockadeLoses, repetitionDraw,
                                     noCaptureLimit, teloVariant, velaThresholdTsivy,
-                                    velaThresholdDimy, velaStyle
+                                    velaThresholdDimy, velaStyle, velaMustLeaveCapture
   newgame [tsivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
   position fen <fen> [moves ...]

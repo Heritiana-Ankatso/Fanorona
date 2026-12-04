@@ -291,6 +291,9 @@ pub fn generate(pos: &Position, rules: &Rules, out: &mut Vec<Move>) {
     if let (Some(v), VelaStyle::NoCapture) = (vela, rules.vela_style) {
         if v == pos.stm {
             gen_paika(g, us, empty, out); // the vela side may not capture yet
+            if rules.vela_must_leave_capture {
+                out.retain(|m| has_capture(g, them, us & !(1u64 << m.from) | (1u64 << m.to)));
+            }
             return;
         }
     }

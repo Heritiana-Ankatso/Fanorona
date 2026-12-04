@@ -179,6 +179,31 @@ fn vela_no_capture_rule() {
         !l.is_empty() && l.iter().all(|m| !m.contains('A') && !m.contains('W')),
         "{l:?}"
     );
+    // ...and every vela-side move leaves White a capture (D7)
+    let mut v = Vec::new();
+    generate(&after, &r, &mut v);
+    for m in &v {
+        let mut w = Vec::new();
+        generate(&after.make(m), &r, &mut w);
+        assert!(!w.is_empty() && w[0].kind == MoveKind::Capture);
+    }
+    // a vela side that cannot leave a capture has no legal move, so it loses
+    let stuck = Position::from_fen(&fen(
+        Variant::Tsivy,
+        "a1",
+        "i5 i4 h5 h4 g5 g4 f5 f4 e5",
+        "b 0 20 vB",
+    ))
+    .unwrap();
+    assert_eq!(
+        Game::new(stuck, r).outcome(),
+        Outcome::Win(Color::White, "blockade")
+    );
+    let free = Rules {
+        vela_must_leave_capture: false,
+        ..r
+    };
+    assert_eq!(Game::new(stuck, free).outcome(), Outcome::Ongoing);
     // with 7 stones left, the vela side captures normally
     let seven = Position::from_fen(&fen(
         Variant::Tsivy,

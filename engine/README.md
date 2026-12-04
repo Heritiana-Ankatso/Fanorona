@@ -83,6 +83,7 @@ always followed by its direction token (`7A`).
 | `velaThresholdTsivy` | 7 | vela side may not capture while it has more stones than this |
 | `velaThresholdDimy` | 5 | same for dimy |
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
+| `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 
 ## In an app (WebAssembly)
 
@@ -138,8 +139,8 @@ the enemy stones. About 1.5–2 million positions per second natively.
 
 * **Vela threshold.** Phase 1 lasts while the vela side has *more* than 7 (tsivy) or
   5 (dimy) stones; at exactly 7 it may capture. During phase 1 the vela side may only
-  make non-capturing moves even if a capture exists; the attacker plays normal rules.
-  If the vela side then has no move, the blockade rule decides.
+  make non-capturing moves even if a capture exists, and each must leave the attacker a
+  capture (D7); a vela side with no such move loses. The attacker plays normal rules.
 * **Blockade default** is "loses"; Heritiana wants both available, so it is an option.
   In telo, a player who cannot move always loses (spec section 10).
 * **FEN flag `c`** for the telo capture version is the engine's own addition.
