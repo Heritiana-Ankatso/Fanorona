@@ -95,6 +95,8 @@ pub struct Searcher {
     rng: u64,
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
+    /// Solved Fanoron-telo tables, keyed by the rules that shape them.
+    telo_tables: Vec<((bool, bool), crate::solve::Solution)>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
 }
@@ -113,6 +115,7 @@ impl Searcher {
             move_bufs: (0..MAX_PLY + 2).map(|_| Vec::with_capacity(64)).collect(),
             rng: crate::clock::seed(),
             killers: vec![[0; 2]; MAX_PLY + 2],
+            telo_tables: Vec::new(),
             history: vec![0; 64 * 64],
         };
         s.resize(hash_mb);
@@ -158,7 +161,9 @@ impl Searcher {
         }
         if back > n {
             // reached the root: look in the game's history
-            return self.game_history.iter().any(|&h| h == hash);
+            // Earlier in the game: a draw only if this occurrence would complete the repetition.
+            let need = self.rules.repetition_count.saturating_sub(1).max(1) as usize;
+            return self.game_history.iter().filter(|&&h| h == hash).count() >= need;
         }
         false
     }
@@ -209,6 +214,27 @@ impl Searcher {
             return SearchResult {
                 best: Some(moves[0]),
                 score: 0,
+                depth: 0,
+                nodes: 0,
+            };
+        }
+
+        // Fanoron-telo is small enough to solve outright: from level 6 up, play perfectly.
+        if root.variant == crate::geometry::Variant::Telo
+            && limits.level.unwrap_or(10) >= 6
+            && limits.depth.is_none()
+        {
+            let (m, score) = self.telo_best(&root, &moves);
+            on_info(&SearchInfo {
+                depth: 0,
+                score,
+                nodes: 0,
+                time_ms: (now_ms() - start) as u64,
+                pv: vec![m],
+            });
+            return SearchResult {
+                best: Some(m),
+                score,
                 depth: 0,
                 nodes: 0,
             };
@@ -266,6 +292,38 @@ impl Searcher {
             depth: done_depth,
             nodes: self.nodes,
         }
+    }
+
+    /// Best move by the solved table: quickest win, else a draw, else the slowest loss.
+    fn telo_best(&mut self, root: &Position, moves: &[Move]) -> (Move, i32) {
+        use crate::solve::Value;
+        let key = (root.telo_capture, self.rules.telo_no_center_opening);
+        if !self.telo_tables.iter().any(|(k, _)| *k == key) {
+            let rules = Rules {
+                telo: if root.telo_capture {
+                    crate::rules::TeloRules::Capture
+                } else {
+                    crate::rules::TeloRules::Row
+                },
+                ..self.rules
+            };
+            self.telo_tables
+                .push((key, crate::solve::solve_with(rules)));
+        }
+        let table = &self.telo_tables.iter().find(|(k, _)| *k == key).unwrap().1;
+        let mut best = (moves[0], i32::MIN);
+        for m in moves {
+            // value of the child is from the opponent's side
+            let score = match table.value(&root.make(m)) {
+                Value::Loss(n) => WIN - 1 - n as i32,
+                Value::Draw => 0,
+                Value::Win(n) => -WIN + 1 + n as i32,
+            };
+            if score > best.1 {
+                best = (*m, score);
+            }
+        }
+        best
     }
 
     fn noisy_root(
