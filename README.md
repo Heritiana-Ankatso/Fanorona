@@ -38,7 +38,7 @@ also has diagonal lines. White moves first.
    without a capture.
 
 **Vela.** After a decisive game the loser may ask for the *vela* game: the loser plays White and moves
-first, and the previous winner may not capture until down to 7 stones in tsivy (5 in dimy), and must
+first, and the previous winner may not capture until down to 7 stones in Fanoron-tsivy (5 in Fanoron-dimy), and must
 always leave the opponent a capture, or loses. The app offers it at the end of a won game.
 
 **Fanoron-telo** (3 stones each, empty board). Players take turns placing their three stones, then take
