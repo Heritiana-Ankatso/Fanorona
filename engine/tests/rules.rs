@@ -43,7 +43,7 @@ fn fen(variant: Variant, white: &str, black: &str, rest: &str) -> String {
 }
 
 fn pos(white: &str, black: &str) -> Position {
-    Position::from_fen(&fen(Variant::Tsivy, white, black, "w 0 5 -")).unwrap()
+    Position::from_fen(&fen(Variant::Sivy, white, black, "w 0 5 -")).unwrap()
 }
 
 fn legal(p: &Position, rules: &Rules) -> Vec<String> {
@@ -56,8 +56,8 @@ fn legal(p: &Position, rules: &Rules) -> Vec<String> {
 }
 
 #[test]
-fn tsivy_first_moves() {
-    let p = Position::startpos(Variant::Tsivy, false);
+fn sivy_first_moves() {
+    let p = Position::startpos(Variant::Sivy, false);
     let r = Rules::default();
     assert_eq!(legal(&p, &r), ["d2 9A", "d3 6A", "d3 6W", "e2 8A", "f2 7A"]);
     let f2 = find_move(&p, &r, "f2-e3A").unwrap();
@@ -83,7 +83,7 @@ fn dimy_first_moves() {
 #[test]
 fn perft_matches_typescript_core() {
     let r = Rules::default();
-    let t = Position::startpos(Variant::Tsivy, false);
+    let t = Position::startpos(Variant::Sivy, false);
     assert_eq!([1, 2, 3].map(|d| perft(&t, &r, d)), [5, 39, 724]);
     let d = Position::startpos(Variant::Dimy, false);
     assert_eq!([1, 2, 3].map(|n| perft(&d, &r, n)), [5, 21, 202]);
@@ -158,10 +158,10 @@ fn alternate_rule_option() {
 
 #[test]
 fn opening_single_step_flag() {
-    let f = fen(Variant::Tsivy, "c1", "c3 e2 b4", "w 0 1 o");
+    let f = fen(Variant::Sivy, "c1", "c3 e2 b4", "w 0 1 o");
     let p = Position::from_fen(&f).unwrap();
     assert_eq!(legal(&p, &Rules::default()), ["c1 8A"]);
-    let later = Position::from_fen(&fen(Variant::Tsivy, "c1", "c3 e2 b4", "w 0 2 o")).unwrap();
+    let later = Position::from_fen(&fen(Variant::Sivy, "c1", "c3 e2 b4", "w 0 2 o")).unwrap();
     assert_eq!(legal(&later, &Rules::default()).len(), 3);
 }
 
@@ -189,7 +189,7 @@ fn vela_no_capture_rule() {
     }
     // a vela side that cannot leave a capture has no legal move, so it loses
     let stuck = Position::from_fen(&fen(
-        Variant::Tsivy,
+        Variant::Sivy,
         "a1",
         "i5 i4 h5 h4 g5 g4 f5 f4 e5",
         "b 0 20 vB",
@@ -206,7 +206,7 @@ fn vela_no_capture_rule() {
     assert_eq!(Game::new(stuck, free).outcome(), Outcome::Ongoing);
     // with 7 stones left, the vela side captures normally
     let seven = Position::from_fen(&fen(
-        Variant::Tsivy,
+        Variant::Sivy,
         "a1 a2 e5",
         "a3 c3 d3 e3 f3 g3 h3",
         "b 0 20 vB",
@@ -220,7 +220,7 @@ fn vela_no_capture_rule() {
     };
     assert!(captures(&seven, &r) > 0);
     let eight = Position::from_fen(&fen(
-        Variant::Tsivy,
+        Variant::Sivy,
         "a1 a2 e5",
         "a3 c3 d3 e3 f3 g3 h3 i3",
         "b 0 20 vB",
@@ -229,7 +229,7 @@ fn vela_no_capture_rule() {
     assert_eq!(captures(&eight, &r), 0);
     // threshold is an option
     let r8 = Rules {
-        vela_threshold_tsivy: 8,
+        vela_threshold_sivy: 8,
         ..r
     };
     assert!(captures(&eight, &r8) > 0);
@@ -265,7 +265,7 @@ fn vela_smith_style() {
 fn notation_round_trip_in_random_games() {
     let r = Rules::default();
     let mut seed = 12345u64;
-    for variant in [Variant::Tsivy, Variant::Dimy, Variant::Telo] {
+    for variant in [Variant::Sivy, Variant::Dimy, Variant::Telo] {
         for _ in 0..30 {
             let mut p = Position::startpos(variant, false);
             for _ply in 0..80 {
@@ -302,7 +302,7 @@ fn outcomes() {
     g.play_str("a1-a2A").unwrap();
     assert_eq!(g.outcome(), Outcome::Win(Color::White, "capture"));
     // blockade: White's only stone is shut in on a corner with no capture
-    let b = Position::from_fen(&fen(Variant::Tsivy, "a1", "a2 b1 b2 i5", "w 0 9 -")).unwrap();
+    let b = Position::from_fen(&fen(Variant::Sivy, "a1", "a2 b1 b2 i5", "w 0 9 -")).unwrap();
     assert_eq!(
         Game::new(b, r).outcome(),
         Outcome::Win(Color::Black, "blockade")
@@ -321,7 +321,7 @@ fn outcomes() {
     g.play_str("i4 8").unwrap();
     assert_eq!(g.outcome(), Outcome::Draw("repetition"));
     // no-capture limit
-    let n = Position::from_fen(&fen(Variant::Tsivy, "a1", "i5", "w 100 60 -")).unwrap();
+    let n = Position::from_fen(&fen(Variant::Sivy, "a1", "i5", "w 100 60 -")).unwrap();
     assert_eq!(Game::new(n, r).outcome(), Outcome::Draw("no-capture-limit"));
 }
 

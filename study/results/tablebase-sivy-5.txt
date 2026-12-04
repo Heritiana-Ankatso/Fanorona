@@ -1,4 +1,4 @@
-# tsivy endgame tablebase, up to 5 stones
+# sivy endgame tablebase, up to 5 stones
 # Values are for the side to move. Positions are not reduced by symmetry.
 # Rules: engine defaults, blocked side loses; repetition and the 50-move limit ignored.
 

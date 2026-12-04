@@ -120,6 +120,7 @@ describe('game end', () => {
     const g = new Game({ variant: 'tsivy' });
     g.play(parseLegal(g.position, g.options, 'f2-e3A')!);
     expect(g.toRecord()).toContain('1. f2 7A');
+    expect(g.toRecord()).toContain('[Variant "sivy"]');
   });
 });
 

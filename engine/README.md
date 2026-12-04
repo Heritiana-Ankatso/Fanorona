@@ -20,7 +20,7 @@ node wasm/smoke-test.mjs             # checks the WASM build
 
 ```
 $ target/release/fanorona-engine
-position startpos tsivy moves f2 7A
+position startpos sivy moves f2 7A
 go level 7
 info depth 1 score cp 208 nodes 174 time 0 pv c3 9W7W
 ...
@@ -45,7 +45,7 @@ One command per line, modelled on chess's UCI. Type `help` for the full list.
 | `fep` | `id …`, `option …` lines, then `fepok` |
 | `isready` | `readyok` |
 | `setoption name <N> value <V>` | nothing, or `error …` |
-| `newgame [tsivy\|dimy\|telo]` | nothing (clears the hash table) |
+| `newgame [sivy\|dimy\|telo]` | nothing (clears the hash table) |
 | `position startpos [variant] [moves …]` / `position fen <FEN> [moves …]` | nothing, or `error move N: …` |
 | `play <move> …` | `played <move>` per move, then `status …` |
 | `go [level L] [depth D] [movetime MS] [nodes N]` | `info …` lines, then `bestmove <move>` or `bestmove none` + `status …` |
@@ -54,6 +54,10 @@ One command per line, modelled on chess's UCI. Type `help` for the full list.
 | `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line>` / `status draw <repetition\|no-capture-limit\|blockade>` |
 | `fen`, `d` | current position |
 | `perft <D>`, `divide <D>` | move-generator counts |
+
+**Names.** The 9×5 game is Fanoron-tsivy; on its own its name is Sivy ("nine"), so
+the protocol keyword is `sivy`. The older spellings `tsivy` and `velaThresholdTsivy` are
+still accepted.
 
 **Moves.** The engine writes stored direction notation (`f2 7A`, `b2 6A8A`, `e2 8`, `@b2`)
 and reads either that or point path (`f2-e3A`, `b2-c2A-c3A`, `e2-e3`). A stored move
@@ -81,7 +85,7 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `repetitionDraw` | 3 | D5: threefold repetition draws (0 = off) |
 | `noCaptureLimit` | 100 | D5: plies without capture before a draw (0 = off; not in telo) |
 | `teloVariant` | `row` | D8: three-in-a-row (decided) or `capture` |
-| `velaThresholdTsivy` | 7 | vela side may not capture while it has more stones than this |
+| `velaThresholdSivy` | 7 | vela side may not capture while it has more stones than this |
 | `velaThresholdDimy` | 5 | same for dimy |
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
@@ -116,7 +120,7 @@ so run it in a Web Worker. The same commands work as with the binary.
 | 10 | 64 | 0 | 5 s |
 
 Low levels add random noise to each root move's score, so they make plausible
-mistakes rather than random ones, but never miss a forced win. Self-play on tsivy
+mistakes rather than random ones, but never miss a forced win. Self-play on Sivy
 (12 games per pair, 0.2 s per move, colours alternating) shows each level beating the
 one below: 1–2: 1–9 (2 draws), 2–3: 2–10, 3–4: 3–8 (1), 4–5: 0–11 (1), 5–6: 2–8 (2),
 6–7: 1–9 (2); 7 against 10 (0.5 s per move): 0–4 with 2 draws.
@@ -124,7 +128,7 @@ one below: 1–2: 1–9 (2 draws), 2–3: 2–10, 3–4: 3–8 (1), 4–5: 0–1
 The search is alpha-beta (PVS) with iterative deepening, aspiration windows, a
 transposition table, killer and history move ordering, late-move reductions for
 non-capturing moves, and up to 4 extra plies past the horizon while the side to move
-must capture. Version 0.2 scored 56% against 0.1 (40 tsivy games, 0.15 s per move). Evaluation:
+must capture. Version 0.2 scored 56% against 0.1 (40 Sivy games, 0.15 s per move). Evaluation:
 material, a small bonus for stones on strong points, and in endgames a pull toward
 the enemy stones. About 1.5–2 million positions per second natively.
 
@@ -150,7 +154,7 @@ plus the WASM build, and publishes them as release `engine-v<version>`.
 ## Results so far
 
 * **Perft** (complete moves; each stopping point of a chain counts) matches the app's
-  TypeScript rules core: tsivy 5, 39, 724, 18026; dimy 5, 21, 202, 3469;
+  TypeScript rules core: Sivy 5, 39, 724, 18026; dimy 5, 21, 202, 3469;
   telo 9, 72, 504, 3024, 15120, 60480, 241920, 924480.
 * **Fanoron-telo is a draw** under Heritiana's rule that a line wins only when all
   three of its stones have moved since they were placed (`teloLineNeedsMoved`, on by
@@ -172,7 +176,7 @@ the engine: penalising edge stones (`edge=-10`) gains about 110–130 Elo on Fan
 
 ## Design guesses to confirm
 
-* **Vela threshold.** Phase 1 lasts while the vela side has *more* than 7 (tsivy) or
+* **Vela threshold.** Phase 1 lasts while the vela side has *more* than 7 (Sivy) or
   5 (dimy) stones; at exactly 7 it may capture. During phase 1 the vela side may only
   make non-capturing moves even if a capture exists, and each must leave the attacker a
   capture (D7); a vela side with no such move loses. The attacker plays normal rules.

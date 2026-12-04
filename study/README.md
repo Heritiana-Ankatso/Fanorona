@@ -26,16 +26,16 @@ $E study telo > study/results/telo.txt
 
 # Endgame tablebases (all positions up to N stones, side to move's view)
 $E study tablebase dimy 7  > study/results/tablebase-dimy-7.txt   # about 2 minutes
-$E study tablebase tsivy 5 > study/results/tablebase-tsivy-5.txt  # about 5 minutes
+$E study tablebase sivy 5 > study/results/tablebase-sivy-5.txt  # about 5 minutes
 
 # Self-play: <variant> <games> <depth> <noise-cp> <random-plies> <sample-per-mille> <games> <samples> [seed]
-$E study selfplay tsivy 1000000 1 30 1 10 games.tsv samples.csv 12345
+$E study selfplay sivy 1000000 1 30 1 10 games.tsv samples.csv 12345
 gzip games.tsv samples.csv
-python3 study/analyse.py tsivy "depth 1" games.tsv.gz samples.csv.gz > report.md
+python3 study/analyse.py sivy "depth 1" games.tsv.gz samples.csv.gz > report.md
 
 # Evaluation matches: <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]
-$E study evalmatch tsivy 4 200 4 edge=-10 default 11
-$E study evalmatch tsivy 4 200 4 "$(python3 study/pst.py tsivy 30 0.5 samples.csv.gz)" default 11
+$E study evalmatch sivy 4 200 4 edge=-10 default 11
+$E study evalmatch sivy 4 200 4 "$(python3 study/pst.py sivy 30 0.5 samples.csv.gz)" default 11
 ```
 
 The runs reported in `results/` used seed 12345 for self-play and seeds 11 and 13 for

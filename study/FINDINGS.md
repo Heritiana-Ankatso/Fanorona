@@ -9,12 +9,12 @@ was established:
 
 The data: Fanoron-telo solved completely; endgame tablebases for every Fanoron-dimy position
 with up to 7 stones (77 million positions) and every Fanoron-tsivy position with up to 5
-stones (40 million); 2.4 million self-play games (1,000,000 each of dimy and tsivy at depth 1,
-200,000 each at depth 2, 20,000 dimy and 18,721 tsivy at depth 4); deep engine searches of
+stones (40 million); 2.4 million self-play games (1,000,000 each of dimy and Sivy at depth 1,
+200,000 each at depth 2, 20,000 dimy and 18,721 Sivy at depth 4); deep engine searches of
 every first move; and paired engine matches. How to reproduce everything is in
 [README.md](README.md). The raw reports are in [results/](results/).
 
-The centre point b2 of the telo board, the e3 of tsivy and the c3 of dimy are called the
+The centre point b2 of the telo board, the e3 of Sivy and the c3 of dimy are called the
 **Laka**. Rules are the engine defaults (rules spec with Heritiana's decisions), with the
 Fanoron-telo line rule: a line wins only when all three of its stones have moved.
 
@@ -106,7 +106,7 @@ This validates the move generator and the tables.
 Most positions in those tables allow an immediate capture. The figures that matter to players
 are for **calm positions**, where neither side can capture right now (side to move first):
 
-| Material | Dimy 5×5 win / draw / loss | Tsivy 9×5 win / draw / loss |
+| Material | Dimy 5×5 win / draw / loss | Sivy 9×5 win / draw / loss |
 | --- | --- | --- |
 | 2 v 1 | 98.0 / 1.7 / 0.2 | 97.4 / 2.5 / 0.0 |
 | 2 v 2 | 40.1 / 48.8 / 11.2 | 29.4 / 61.5 / 9.2 |
@@ -120,18 +120,18 @@ Principles:
 
 - **One extra stone usually wins a small ending**, more surely on the small board. *Proven.*
 - **Having the move matters**: with equal material the side to move wins far more often than
-  it loses (2 v 2 tsivy: 29% against 9%). *Proven.*
-- **The defender should hold strong points.** In calm tsivy 3 v 2, the attacker wins 83–88%
+  it loses (2 v 2 Sivy: 29% against 9%). *Proven.*
+- **The defender should hold strong points.** In calm Sivy 3 v 2, the attacker wins 83–88%
   when the defender has no stone on a strong point, but only 56–67% when the defender has
   both stones on strong points. In dimy 3 v 3, the side to move wins 64% when none of the
   opponent's stones stand on strong points and 29% when all three do. *Proven.*
-- **Lone stones belong in the middle.** In 1 v 1 tsivy, the side to move wins 64% with its
+- **Lone stones belong in the middle.** In 1 v 1 Sivy, the side to move wins 64% with its
   stone on e3 and 16% from a corner. *Proven.*
 
 ## Middlegame and openings (self-play)
 
 What predicts the final result, from 3.0 million sampled positions (linear model of the score;
-effect per standard deviation, tsivy depth 4, middlegame):
+effect per standard deviation, Sivy depth 4, middlegame):
 
 | Feature | Effect |
 | --- | --- |
@@ -155,11 +155,11 @@ Paired games from the same random openings, each side playing both colours, dept
 
 | Change to the engine's evaluation | Board | Games | Score | Elo |
 | --- | --- | --- | --- | --- |
-| Penalise edge stones (10 per stone) | tsivy | 400 | 67.6% | +128 ± 29 |
-| Penalise edge stones (10 per stone) | tsivy (other openings, older engine) | 400 | 65.1% | +108 ± 32 |
-| Point table fitted from self-play, half strength | tsivy | 400 | 61.4% | +80 ± 31 |
-| Penalise exposed stones (20 per stone) | tsivy | 400 | 54.2% | +30 ± 29 |
-| No strong-point bonus | tsivy | 400 | 43.4% | -46 ± 30 |
+| Penalise edge stones (10 per stone) | Sivy | 400 | 67.6% | +128 ± 29 |
+| Penalise edge stones (10 per stone) | Sivy (other openings, older engine) | 400 | 65.1% | +108 ± 32 |
+| Point table fitted from self-play, half strength | Sivy | 400 | 61.4% | +80 ± 31 |
+| Penalise exposed stones (20 per stone) | Sivy | 400 | 54.2% | +30 ± 29 |
+| No strong-point bonus | Sivy | 400 | 43.4% | -46 ± 30 |
 | Penalise edge stones (10 per stone) | dimy | 600 | 55.2% | +36 ± 26 |
 | Point table fitted from self-play, quarter strength | dimy | 600 | 56.8% | +47 ± 27 |
 | No strong-point bonus | dimy | 600 | 45.5% | -31 ± 27 |

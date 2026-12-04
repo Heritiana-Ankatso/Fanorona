@@ -1,4 +1,4 @@
-//! Fanorona engine: rules for Fanoron-telo, -dimy and -tsivy, a searching
+//! Fanorona engine: rules for Fanoron-telo, -dimy and -sivy, a searching
 //! engine with strength levels, and the FEP text protocol.
 
 pub mod clock;

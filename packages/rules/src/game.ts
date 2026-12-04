@@ -139,7 +139,8 @@ export class Game {
     const r = this.result;
     const res = !r ? '*' : r.winner === 0 ? '1/2-1/2' : r.winner === 1 ? '1-0' : '0-1';
     const all: Record<string, string> = {
-      Variant: this.start.variant,
+      // Records name the 9 x 5 game "sivy" (Fanoron-tsivy); the code keeps the identifier 'tsivy'.
+      Variant: this.start.variant === 'tsivy' ? 'sivy' : this.start.variant,
       Vela: this.start.vela ? 'yes' : 'no',
       ...tags,
       Result: res,

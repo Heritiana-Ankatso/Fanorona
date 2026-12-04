@@ -47,8 +47,8 @@ pub struct Rules {
     /// D8: which Fanoron-telo is played. A FEN carries its own `c` flag.
     pub telo: TeloRules,
     /// D6/D7: vela phase 1 lasts while the vela side has more stones than this.
-    /// Heritiana: 7 for tsivy, 5 for dimy, still to be confirmed.
-    pub vela_threshold_tsivy: u32,
+    /// Heritiana: 7 for sivy, 5 for dimy, still to be confirmed.
+    pub vela_threshold_sivy: u32,
     pub vela_threshold_dimy: u32,
     pub vela_style: VelaStyle,
     /// D7 (decided 2026-12-04): while restricted, every vela-side move must leave the
@@ -68,7 +68,7 @@ pub struct Rules {
 impl Rules {
     pub fn vela_threshold(&self, v: crate::geometry::Variant) -> u32 {
         match v {
-            crate::geometry::Variant::Tsivy => self.vela_threshold_tsivy,
+            crate::geometry::Variant::Sivy => self.vela_threshold_sivy,
             _ => self.vela_threshold_dimy,
         }
     }
@@ -84,7 +84,7 @@ impl Default for Rules {
             repetition_count: 3,
             no_capture_limit: 100,
             telo: TeloRules::Row,
-            vela_threshold_tsivy: 7,
+            vela_threshold_sivy: 7,
             vela_threshold_dimy: 5,
             vela_style: VelaStyle::NoCapture,
             vela_must_leave_capture: true,

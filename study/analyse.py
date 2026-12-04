@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 VARIANT, TAG, GAMES, SAMPLES = sys.argv[1:5]
-W, H = {"tsivy": (9, 5), "dimy": (5, 5)}[VARIANT]
+W, H = {"sivy": (9, 5), "dimy": (5, 5)}[VARIANT]
 N = W * H
 FILES = "abcdefghi"[:W]
 
@@ -68,7 +68,7 @@ for m, (w, d, b) in sorted(first.items(), key=lambda kv: -(kv[1][0] + kv[1][1] /
     t = w + d + b
     p(f"| {m} | {t:,} | {pct(w / t)} | {pct(d / t)} | {pct(b / t)} | {(w + d / 2) / t:.3f} |")
 p("")
-if VARIANT == "tsivy" or n >= 100000:
+if VARIANT == "sivy" or n >= 100000:
     p("Most played replies (top 10 by games), score for White:\n")
     p("| Line | Games | White score |\n| --- | --- | --- |")
     for (a, b), (w, d, l) in sorted(second.items(), key=lambda kv: -sum(kv[1]))[:10]:
@@ -87,7 +87,7 @@ p(f"### Positions\n\n{len(s):,} sampled positions (the side to move's view).\n")
 
 # Material and phase
 phases = ([("opening (31-44 stones)", 31, 44), ("middlegame (13-30)", 13, 30), ("endgame (12 or fewer)", 1, 12)]
-          if VARIANT == "tsivy" else
+          if VARIANT == "sivy" else
           [("opening (17-24 stones)", 17, 24), ("middlegame (9-16)", 9, 16), ("endgame (8 or fewer)", 1, 8)])
 p("Average final score of the side to move by material difference (stones ahead) and phase:\n")
 diffs = list(range(-4, 5))

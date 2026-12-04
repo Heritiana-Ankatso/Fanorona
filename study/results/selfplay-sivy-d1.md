@@ -1,4 +1,4 @@
-## tsivy: depth 1
+## sivy: depth 1
 
 1,000,000 games. White wins 35.2%, draws 20.8%, Black wins 44.0%. Average length 89.2 plies (median 78).
 

@@ -7,7 +7,7 @@ const engine = await FanoronaEngine.load(bytes);
 const assert = (cond, msg) => { if (!cond) { console.error('FAIL', msg); process.exit(1); } };
 
 assert(engine.command('fep').includes('fepok'), 'handshake');
-engine.command('position startpos tsivy');
+engine.command('position startpos sivy');
 assert(engine.command('perft 3').startsWith('perft 3 724'), 'perft');
 const legal = engine.command('legal');
 assert(legal.startsWith('legal 5') && legal.includes('path f2-e3A'), 'legal list');

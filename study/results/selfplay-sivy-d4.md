@@ -1,4 +1,4 @@
-## tsivy: depth 4 (18,721 of 20,000 games finished in the time limit)
+## sivy: depth 4 (18,721 of 20,000 games finished in the time limit)
 
 18,721 games. White wins 32.2%, draws 38.8%, Black wins 29.0%. Average length 120.1 plies (median 111).
 

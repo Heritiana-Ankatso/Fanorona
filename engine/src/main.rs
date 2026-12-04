@@ -22,7 +22,7 @@ fn main() {
         let v = args
             .get(1)
             .and_then(|s| fanorona_engine::geometry::Variant::parse(s))
-            .unwrap_or(fanorona_engine::geometry::Variant::Tsivy);
+            .unwrap_or(fanorona_engine::geometry::Variant::Sivy);
         let n = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
         let (a, b, games) = (n(2, 3) as u32, n(3, 8) as u32, n(4, 10) as u32);
         let mt = args.get(5).and_then(|s| s.parse().ok());
@@ -108,7 +108,7 @@ fn study_main(args: &[String]) {
         "selfplay" => {
             // study selfplay <variant> <games> <depth> <noise> <random-plies> <sample-permille> <games-file> <samples-file> [seed]
             let cfg = study::SimConfig {
-                variant: Variant::parse(arg(1)).unwrap_or(Variant::Tsivy),
+                variant: Variant::parse(arg(1)).unwrap_or(Variant::Sivy),
                 games: num(2, 100),
                 depth: num(3, 2) as i32,
                 noise: num(4, 0) as i32,
@@ -129,7 +129,7 @@ fn study_main(args: &[String]) {
         "evalmatch" => {
             // study evalmatch <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]
             use fanorona_engine::eval::EvalParams;
-            let v = Variant::parse(arg(1)).unwrap_or(Variant::Tsivy);
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Sivy);
             let (depth, mt) = match arg(2).strip_suffix("ms") {
                 Some(ms) => (64, ms.parse().ok()),
                 None => (num(2, 4) as i32, None),

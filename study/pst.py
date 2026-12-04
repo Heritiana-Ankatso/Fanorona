@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 variant, max_stones, scale = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
-W, H = {"tsivy": (9, 5), "dimy": (5, 5)}[variant]
+W, H = {"sivy": (9, 5), "dimy": (5, 5)}[variant]
 N = W * H
 frames = [pd.read_csv(f, usecols=["stm", "n_us", "n_them", "us", "them", "result"]) for f in sys.argv[4:]]
 s = pd.concat(frames)

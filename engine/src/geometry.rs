@@ -39,7 +39,7 @@ pub enum Variant {
     /// Fanoron-dimy, 5 x 5.
     Dimy,
     /// Fanoron-tsivy, 9 x 5 (the standard game).
-    Tsivy,
+    Sivy,
 }
 
 impl Variant {
@@ -47,14 +47,17 @@ impl Variant {
         match self {
             Variant::Telo => "telo",
             Variant::Dimy => "dimy",
-            Variant::Tsivy => "tsivy",
+            Variant::Sivy => "sivy",
         }
     }
     pub fn parse(s: &str) -> Option<Variant> {
         match s.to_ascii_lowercase().as_str() {
             "telo" | "fanoron-telo" | "3x3" => Some(Variant::Telo),
             "dimy" | "fanoron-dimy" | "5x5" => Some(Variant::Dimy),
-            "tsivy" | "fanoron-tsivy" | "9x5" | "standard" => Some(Variant::Tsivy),
+            // "sivy" (nine) is the name; "tsivy" is accepted from older clients.
+            "sivy" | "tsivy" | "fanoron-tsivy" | "fanoron-sivy" | "9x5" | "standard" => {
+                Some(Variant::Sivy)
+            }
             _ => None,
         }
     }
@@ -62,7 +65,7 @@ impl Variant {
         match (w, h) {
             (3, 3) => Some(Variant::Telo),
             (5, 5) => Some(Variant::Dimy),
-            (9, 5) => Some(Variant::Tsivy),
+            (9, 5) => Some(Variant::Sivy),
             _ => None,
         }
     }
@@ -71,7 +74,7 @@ impl Variant {
         match self {
             Variant::Telo => &TELO,
             Variant::Dimy => &DIMY,
-            Variant::Tsivy => &TSIVY,
+            Variant::Sivy => &SIVY,
         }
     }
 }
@@ -128,7 +131,7 @@ const fn build(w: u8, h: u8) -> Geometry {
 
 pub static TELO: Geometry = build(3, 3);
 pub static DIMY: Geometry = build(5, 5);
-pub static TSIVY: Geometry = build(9, 5);
+pub static SIVY: Geometry = build(9, 5);
 
 impl Geometry {
     pub fn point_name(&self, p: u8) -> String {
@@ -161,7 +164,7 @@ mod tests {
 
     #[test]
     fn strong_points_match_spec() {
-        let g = Variant::Tsivy.geometry();
+        let g = Variant::Sivy.geometry();
         let s = |n: &str| g.strong >> g.parse_point(n).unwrap() & 1 == 1;
         for p in ["a1", "e3", "i5", "c1", "i1", "a5"] {
             assert!(s(p), "{p} should be strong");
@@ -176,7 +179,7 @@ mod tests {
 
     #[test]
     fn diagonals_only_from_strong_points() {
-        let g = &TSIVY;
+        let g = &SIVY;
         let e2 = g.parse_point("e2").unwrap();
         assert_eq!(g.nb[dir_from_digit(9).unwrap()][e2 as usize], NONE);
         let e3 = g.parse_point("e3").unwrap();
