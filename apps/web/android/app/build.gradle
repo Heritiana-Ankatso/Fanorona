@@ -19,20 +19,22 @@ android {
     }
     signingConfigs {
         release {
-            // A private keystore can be supplied through environment variables (e.g. GitHub secrets).
-            // Without one, the build uses the sideload keystore kept in the repository, so every
-            // release is signed with the same key and installs as an update over the previous one.
-            // Before publishing on Google Play, switch to a private key (see README).
+            // The release key is never stored in the repository. CI decodes it from the
+            // ANDROID_KEYSTORE_BASE64 secret and passes it in through these variables.
             def ks = System.getenv("ANDROID_KEYSTORE_FILE")
-            storeFile file(ks ?: "fanorona-sideload.jks")
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "fanorona-sideload"
-            keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "fanorona"
-            keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: "fanorona-sideload"
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Without the release key (pull requests, local builds) the APK is signed with the
+            // machine's debug key: installable for testing, but not as an update to a release.
+            signingConfig System.getenv("ANDROID_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

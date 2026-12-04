@@ -1,2 +1,6 @@
 node_modules
 dist
+
+# Signing keys never go in the repository
+*.jks
+*.keystore
