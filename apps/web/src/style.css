@@ -61,7 +61,9 @@ html, body { margin: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 16px/1.45 'Inter', 'Segoe UI Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
@@ -109,7 +111,7 @@ button.icon:hover:not(:disabled) { background: var(--surface-2); border-color: t
 .play { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0 auto; width: 100%; }
 .play[data-variant='tsivy'] { max-width: 880px; }
 .play[data-variant='dimy'] { max-width: 600px; }
-.play[data-variant='telo'] { max-width: 460px; }
+.play[data-variant='telo'] { max-width: 420px; }
 .board-wrap { position: relative; }
 #board {
   width: 100%; height: auto; display: block; margin: 0 auto; touch-action: manipulation; user-select: none;
@@ -172,15 +174,28 @@ button.icon:hover:not(:disabled) { background: var(--surface-2); border-color: t
 .panel-head h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .panel-head p { margin: 4px 0 0; font-size: .88rem; }
 .moves {
+  position: relative;
   list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; min-height: 120px;
   font: 14px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
-.moves li { display: grid; grid-template-columns: 2.8em 1fr 1fr; gap: 4px; padding: 3px 16px; }
+.moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; align-items: stretch; }
 .moves li:nth-child(even) { background: var(--surface-2); }
 .moves li.empty { display: block; color: var(--muted); font-family: system-ui, sans-serif; background: none; padding: 12px 16px; }
-.moves .num { color: var(--muted); }
-.moves .mv { overflow-wrap: anywhere; border-radius: 6px; padding: 0 4px; }
-.moves .mv.last { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 700; }
+.moves .num { color: var(--muted); padding: 5px 0 5px 14px; font-size: 13px; align-self: center; }
+.moves .mv {
+  font: inherit; text-align: left; justify-content: flex-start; border: 0; background: none; border-radius: 0; min-height: 32px;
+  padding: 4px 8px; overflow-wrap: anywhere; color: var(--ink); gap: 4px;
+}
+.moves .mv:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.moves .mv small { color: var(--cap-a); font-weight: 700; font-size: 11px; }
+.moves .mv.last { background: color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 700; }
+.nav { display: flex; border-top: 1px solid var(--line); }
+.nav button { flex: 1; width: auto; border-radius: 0; color: var(--muted); }
+.nav button:hover:not(:disabled) { color: var(--ink); }
+.tray { display: inline-flex; align-items: center; margin-left: 10px; vertical-align: middle; }
+.player .tray .disc { width: 13px; height: 13px; flex: none; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 1.5px var(--surface), 0 1px 1px rgb(0 0 0 / .3); }
+.player .tray .disc:first-child { margin-left: 0; }
+.tray b { font-size: .72rem; color: var(--muted); margin-left: 4px; font-weight: 600; }
 
 /* ------------------------------------------------------------------ board drawing */
 .frame { fill: var(--board-rim); }
@@ -213,9 +228,9 @@ button.icon:hover:not(:disabled) { background: var(--surface-2); border-color: t
 .ghost { fill: none; stroke-width: 3; stroke-dasharray: 6 6; opacity: .7; }
 .ghost.white { stroke: var(--stone-w2); }
 .ghost.black { stroke: var(--stone-b2); }
-.ghost.fading { animation: fade var(--fade, .42s) ease forwards; stroke-dasharray: none; }
-.ghost.fading.white { fill: var(--stone-w2); }
-.ghost.fading.black { fill: var(--stone-b2); }
+.stone.fading { animation: vanish .38s ease-in forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes vanish { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(.4); } }
+#board.viewing .dyn { filter: saturate(.85); }
 @keyframes fade { to { opacity: 0; r: 8; } }
 .kbd { fill: none; stroke: var(--select); stroke-width: 4; stroke-dasharray: 10 6; display: none; }
 #board:focus-visible .kbd { display: inline; }
@@ -306,7 +321,10 @@ select, input[type='number'] { border: 1px solid var(--line); background: var(--
     scrollbar-width: none;
   }
   .moves::-webkit-scrollbar { display: none; }
-  .moves li { display: flex; gap: 4px; padding: 2px 6px; background: none !important; flex: none; }
+  .moves li { display: flex; gap: 0; padding: 0 2px; background: none !important; flex: none; }
+  .moves .num { padding: 0 2px 0 6px; }
+  .moves .mv { min-height: 30px; border-radius: 6px; padding: 2px 6px; }
+  .nav { border-top: 1px solid var(--line); }
   .moves li.empty { padding: 2px 6px; }
   #board { max-height: none; }
 }
@@ -327,3 +345,7 @@ select, input[type='number'] { border: 1px solid var(--line); background: var(--
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* The small boards stay compact, so their stones are not oversized. */
+.play[data-variant='telo'] #board { max-width: 340px; }
+.play[data-variant='dimy'] #board { max-width: 500px; }

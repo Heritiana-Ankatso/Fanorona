@@ -46,6 +46,7 @@
             <button id="btn-withdraw" class="cap-w">Withdrawal</button>
           </div>
           <button id="btn-end" class="primary" hidden>End move</button>
+          <button id="btn-live" class="primary" hidden>Back to the game</button>
         </div>
 
         <nav class="toolbar" aria-label="Game actions">
@@ -63,6 +64,12 @@
           <p id="game-sub" class="muted"></p>
         </div>
         <ol id="moves" class="moves"></ol>
+        <div class="nav" role="group" aria-label="Browse the moves">
+          <button id="nav-first" class="icon" aria-label="Start of the game" title="Start"><svg aria-hidden="true"><use href="#i-first" /></svg></button>
+          <button id="nav-prev" class="icon" aria-label="Previous move" title="Previous (←)"><svg aria-hidden="true"><use href="#i-prev" /></svg></button>
+          <button id="nav-next" class="icon" aria-label="Next move" title="Next (→)"><svg aria-hidden="true"><use href="#i-next" /></svg></button>
+          <button id="nav-last" class="icon" aria-label="Current position" title="Current position"><svg aria-hidden="true"><use href="#i-last" /></svg></button>
+        </div>
       </aside>
     </main>
     <p id="cursor-say" class="sr-only" aria-live="polite"></p>
@@ -199,6 +206,10 @@
       <symbol id="i-flip" viewBox="0 0 24 24"><path d="M7 4v15m0 0-3-3m3 3 3-3M17 20V5m0 0-3 3m3-3 3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></g></symbol>
       <symbol id="i-draw" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14" /></g></symbol>
+      <symbol id="i-first" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-7 6 7 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
+      <symbol id="i-last" viewBox="0 0 24 24"><path d="M18 5v14M6 6l7 6-7 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
     </svg>
     <script type="module" src="./src/main.ts"></script>
