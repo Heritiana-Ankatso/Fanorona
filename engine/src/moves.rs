@@ -271,6 +271,9 @@ pub fn generate(pos: &Position, rules: &Rules, out: &mut Vec<Move>) {
         }
         if us.count_ones() < 3 {
             let mut e = empty;
+            if rules.telo_no_center_opening && occ == 0 {
+                e &= !(1u64 << 4); // b2
+            }
             while e != 0 {
                 let q = e.trailing_zeros() as u8;
                 e &= e - 1;

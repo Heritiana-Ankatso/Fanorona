@@ -64,14 +64,18 @@ impl Solution {
 }
 
 pub fn solve(capture: bool) -> Solution {
-    let rules = Rules {
+    solve_with(Rules {
         telo: if capture {
             TeloRules::Capture
         } else {
             TeloRules::Row
         },
         ..Rules::default()
-    };
+    })
+}
+
+pub fn solve_with(rules: Rules) -> Solution {
+    let capture = rules.telo == TeloRules::Capture;
     let max = if capture { 4 } else { 3 };
     let mut positions: Vec<(usize, Vec<usize>)> = Vec::new();
     let mut values: Vec<Option<Value>> = vec![None; 2 * N];
@@ -138,8 +142,16 @@ fn describe(v: Value, stm: Color) -> String {
 }
 
 /// Text report: value of the start position and of every first move.
-pub fn report(capture: bool) -> String {
-    let s = solve(capture);
+pub fn report(capture: bool, no_center: bool) -> String {
+    let s = solve_with(Rules {
+        telo: if capture {
+            TeloRules::Capture
+        } else {
+            TeloRules::Row
+        },
+        telo_no_center_opening: no_center,
+        ..Rules::default()
+    });
     let start = Position::startpos(Variant::Telo, capture);
     let g = Variant::Telo.geometry();
     let mut out = format!(
@@ -167,6 +179,17 @@ pub fn report(capture: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn telo_row_needs_b2_to_win() {
+        let start = Position::startpos(Variant::Telo, false);
+        assert!(matches!(solve(false).value(&start), Value::Win(9)));
+        let no_center = solve_with(Rules {
+            telo_no_center_opening: true,
+            ..Rules::default()
+        });
+        assert_eq!(no_center.value(&start), Value::Draw);
+    }
 
     #[test]
     fn telo_capture_is_white_win() {
