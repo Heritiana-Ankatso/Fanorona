@@ -1,0 +1,49 @@
+/**
+ * Rule options. Each one maps to an open decision (D1–D8) in section 12 of the
+ * project's rules specification. Defaults follow the spec's recommendations,
+ * which Heritiana has not confirmed yet, so every one of them can be switched.
+ * Names are shared with the Rust engine (engine/) so both read the same flags.
+ */
+export type Variant = 'telo' | 'dimy' | 'tsivy';
+
+export interface RuleOptions {
+  /**
+   * D1. Extra restriction on the direction of steps inside a capture chain.
+   * 'no-repeat': no two consecutive steps in the same direction (spec default).
+   * 'alternate': as 'no-repeat', and steps must also alternate approach and withdrawal (bead.game).
+   * No revisiting a point applies in both.
+   */
+  directionRule: 'no-repeat' | 'alternate';
+  /** D2. Each player's first move of the game ends after its first capturing step. Default off. */
+  openingSingleStep: boolean;
+  /** D3. If true, a capture chain must continue while it can. Default false (stopping is optional). */
+  compulsoryContinuation: boolean;
+  /** D4. A player with stones but no legal move loses (true, default) or the game is drawn (false). */
+  blockadeLoses: boolean;
+  /** D5. Draw when the same position with the same side to move occurs this many times. 0 = off. Default 3. */
+  repetitionDraw: number;
+  /** D5. Draw after this many plies in a row without a capture. 0 = off. Default 100 (50 moves each). */
+  noCaptureLimit: number;
+  /** D6. In a vela game the attacker (previous loser) plays White and moves first. Default true. */
+  velaAttackerWhite: boolean;
+  /** D7. Vela phase 1, when the attacker has no capture: 'vela-loses' (default) or 'vela-ends' (normal play resumes). */
+  velaNoCapture: 'vela-loses' | 'vela-ends';
+  /** D8. Fanoron-telo as three-in-a-row with 3 stones placed then moved ('row', default) or the 4-stone capture game ('capture'). */
+  teloVariant: 'row' | 'capture';
+}
+
+export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
+  directionRule: 'no-repeat',
+  openingSingleStep: false,
+  compulsoryContinuation: false,
+  blockadeLoses: true,
+  repetitionDraw: 3,
+  noCaptureLimit: 100,
+  velaAttackerWhite: true,
+  velaNoCapture: 'vela-loses',
+  teloVariant: 'row',
+});
+
+export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {
+  return { ...DEFAULT_OPTIONS, ...(opts ?? {}) };
+}
