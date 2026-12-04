@@ -27,6 +27,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Cache Gradle dependencies: fewer downloads from Maven Central, which rate-limits (HTTP 429).
+          cache: gradle
+          cache-dependency-path: |
+            apps/web/android/**/*.gradle*
+            apps/web/android/**/gradle-wrapper.properties
       - run: npm ci
       - run: npm run build
       - name: Copy the web app into the Android project
