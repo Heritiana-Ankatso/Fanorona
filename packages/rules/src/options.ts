@@ -36,7 +36,7 @@ export interface RuleOptions {
   velaThresholdTsivy: number;
   /** The same for Fanoron-dimy. Default 5 (unconfirmed). */
   velaThresholdDimy: number;
-  /** 'no-capture' style: the vela side must also leave the attacker a capture, or it loses. Default false (to confirm). */
+  /** 'no-capture' style: the vela side must also leave the attacker a capture, or it loses. Default true (Heritiana, 2026-12-04). */
   velaMustLeaveCapture: boolean;
   /** 'smith' style only: if the attacker has no capture, 'vela-loses' (vela side must always leave one) or 'vela-ends'. */
   velaNoCapture: 'vela-loses' | 'vela-ends';
@@ -54,7 +54,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   velaStyle: 'no-capture',
   velaThresholdTsivy: 7,
   velaThresholdDimy: 5,
-  velaMustLeaveCapture: false,
+  velaMustLeaveCapture: true,
   velaNoCapture: 'vela-loses',
   teloVariant: 'row',
 });

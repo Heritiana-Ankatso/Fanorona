@@ -160,8 +160,8 @@ describe('vela', () => {
     const strict = withDefaults({ velaThresholdTsivy: 6 });
     expect(legalMoves(pos, strict).every((m) => m.type === 'move' && m.steps[0].cap === null)).toBe(true);
   });
-  it('optionally makes the vela side leave the attacker a capture', () => {
-    const g = new Game({ variant: 'tsivy', vela: 2, options: { velaMustLeaveCapture: true } });
+  it('makes the vela side leave the attacker a capture', () => {
+    const g = new Game({ variant: 'tsivy', vela: 2 });
     g.play(parseLegal(g.position, g.options, 'f2-e3A')!);
     for (const m of g.legalMoves()) {
       const after = applyMove(g.position, m, g.options).position;
