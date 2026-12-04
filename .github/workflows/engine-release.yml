@@ -1,0 +1,78 @@
+name: Engine release
+
+# Push a tag like engine-v0.2.0 to build the engine for Linux, macOS, Windows and
+# WebAssembly and publish them as a GitHub release.
+on:
+  push:
+    tags: ["engine-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: fanorona-engine-linux-x86_64
+            bin: fanorona-engine
+          - os: macos-latest
+            asset: fanorona-engine-macos-arm64
+            bin: fanorona-engine
+          - os: windows-latest
+            asset: fanorona-engine-windows-x86_64.exe
+            bin: fanorona-engine.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: engine
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test --release
+      - run: cargo build --release
+      - run: mkdir -p ../dist && cp target/release/${{ matrix.bin }} ../dist/${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  wasm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+      - run: ./wasm/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node wasm/smoke-test.mjs
+      - run: mkdir -p ../dist && cp wasm/fanorona_engine.wasm wasm/fanorona-engine.js ../dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm
+          path: dist/*
+
+  release:
+    needs: [build, wasm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Engine ${GITHUB_REF_NAME#engine-}" \
+            --notes "Fanorona engine (telo, dimy, tsivy): command-line binaries speaking the FEP text protocol, and the WebAssembly build with its JavaScript wrapper for web and Android apps. See engine/README.md."

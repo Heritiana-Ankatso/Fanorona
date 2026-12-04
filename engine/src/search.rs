@@ -93,6 +93,10 @@ pub struct Searcher {
     rules: Rules,
     move_bufs: Vec<Vec<Move>>,
     rng: u64,
+    /// Two moves per ply that recently caused a cutoff.
+    killers: Vec<[u32; 2]>,
+    /// Cutoff history per (from, to).
+    history: Vec<i32>,
 }
 
 impl Searcher {
@@ -108,6 +112,8 @@ impl Searcher {
             rules: Rules::default(),
             move_bufs: (0..MAX_PLY + 2).map(|_| Vec::with_capacity(64)).collect(),
             rng: crate::clock::seed(),
+            killers: vec![[0; 2]; MAX_PLY + 2],
+            history: vec![0; 64 * 64],
         };
         s.resize(hash_mb);
         s
@@ -185,6 +191,8 @@ impl Searcher {
         self.game_history = game.history.clone();
         self.game_history.pop(); // the root itself
         self.path.clear();
+        self.killers.iter_mut().for_each(|k| *k = [0; 2]);
+        self.history.iter_mut().for_each(|h| *h /= 8);
 
         let root = game.pos;
         let mut moves = Vec::new();
@@ -214,7 +222,15 @@ impl Searcher {
         let mut best_score = -INF;
         let mut done_depth = 0;
         for depth in 1..=max_depth {
-            let (score, mv) = self.root(&root, &mut moves, depth, -INF, INF);
+            let (mut score, mut mv) = if depth >= 4 && best_score.abs() < WIN - MAX_PLY as i32 {
+                let (a, b) = (best_score - 60, best_score + 60);
+                self.root(&root, &mut moves, depth, a, b)
+            } else {
+                self.root(&root, &mut moves, depth, -INF, INF)
+            };
+            if !self.stop && depth >= 4 && (score <= best_score - 60 || score >= best_score + 60) {
+                (score, mv) = self.root(&root, &mut moves, depth, -INF, INF);
+            }
             if self.stop && mv.is_none() {
                 break;
             }
@@ -460,18 +476,30 @@ impl Searcher {
             }
         }
 
-        moves.sort_unstable_by_key(|m| {
-            if m.key() == tt_mv {
-                -1000
+        let killers = self.killers[ply];
+        let history = &self.history;
+        moves.sort_by_cached_key(|m| {
+            let k = m.key();
+            -(if k == tt_mv {
+                1 << 30
             } else {
-                -(m.captured.count_ones() as i32)
-            }
+                (m.captured.count_ones() as i32) * (1 << 20)
+                    + if k == killers[0] {
+                        1 << 19
+                    } else if k == killers[1] {
+                        1 << 18
+                    } else {
+                        0
+                    }
+                    + history[m.from as usize * 64 + m.to as usize].min((1 << 18) - 1)
+            })
         });
         let width = if depth <= 0 {
             EXTENSION_WIDTH.min(moves.len())
         } else {
             moves.len()
         };
+        let quiet = moves[0].kind != MoveKind::Capture;
         self.path.push(pos.hash);
         let mut best = -INF;
         let mut best_mv = 0;
@@ -482,7 +510,21 @@ impl Searcher {
             if i == 0 {
                 s = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
             } else {
-                s = -self.negamax(&child, depth - 1, -alpha - 1, -alpha, ply + 1);
+                // Late move reduction: quiet moves late in the list get a shallower look first.
+                let k = m.key();
+                let r = if quiet && depth >= 3 && i >= 3 && k != killers[0] && k != killers[1] {
+                    if i >= 10 && depth >= 6 {
+                        2
+                    } else {
+                        1
+                    }
+                } else {
+                    0
+                };
+                s = -self.negamax(&child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
+                if r > 0 && s > alpha && !self.stop {
+                    s = -self.negamax(&child, depth - 1, -alpha - 1, -alpha, ply + 1);
+                }
                 if s > alpha && s < beta && !self.stop {
                     s = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
                 }
@@ -496,6 +538,15 @@ impl Searcher {
                 if s > alpha {
                     alpha = s;
                     if alpha >= beta {
+                        if depth > 0 {
+                            let k = m.key();
+                            if self.killers[ply][0] != k {
+                                self.killers[ply][1] = self.killers[ply][0];
+                                self.killers[ply][0] = k;
+                            }
+                            let h = &mut self.history[m.from as usize * 64 + m.to as usize];
+                            *h = (*h + depth * depth).min(1 << 20);
+                        }
                         break;
                     }
                 }
