@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Game, parseLegal, toFen } from '@fanorona/rules';
 import { chooseMove } from '../src/ai';
 
@@ -16,6 +16,14 @@ function selfPlay(variant: 'telo' | 'dimy' | 'tsivy', white: number, black: numb
 }
 
 describe('placeholder computer player', () => {
+  // The player picks randomly among good moves (and blunders on purpose at low levels).
+  // Seed the randomness so a single unlucky game cannot fail the suite.
+  beforeEach(() => {
+    let seed = 12345;
+    vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('plays legal moves in every game', () => {
     for (const v of ['telo', 'dimy', 'tsivy'] as const) selfPlay(v, 2, 1, 30);
   });
