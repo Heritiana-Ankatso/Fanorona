@@ -1,11 +1,13 @@
 import './style.css';
 import {
-  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, mustCapture, other, parseLegal,
-  positionKey, squareName, toFen, velaPhase1, velaThreshold, WHITE, withDefaults,
+  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, mustCapture, other, parseFen, parseLegal,
+  positionKey, squareName, startFen, toFen, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
 import { LEVEL_NAMES, levelName } from './levels';
 import { cancelSearch, requestMove } from './engine-client';
+import { feedback, unlockAudio } from './feedback';
+import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -44,6 +46,7 @@ let settings: Settings = {
   options: withDefaults(),
   flipped: false,
 };
+let prefs: Prefs = loadPrefs();
 let game = new Game({ variant: settings.variant, options: settings.options });
 /** Move being built by a human: chosen stone and the steps taken so far. */
 let partial: { from: number; steps: Step[] } | null = null;
@@ -54,6 +57,10 @@ let animPos: Position | null = null;
 let animCaptured: number[] = [];
 let thinking = false;
 let searchToken = 0;
+let lastMove: PlayedMove | null = null;
+let gameEndedManually: GameResult | null = null;
+/** Keyboard cursor on the board. */
+let kbdCell = -1;
 
 // ---------------------------------------------------------------- persistence
 
@@ -70,8 +77,6 @@ function save(): void {
     /* storage unavailable: nothing to do */
   }
 }
-
-let gameEndedManually: GameResult | null = null;
 
 function load(): void {
   try {
@@ -99,10 +104,12 @@ function load(): void {
 const apply = (m: Move) => applyMove(game.position, m, game.options);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const colorName = (c: Color) => (c === WHITE ? 'White' : 'Black');
+const isComputer = (c: Color) => settings.mode === 'computer' && c !== settings.humanColor;
 
-function playerName(c: Color): string {
+/** Short name of the side: "You", "Computer", or the colour with two players. */
+function who(c: Color): string {
   if (settings.mode === 'local') return colorName(c);
-  return c === settings.humanColor ? `You (${colorName(c)})` : `Computer (${colorName(c)})`;
+  return c === settings.humanColor ? 'You' : 'Computer';
 }
 
 function humanToMove(): boolean {
@@ -171,6 +178,8 @@ function movableStones(): Set<number> {
   return s;
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 // ---------------------------------------------------------------- playing moves
 
 function commit(move: Move): PlayedMove {
@@ -182,10 +191,9 @@ function commit(move: Move): PlayedMove {
   return pm;
 }
 
-let lastMove: PlayedMove | null = null;
-
 function addStep(step: Step): void {
   if (!partial) return;
+  feedback(prefs, capturedIf(step).length);
   partial = { from: partial.from, steps: [...partial.steps, step] };
   pendingDir = null;
   const { steps, canStop } = nextSteps();
@@ -230,8 +238,8 @@ async function maybeComputerMove(): Promise<void> {
     keys,
   );
   // Short pause so instant replies still read as a move.
-  const wait = Math.max(0, 450 - (performance.now() - started));
-  await new Promise((r) => setTimeout(r, wait));
+  const pause = prefs.anim === 'off' ? 150 : 450;
+  await wait(Math.max(0, pause - (performance.now() - started)));
   if (token !== searchToken) return;
   thinking = false;
   const move = res && parseLegal(game.position, game.options, res.move);
@@ -239,7 +247,8 @@ async function maybeComputerMove(): Promise<void> {
     render();
     return;
   }
-  await animate(move);
+  if (move.type === 'drop' || prefs.anim === 'off') feedback(prefs, apply(move).captured.length);
+  else await animate(move);
   if (token !== searchToken) return;
   commit(move);
   afterMove();
@@ -247,12 +256,16 @@ async function maybeComputerMove(): Promise<void> {
 
 async function animate(move: Move): Promise<void> {
   if (move.type !== 'move' || move.steps.length < 1) return;
+  const ms = ANIM_MS[prefs.anim];
+  let before = 0;
   for (let k = 1; k <= move.steps.length; k++) {
     const r = apply({ type: 'move', from: move.from, steps: move.steps.slice(0, k) });
     animPos = r.position;
     animCaptured = r.captured;
+    feedback(prefs, r.captured.length - before);
+    before = r.captured.length;
     render();
-    await new Promise((res) => setTimeout(res, 420));
+    await wait(ms);
   }
   animPos = null;
   animCaptured = [];
@@ -261,6 +274,8 @@ async function animate(move: Move): Promise<void> {
 // ---------------------------------------------------------------- board clicks
 
 function onPointClick(cell: number): void {
+  unlockAudio(prefs);
+  kbdCell = cell;
   if (!humanToMove()) return;
   const pos = game.position;
   const legal = game.legalMoves();
@@ -269,9 +284,11 @@ function onPointClick(cell: number): void {
   if (legal.some((m) => m.type === 'drop')) {
     const m = legal.find((x) => x.type === 'drop' && x.to === cell);
     if (m) {
+      feedback(prefs, 0);
       commit(m);
       afterMove();
-    }
+    } else if (pos.board[cell]) toast('Place your stone on an empty point.');
+    else toast('The first stone may not go on the centre point.');
     return;
   }
 
@@ -303,6 +320,7 @@ function onPointClick(cell: number): void {
       return;
     }
     if (inChain) {
+      if (!pos.board[cell]) toast(nextSteps().canStop ? 'This stone cannot capture that way. Keep capturing or end your move.' : 'This stone cannot capture that way.');
       render();
       return;
     }
@@ -316,7 +334,12 @@ function onPointClick(cell: number): void {
   if (pos.board[cell] === pos.turn && movableStones().has(cell)) {
     partial = { from: cell, steps: [] };
     pendingDir = null;
-  } else if (!inChain) {
+  } else {
+    if (pos.board[cell] === pos.turn) {
+      toast(mustCapture(pos, game.options) ? 'A capture is available, and this stone cannot capture.' : 'This stone cannot move.');
+    } else if (partial && !pos.board[cell]) {
+      toast(mustCapture(pos, game.options) ? 'You must capture, and that step does not.' : 'The stone cannot go there.');
+    }
     partial = null;
   }
   render();
@@ -326,28 +349,55 @@ function onPointClick(cell: number): void {
 
 const S = 100;
 const PAD = 86;
+let staticKey = '';
 
 function render(): void {
   renderBoard();
+  renderPlayers();
   renderPanel();
 }
 
-function renderBoard(): void {
-  const pos = animPos ?? (partialMove() ? apply(partialMove()!).position : game.position);
-  const { width: w, height: h, next } = pos.geo;
+function geometryOf(pos: Position) {
+  const { width: w, height: h } = pos.geo;
   const flip = settings.flipped;
   const xy = (c: number): [number, number] => {
     const f = c % w;
     const r = (c - f) / w;
     return [PAD + (flip ? w - 1 - f : f) * S, PAD + (flip ? r : h - 1 - r) * S];
   };
-  const W = (w - 1) * S + PAD * 2;
-  const H = (h - 1) * S + PAD * 2;
-  const parts: string[] = [];
+  return { w, h, xy, W: (w - 1) * S + PAD * 2, H: (h - 1) * S + PAD * 2 };
+}
 
-  parts.push(`<rect class="board-bg" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="22"/>`);
+/** Deterministic pseudo-random numbers, so the wood grain stays the same between renders. */
+function rng(seed: number) {
+  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+}
 
-  // Lines
+function boardStatic(pos: Position): string {
+  const { w, h, xy, W, H } = geometryOf(pos);
+  const next = pos.geo.next;
+  const p: string[] = [];
+  p.push(`<defs>
+    <linearGradient id="g-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color:var(--board-1)"/><stop offset="1" style="stop-color:var(--board-2)"/></linearGradient>
+    <radialGradient id="g-white" cx=".38" cy=".32" r=".75">
+      <stop offset="0" style="stop-color:var(--stone-w1)"/><stop offset=".55" style="stop-color:var(--stone-w2)"/><stop offset="1" style="stop-color:var(--stone-w3)"/></radialGradient>
+    <radialGradient id="g-black" cx=".38" cy=".3" r=".8">
+      <stop offset="0" style="stop-color:var(--stone-b1)"/><stop offset=".5" style="stop-color:var(--stone-b2)"/><stop offset="1" style="stop-color:var(--stone-b3)"/></radialGradient>
+    <radialGradient id="g-shadow"><stop offset=".55" stop-color="#000" stop-opacity=".38"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <clipPath id="clip-wood"><rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="18"/></clipPath>
+  </defs>`);
+  p.push(`<rect class="frame" x="2" y="2" width="${W - 4}" height="${H - 4}" rx="26"/>`);
+  p.push(`<rect class="wood" x="12" y="12" width="${W - 24}" height="${H - 24}" rx="18" fill="url(#g-wood)"/>`);
+  // Wood grain: gentle wavy lines along the board.
+  const rand = rng(w * 31 + h);
+  let grain = '';
+  for (let y = 18; y < H - 12; y += 9 + rand() * 12) {
+    const a = (rand() - 0.5) * 14;
+    const b = (rand() - 0.5) * 14;
+    grain += `M0 ${y.toFixed(1)}C${(W * 0.3).toFixed(0)} ${(y + a).toFixed(1)} ${(W * 0.6).toFixed(0)} ${(y + b).toFixed(1)} ${W} ${(y + a / 2).toFixed(1)}`;
+  }
+  p.push(`<path class="grain" clip-path="url(#clip-wood)" d="${grain}"/>`);
   let lines = '';
   for (let c = 0; c < pos.geo.size; c++) {
     for (const d of [6, 8, 9, 7] as Dir[]) {
@@ -358,24 +408,55 @@ function renderBoard(): void {
       lines += `M${x1} ${y1}L${x2} ${y2}`;
     }
   }
-  parts.push(`<path class="lines" d="${lines}"/>`);
-
-  // Coordinates
+  p.push(`<path class="lines-hi" d="${lines}"/><path class="lines" d="${lines}"/>`);
+  for (let c = 0; c < pos.geo.size; c++) {
+    const [x, y] = xy(c);
+    p.push(`<circle class="node" cx="${x}" cy="${y}" r="6"/>`);
+  }
   for (let f = 0; f < w; f++) {
     const [x] = xy(f);
-    parts.push(`<text class="coord" x="${x}" y="${H - 18}">${String.fromCharCode(97 + f)}</text>`);
+    p.push(`<text class="coord" x="${x}" y="${H - 26}">${String.fromCharCode(97 + f)}</text>`);
   }
   for (let r = 0; r < h; r++) {
     const [, y] = xy(r * w);
-    parts.push(`<text class="coord" x="${PAD - 58}" y="${y + 8}">${r + 1}</text>`);
+    p.push(`<text class="coord" x="${PAD - 52}" y="${y + 7}">${r + 1}</text>`);
   }
+  return p.join('');
+}
 
-  // Last move path and captured ghosts
-  const showLast = !partial && !animPos && lastMove && lastMove === game.history[game.history.length - 1];
+function stoneSvg(x: number, y: number, color: number, lifted = false): string {
+  const cls = color === WHITE ? 'white' : 'black';
+  const dy = lifted ? -6 : 0;
+  return (
+    `<ellipse class="shadow" cx="${x + 2}" cy="${y + (lifted ? 12 : 6)}" rx="${lifted ? 42 : 38}" ry="${lifted ? 40 : 36}"/>` +
+    `<circle class="stone ${cls}" cx="${x}" cy="${y + dy}" r="34"/>`
+  );
+}
+
+function renderBoard(): void {
+  const pos = animPos ?? (partialMove() ? apply(partialMove()!).position : game.position);
+  const { W, H, xy } = geometryOf(pos);
+  const svg = $('#board') as unknown as SVGSVGElement;
+  const key = `${pos.variant}|${pos.geo.width}x${pos.geo.height}|${settings.flipped}`;
+  if (key !== staticKey) {
+    staticKey = key;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = `<g class="static">${boardStatic(pos)}</g><g class="dyn"></g>`;
+  }
+  svg.classList.toggle('no-coords', !prefs.coords);
+  const parts: string[] = [];
+  const human = humanToMove();
+  const hints = prefs.hints;
+
+  // Last move: start and end points, path and the stones it took.
+  const showLast = prefs.lastMove && !partial && !animPos && lastMove && lastMove === game.history[game.history.length - 1];
   if (showLast && lastMove) {
-    const pts = lastMove.path.map(xy);
-    if (pts.length > 1) parts.push(`<polyline class="last-path" points="${pts.map((p) => p.join(',')).join(' ')}"/>`);
-    else parts.push(`<circle class="last-drop" cx="${pts[0][0]}" cy="${pts[0][1]}" r="44"/>`);
+    const path = lastMove.path;
+    for (const c of [path[0], path[path.length - 1]]) {
+      const [x, y] = xy(c);
+      parts.push(`<circle class="last-sq" cx="${x}" cy="${y}" r="44"/>`);
+    }
+    if (path.length > 1) parts.push(`<polyline class="last-path" points="${path.map((c) => xy(c).join(',')).join(' ')}"/>`);
     for (const c of lastMove.captured) {
       const [x, y] = xy(c);
       parts.push(`<circle class="ghost ${lastMove.before.turn === WHITE ? 'black' : 'white'}" cx="${x}" cy="${y}" r="30"/>`);
@@ -396,87 +477,134 @@ function renderBoard(): void {
     }
   }
 
-  // Highlights for the human's move
-  const human = humanToMove();
-  const movable = human && !partial && mustCapture(game.position, game.options) ? movableStones() : new Set<number>();
+  // Highlights for the human's move.
+  const movable = hints && human && !partial && mustCapture(game.position, game.options) ? movableStones() : new Set<number>();
   const ns = human ? nextSteps() : { steps: [], canStop: false };
   const aLine = pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'A' }) : [];
   const wLine = pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'W' }) : [];
+  const sel = partial ? currentPoint() : -1;
 
-  // Stones
+  // Stones; the selected one is drawn last, lifted.
   for (let c = 0; c < pos.board.length; c++) {
     const v = pos.board[c];
-    if (!v) continue;
+    if (!v || c === sel) continue;
     const [x, y] = xy(c);
-    const cls = ['stone', v === WHITE ? 'white' : 'black'];
-    if (movable.has(c)) cls.push('movable');
-    if (partial && c === currentPoint()) cls.push('selected');
-    if (aLine.includes(c)) cls.push('target-a');
-    if (wLine.includes(c)) cls.push('target-w');
-    parts.push(`<circle class="${cls.join(' ')}" cx="${x}" cy="${y}" r="34"/>`);
+    parts.push(stoneSvg(x, y, v));
+    if (movable.has(c)) parts.push(`<circle class="ring movable" cx="${x}" cy="${y}" r="40"/>`);
+    if (aLine.includes(c)) parts.push(`<circle class="ring target-a" cx="${x}" cy="${y}" r="40"/>`);
+    if (wLine.includes(c)) parts.push(`<circle class="ring target-w" cx="${x}" cy="${y}" r="40"/>`);
+  }
+  if (sel >= 0 && pos.board[sel]) {
+    const [x, y] = xy(sel);
+    parts.push(stoneSvg(x, y, pos.board[sel], true));
+    parts.push(`<circle class="ring select" cx="${x}" cy="${y - 6}" r="40"/>`);
   }
 
-  // Destinations
+  // Destinations (legal-move hints). The approach/withdrawal choice is always shown.
   if (human) {
     for (const s of ns.steps) {
+      if (!hints && pendingDir !== s.dir) continue;
       const [x, y] = xy(s.to);
       const capture = s.caps.some((c) => c);
-      parts.push(`<circle class="dest ${capture ? 'capture' : ''} ${pendingDir === s.dir ? 'chosen' : ''}" cx="${x}" cy="${y}" r="${capture ? 16 : 13}"/>`);
+      if (pendingDir === s.dir) parts.push(`<circle class="dest chosen" cx="${x}" cy="${y}" r="30"/>`);
+      else parts.push(`<circle class="dest ${capture ? 'capture' : ''}" cx="${x}" cy="${y}" r="${capture ? 28 : 15}"/>`);
     }
-    if (game.legalMoves().some((m) => m.type === 'drop')) {
+    if (hints && game.legalMoves().some((m) => m.type === 'drop')) {
       for (const m of game.legalMoves()) {
         if (m.type !== 'drop') continue;
         const [x, y] = xy(m.to);
-        parts.push(`<circle class="dest" cx="${x}" cy="${y}" r="11"/>`);
+        parts.push(`<circle class="dest" cx="${x}" cy="${y}" r="15"/>`);
       }
     }
   }
 
-  // Hit targets, labelled for screen readers
-  for (let c = 0; c < pos.geo.size; c++) {
-    const [x, y] = xy(c);
-    const v = pos.board[c];
-    const label = `${squareName(pos.geo, c)}${v ? `, ${v === WHITE ? 'white' : 'black'} stone` : ''}`;
-    parts.push(`<circle class="hit" data-cell="${c}" cx="${x}" cy="${y}" r="48" role="button" aria-label="${label}"/>`);
+  // Keyboard cursor.
+  if (kbdCell >= 0 && kbdCell < pos.geo.size) {
+    const [x, y] = xy(kbdCell);
+    parts.push(`<rect class="kbd" x="${x - 46}" y="${y - 46}" width="92" height="92" rx="20"/>`);
   }
 
-  const svg = $('#board') as unknown as SVGSVGElement;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.dataset.variant = pos.variant;
-  svg.innerHTML = parts.join('');
+  // Hit targets.
+  for (let c = 0; c < pos.geo.size; c++) {
+    const [x, y] = xy(c);
+    parts.push(`<circle class="hit" data-cell="${c}" cx="${x}" cy="${y}" r="48"/>`);
+  }
+
+  (svg.querySelector('.dyn') as SVGGElement).innerHTML = parts.join('');
+  ($('.play') as HTMLElement).dataset.variant = pos.variant;
+}
+
+function pointLabel(c: number): string {
+  const pos = game.position;
+  const v = pos.board[c];
+  let s = `${squareName(pos.geo, c)}${v ? `, ${v === WHITE ? 'white' : 'black'} stone` : ', empty'}`;
+  if (partial && c === currentPoint()) s += ', selected';
+  else if (humanToMove() && prefs.hints && nextSteps().steps.some((n) => n.to === c)) s += ', possible move';
+  return s;
+}
+
+function renderPlayers(): void {
+  const bottom: Color = settings.flipped ? BLACK : WHITE;
+  renderPlayer($('#player-bottom'), bottom);
+  renderPlayer($('#player-top'), other(bottom));
+}
+
+function renderPlayer(el: HTMLElement, c: Color): void {
+  const pos = game.position;
+  const r = game.result;
+  const active = !r && pos.turn === c;
+  const meta: string[] = [];
+  if (isComputer(c)) meta.push(`Level ${settings.level} · ${levelName(settings.level)}`);
+  if (settings.mode === 'local') meta.push(c === WHITE ? 'Player 1 · moves first' : 'Player 2');
+  else meta.push(colorName(c));
+  if (game.start.vela === c) meta.push('gives the vela');
+  let turn = '';
+  if (r && r.winner === c) turn = 'Winner';
+  else if (active) turn = (thinking || animPos) && isComputer(c) ? 'Thinking <span class="dots"><i></i><i></i><i></i></span>' : 'To move';
+  const stones = countStones(pos, c);
+  const took = countStones(game.start, other(c)) - countStones(pos, other(c));
+  const count = isTeloRow(pos, game.options)
+    ? `${stones}<small>of 3</small>`
+    : `${stones}<small>${took ? `took ${took}` : 'stones'}</small>`;
+  el.classList.toggle('active', active || (!!r && r.winner === c));
+  el.innerHTML =
+    `<span class="disc ${c === WHITE ? 'white' : 'black'}"></span>` +
+    `<span class="who"><span class="name">${who(c)}</span><span class="meta">${meta.join(' · ')}</span></span>` +
+    `<span class="turn">${turn}</span>` +
+    `<span class="count" aria-label="${stones} stones">${count}</span>`;
+  (el.querySelector('.turn') as HTMLElement).style.display = turn ? 'inline-flex' : 'none';
 }
 
 function statusText(): string {
   const r = game.result;
   if (r) return resultText(r);
   const pos = game.position;
-  const who = playerName(pos.turn);
-  if (thinking || animPos) return `${who} is thinking…`;
-  if (pendingDir !== null) return 'Both captures are possible here. Choose approach or withdrawal.';
+  const name = who(pos.turn);
+  if (thinking || animPos) return settings.mode === 'computer' ? 'The computer is thinking…' : '';
+  if (pendingDir !== null) return 'Both captures are possible. Choose one:';
   if (partial && partial.steps.length) {
     const { steps, canStop } = nextSteps();
-    if (steps.length && canStop) return 'You can keep capturing with this stone, or end your move.';
+    if (steps.length && canStop) return 'Keep capturing, or end your move.';
     if (steps.length) return 'Keep capturing with this stone.';
   }
   const legal = game.legalMoves();
   if (legal.some((m) => m.type === 'drop')) {
     const left = 3 - countStones(pos, pos.turn);
-    return `${who} to place a stone (${left} left).`;
+    return `${name === 'You' ? 'Place a stone' : `${name}: place a stone`} (${left} left).`;
   }
   if (velaPhase1(pos, game.options)) {
     const n = velaThreshold(pos, game.options);
     if (game.options.velaStyle === 'smith') {
-      return pos.turn === pos.vela
-        ? `${who} to move. Vela: no capturing, and you must leave the opponent a capture.`
-        : `${who} to capture. Vela: one stone per move.`;
+      return pos.turn === pos.vela ? 'Vela: no capturing, and leave the opponent a capture.' : 'Vela: one stone per capture.';
     }
     if (pos.turn === pos.vela) {
-      const leave = game.options.velaMustLeaveCapture ? ', and leave the opponent a capture' : '';
-      return `${who} to move. Vela: no capturing until you are down to ${n} stones${leave}.`;
+      const leave = game.options.velaMustLeaveCapture ? ' Leave the opponent a capture.' : '';
+      return `Vela: no capturing until down to ${n} stones.${leave}`;
     }
   }
-  if (mustCapture(pos, game.options)) return `${who} to move. A capture is available, so you must capture.`;
-  return `${who} to move.`;
+  const must = mustCapture(pos, game.options);
+  if (name === 'You') return must ? 'Your move. You must capture.' : 'Your move.';
+  return must ? `${name} to move, and must capture.` : `${name} to move.`;
 }
 
 const REASONS: Record<GameResult['reason'], string> = {
@@ -489,41 +617,39 @@ const REASONS: Record<GameResult['reason'], string> = {
   resignation: 'by resignation',
 };
 
+function resultHeadline(r: GameResult): string {
+  if (r.winner === 0) return 'Draw';
+  if (settings.mode === 'computer') return r.winner === settings.humanColor ? 'You win!' : 'The computer wins';
+  return `${colorName(r.winner)} wins`;
+}
+
 function resultText(r: GameResult): string {
   if (r.winner === 0) return `Draw ${REASONS[r.reason]}.`;
-  const name = playerName(r.winner);
-  return `${name} ${settings.mode === 'computer' && r.winner === settings.humanColor ? 'win' : 'wins'} ${REASONS[r.reason]}.`;
+  return `${resultHeadline(r).replace('!', '')} ${REASONS[r.reason]}.`;
 }
 
 function renderPanel(): void {
-  $('#game-title').textContent = `${VARIANT_NAMES[game.start.variant]}${game.start.vela ? ' · vela game' : ''}`;
-  const opp = settings.mode === 'computer' ? `Computer: level ${settings.level}, ${levelName(settings.level)}` : 'Two players';
+  $('#game-title').textContent = `${VARIANT_NAMES[game.start.variant]}${game.start.vela ? ' · vela' : ''}`;
+  const opp = settings.mode === 'computer' ? `vs computer, level ${settings.level}` : 'two players';
   $('#game-sub').textContent = `${VARIANT_SIZES[game.start.variant]} · ${opp}`;
-  $('#status').textContent = statusText();
-  $('#status').classList.toggle('thinking', thinking || !!animPos);
-
-  const pos = game.position;
-  if (isTeloRow(pos, game.options)) {
-    $('#score').textContent = '';
-  } else {
-    const startW = countStones(game.start, WHITE);
-    const startB = countStones(game.start, BLACK);
-    $('#score').innerHTML =
-      `<span class="chip white"></span> ${countStones(pos, WHITE)}<span class="muted"> (took ${startB - countStones(pos, BLACK)})</span>` +
-      `<span class="sep"></span><span class="chip black"></span> ${countStones(pos, BLACK)}<span class="muted"> (took ${startW - countStones(pos, WHITE)})</span>`;
-  }
+  const status = $('#status');
+  status.textContent = statusText();
+  status.classList.toggle('win', !!game.result && settings.mode === 'computer' && game.result.winner === settings.humanColor);
 
   const human = humanToMove();
   const { canStop } = human ? nextSteps() : { canStop: false };
   const choose = $('#choose');
   choose.hidden = pendingDir === null;
   if (pendingDir !== null) {
-    $('#btn-approach').textContent = `Approach (takes ${capturedIf({ dir: pendingDir, cap: 'A' }).length})`;
-    $('#btn-withdraw').textContent = `Withdrawal (takes ${capturedIf({ dir: pendingDir, cap: 'W' }).length})`;
+    const n = (k: 'A' | 'W') => capturedIf({ dir: pendingDir!, cap: k }).length;
+    $('#btn-approach').textContent = `Approach (takes ${n('A')})`;
+    $('#btn-withdraw').textContent = `Withdrawal (takes ${n('W')})`;
   }
-  const end = $('#btn-end') as HTMLButtonElement;
-  end.hidden = !(partial && partial.steps.length && canStop);
+  ($('#btn-end') as HTMLButtonElement).hidden = !(partial && partial.steps.length && canStop);
   ($('#btn-undo') as HTMLButtonElement).disabled = !game.history.length && !(partial && partial.steps.length);
+  const over = !!game.result;
+  ($('#btn-resign') as HTMLButtonElement).disabled = over;
+  ($('#btn-draw') as HTMLButtonElement).disabled = over;
 
   // Move list in point path notation, numbered as in the spec's records.
   const list = $('#moves');
@@ -542,15 +668,61 @@ function renderPanel(): void {
   if (row) rows.push(row + '</li>');
   list.innerHTML = rows.join('') || '<li class="empty">No moves yet.</li>';
   list.scrollTop = list.scrollHeight;
+  list.scrollLeft = list.scrollWidth;
 }
 
 // ---------------------------------------------------------------- dialogs
+
+function miniBoard(variant: Variant, fen = startFen(variant)): string {
+  const pos = parseFen(fen);
+  const { width: w, height: h, next } = pos.geo;
+  const s = 10;
+  const p = 6;
+  const xy = (c: number) => [p + (c % w) * s, p + (h - 1 - Math.floor(c / w)) * s];
+  let d = '';
+  for (let c = 0; c < pos.geo.size; c++) {
+    for (const dir of [6, 8, 9, 7] as Dir[]) {
+      const n = next[c * 10 + dir];
+      if (n < 0) continue;
+      const [x1, y1] = xy(c);
+      const [x2, y2] = xy(n);
+      d += `M${x1} ${y1}L${x2} ${y2}`;
+    }
+  }
+  let stones = '';
+  for (let c = 0; c < pos.geo.size; c++) {
+    if (!pos.board[c]) continue;
+    const [x, y] = xy(c);
+    stones += `<circle cx="${x}" cy="${y}" r="3.6" fill="url(#g-${pos.board[c] === WHITE ? 'white' : 'black'})" stroke="${pos.board[c] === WHITE ? '#a89275' : '#000'}" stroke-width=".6"/>`;
+  }
+  const W = (w - 1) * s + p * 2;
+  const H = (h - 1) * s + p * 2;
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="url(#g-wood)"/><path d="${d}" stroke="var(--board-line)" stroke-width=".8" fill="none"/>${stones}</svg>`;
+}
+
+function resultArt(r: GameResult): string {
+  const stone = (x: number, y: number, c: Color, rad: number) =>
+    `<ellipse cx="${x + 1}" cy="${y + rad * 0.25}" rx="${rad * 1.1}" ry="${rad}" fill="url(#g-shadow)"/>` +
+    `<circle cx="${x}" cy="${y}" r="${rad}" fill="url(#g-${c === WHITE ? 'white' : 'black'})" stroke="${c === WHITE ? '#c9b79c' : '#000'}"/>`;
+  const win = r.winner || 0;
+  const back = win ? other(win) : BLACK;
+  const front = win || WHITE;
+  return `<svg viewBox="0 0 96 64">${stone(win ? 64 : 62, win ? 30 : 34, back, win ? 18 : 22)}${stone(win ? 38 : 34, 34, front, win ? 26 : 22)}</svg>`;
+}
 
 function showResult(): void {
   const r = game.result;
   if (!r) return;
   const dlg = $('#result-dialog') as HTMLDialogElement;
-  $('#result-text').textContent = resultText(r);
+  $('#result-head').textContent = resultHeadline(r);
+  const reason = REASONS[r.reason];
+  $('#result-text').textContent = reason[0].toUpperCase() + reason.slice(1) + '.';
+  $('#result-art').innerHTML = resultArt(r);
+  const pos = game.position;
+  const moves = Math.ceil(game.history.length / 2);
+  $('#result-stats').innerHTML = isTeloRow(pos, game.options)
+    ? `<span>${moves}<small>moves</small></span>`
+    : `<span>${moves}<small>moves</small></span><span>${countStones(pos, WHITE)}<small>white left</small></span><span>${countStones(pos, BLACK)}<small>black left</small></span>`;
   // Vela: offered after a decisive game of tsivy or dimy (spec section 9).
   const vela = $('#btn-vela') as HTMLButtonElement;
   vela.hidden = !(r.winner && game.start.variant !== 'telo' && !game.start.vela);
@@ -566,17 +738,23 @@ function startVela(): void {
   newGame(BLACK);
 }
 
-function newGame(vela?: Color): void {
+function stopSearch(): void {
   cancelSearch();
   searchToken++;
   thinking = false;
   animPos = null;
+  animCaptured = [];
+}
+
+function newGame(vela?: Color): void {
+  stopSearch();
   partial = null;
   pendingDir = null;
   lastMove = null;
   gameEndedManually = null;
   game = new Game({ variant: settings.variant, options: settings.options, vela });
   settings.flipped = settings.mode === 'computer' && settings.humanColor === BLACK;
+  kbdCell = -1;
   save();
   render();
   maybeComputerMove();
@@ -589,10 +767,7 @@ function undo(): void {
     render();
     return;
   }
-  cancelSearch();
-  searchToken++;
-  thinking = false;
-  animPos = null;
+  stopSearch();
   partial = null;
   pendingDir = null;
   gameEndedManually = null;
@@ -605,6 +780,28 @@ function undo(): void {
   save();
   render();
   maybeComputerMove();
+}
+
+function endManually(result: GameResult): void {
+  if (game.result) return;
+  gameEndedManually = result;
+  game.finish(result);
+  stopSearch();
+  partial = null;
+  pendingDir = null;
+  save();
+  render();
+  showResult();
+}
+
+function confirmDialog(title: string, text: string, ok: string): Promise<boolean> {
+  const dlg = $('#confirm-dialog') as HTMLDialogElement;
+  $('#confirm-head').textContent = title;
+  $('#confirm-text').textContent = text;
+  $('#btn-confirm').textContent = ok;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((res) => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok'), { once: true }));
 }
 
 function openNewGameDialog(): void {
@@ -670,24 +867,115 @@ function applyNewGameForm(): void {
   newGame();
 }
 
+function openSettings(): void {
+  const f = $('#settings-form') as HTMLFormElement;
+  for (const k of ['hints', 'lastMove', 'coords', 'sound', 'haptics'] as const) {
+    (f.elements.namedItem(k) as HTMLInputElement).checked = prefs[k];
+  }
+  (f.elements.namedItem('anim') as HTMLSelectElement).value = prefs.anim;
+  (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
+  ($('#settings-dialog') as HTMLDialogElement).showModal();
+}
+
+function readSettings(): void {
+  const f = $('#settings-form') as HTMLFormElement;
+  const on = (k: string) => (f.elements.namedItem(k) as HTMLInputElement).checked;
+  prefs = {
+    hints: on('hints'),
+    lastMove: on('lastMove'),
+    coords: on('coords'),
+    sound: on('sound'),
+    haptics: on('haptics'),
+    anim: (f.elements.namedItem('anim') as HTMLSelectElement).value as Prefs['anim'],
+    theme: (f.elements.namedItem('theme') as HTMLSelectElement).value as Prefs['theme'],
+  };
+  savePrefs(prefs);
+  applyTheme(prefs);
+  if (prefs.sound) unlockAudio(prefs);
+  render();
+}
+
+// ---------------------------------------------------------------- keyboard on the board
+
+function moveCursor(key: string): boolean {
+  const geo = game.position.geo;
+  const w = geo.width;
+  const h = geo.height;
+  if (kbdCell < 0) {
+    const mov = [...movableStones()];
+    kbdCell = mov[0] ?? Math.floor(geo.size / 2);
+    return true;
+  }
+  let f = kbdCell % w;
+  let r = (kbdCell - f) / w;
+  const s = settings.flipped ? -1 : 1;
+  if (key === 'ArrowLeft') f -= s;
+  else if (key === 'ArrowRight') f += s;
+  else if (key === 'ArrowUp') r += s;
+  else if (key === 'ArrowDown') r -= s;
+  else return false;
+  f = Math.max(0, Math.min(w - 1, f));
+  r = Math.max(0, Math.min(h - 1, r));
+  kbdCell = r * w + f;
+  return true;
+}
+
+function onBoardKey(e: KeyboardEvent): void {
+  if (e.key.startsWith('Arrow')) {
+    e.preventDefault();
+    moveCursor(e.key);
+    renderBoard();
+    $('#cursor-say').textContent = pointLabel(kbdCell);
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (kbdCell < 0) moveCursor('ArrowUp');
+    else onPointClick(kbdCell);
+    $('#cursor-say').textContent = pointLabel(kbdCell);
+  }
+}
+
 // ---------------------------------------------------------------- wiring
 
 function init(): void {
+  applyTheme(prefs);
   const levelSel = $('#new-form').querySelector('select[name=level]') as HTMLSelectElement;
   levelSel.innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i + 1}">${i + 1}. ${n}</option>`).join('');
 
   load();
   if (game.history.length) lastMove = game.history[game.history.length - 1];
+  render();
+  for (const el of document.querySelectorAll<HTMLElement>('.mini')) el.innerHTML = miniBoard(el.dataset.v as Variant);
 
-  $('#board').addEventListener('click', (e) => {
-    const t = (e.target as Element).closest('[data-cell]') as SVGElement | null;
-    if (t) onPointClick(Number(t.dataset.cell));
+  const board = $('#board');
+  // Find the point from the click position: the board is redrawn often, so the element under
+  // the pointer at mousedown may be gone by the time the click fires.
+  board.addEventListener('click', (e) => {
+    const svg = board as unknown as SVGSVGElement;
+    const m = svg.getScreenCTM();
+    if (!m) return;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const { xy } = geometryOf(game.position);
+    for (let c = 0; c < game.position.geo.size; c++) {
+      const [x, y] = xy(c);
+      if (Math.hypot(pt.x - x, pt.y - y) <= 50) {
+        onPointClick(c);
+        return;
+      }
+    }
+  });
+  board.addEventListener('keydown', onBoardKey);
+  board.addEventListener('focus', () => {
+    if (!board.matches(':focus-visible')) return;
+    if (kbdCell < 0) moveCursor('');
+    renderBoard();
   });
   $('#btn-end').addEventListener('click', endMove);
   $('#btn-approach').addEventListener('click', () => pendingDir !== null && addStep({ dir: pendingDir, cap: 'A' }));
   $('#btn-withdraw').addEventListener('click', () => pendingDir !== null && addStep({ dir: pendingDir, cap: 'W' }));
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-new').addEventListener('click', openNewGameDialog);
+  $('#btn-settings').addEventListener('click', openSettings);
   $('#btn-flip').addEventListener('click', () => {
     settings.flipped = !settings.flipped;
     save();
@@ -706,28 +994,17 @@ function init(): void {
       toast('Could not copy. Your browser blocked the clipboard.');
     }
   });
-  $('#btn-resign').addEventListener('click', () => {
+  $('#btn-resign').addEventListener('click', async () => {
     if (game.result) return;
     const loser = settings.mode === 'computer' ? settings.humanColor : game.position.turn;
-    gameEndedManually = { winner: other(loser), reason: 'resignation' };
-    game.finish(gameEndedManually);
-    cancelSearch();
-    searchToken++;
-    thinking = false;
-    save();
-    render();
-    showResult();
+    const text = settings.mode === 'computer' ? 'The computer wins the game.' : `${colorName(loser)} resigns and ${colorName(other(loser))} wins.`;
+    if (await confirmDialog('Resign?', text, 'Resign')) endManually({ winner: other(loser), reason: 'resignation' });
   });
-  $('#btn-draw').addEventListener('click', () => {
+  $('#btn-draw').addEventListener('click', async () => {
     if (game.result) return;
-    gameEndedManually = { winner: 0, reason: 'agreement' };
-    game.finish(gameEndedManually);
-    cancelSearch();
-    searchToken++;
-    thinking = false;
-    save();
-    render();
-    showResult();
+    if (await confirmDialog('Agree a draw?', 'The game ends as a draw by agreement.', 'Agree draw')) {
+      endManually({ winner: 0, reason: 'agreement' });
+    }
   });
 
   const form = $('#new-form') as HTMLFormElement;
@@ -741,6 +1018,7 @@ function init(): void {
     openNewGameDialog();
     settings.options = tmp;
   });
+  $('#settings-form').addEventListener('change', readSettings);
 
   const result = $('#result-dialog') as HTMLDialogElement;
   $('#btn-vela').addEventListener('click', () => {
@@ -753,8 +1031,9 @@ function init(): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if ((e.target as HTMLElement).closest('dialog')) return;
-    if (e.key === 'Enter') endMove();
+    const t = e.target as HTMLElement;
+    if (t.closest('dialog')) return;
+    if (e.key === 'Enter' && !t.closest('button, select, input, a')) endMove();
     if (e.key === 'Escape' && !(partial && partial.steps.length)) {
       partial = null;
       pendingDir = null;
@@ -763,7 +1042,6 @@ function init(): void {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') undo();
   });
 
-  render();
   maybeComputerMove();
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -777,7 +1055,7 @@ function toast(msg: string): void {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = window.setTimeout(() => t.classList.remove('show'), 2400);
 }
 
 init();

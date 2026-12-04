@@ -1,5 +1,5 @@
 // Offline support: cache the app shell on first visit, then serve from cache and refresh in the background.
-const CACHE = 'fanorona-v1';
+const CACHE = 'fanorona-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(
