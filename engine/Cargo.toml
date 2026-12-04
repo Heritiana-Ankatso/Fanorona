@@ -1,0 +1,22 @@
+[package]
+name = "fanorona-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Fanorona engine (telo, dimy, tsivy): rules, search with strength levels, text protocol"
+license = "MIT"
+
+[lib]
+crate-type = ["rlib"]
+
+[[bin]]
+name = "fanorona-engine"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
