@@ -1,7 +1,7 @@
 //! Moves, move generation, notation (spec sections 3-7, 9-11).
 
 use crate::geometry::{dir_from_digit, opposite, Geometry, DIGITS, NONE};
-use crate::position::{Color, Position, ZOBRIST, ZOBRIST_SIDE};
+use crate::position::{Color, Position, ZOBRIST, ZOBRIST_SIDE, ZOBRIST_UNMOVED};
 use crate::rules::{ChainRule, Rules, VelaStyle};
 
 /// Longest possible chain: every step captures at least one of at most 22 enemy stones.
@@ -266,7 +266,9 @@ pub fn generate(pos: &Position, rules: &Rules, out: &mut Vec<Move>) {
     let empty = g.all & !occ;
 
     if pos.is_telo_row() {
-        if telo_line(them) || telo_line(us) {
+        if telo_line(pos.line_stones(pos.stm.other(), rules))
+            || telo_line(pos.line_stones(pos.stm, rules))
+        {
             return;
         }
         if us.count_ones() < 3 {
@@ -388,10 +390,18 @@ impl Position {
             MoveKind::Drop => {
                 p.bb[us] |= 1u64 << m.to;
                 p.hash ^= ZOBRIST[us][m.to as usize];
+                if self.is_telo_row() {
+                    p.unmoved |= 1u64 << m.to;
+                    p.hash ^= ZOBRIST_UNMOVED[m.to as usize];
+                }
             }
             _ => {
                 p.bb[us] ^= (1u64 << m.from) | (1u64 << m.to);
                 p.hash ^= ZOBRIST[us][m.from as usize] ^ ZOBRIST[us][m.to as usize];
+                if p.unmoved >> m.from & 1 == 1 {
+                    p.unmoved &= !(1u64 << m.from);
+                    p.hash ^= ZOBRIST_UNMOVED[m.from as usize];
+                }
             }
         }
         if m.captured != 0 {

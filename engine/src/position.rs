@@ -44,6 +44,9 @@ pub struct Position {
     pub telo_capture: bool,
     /// FEN flag `vB` / `vW`: vela game, naming the vela side (the previous winner).
     pub vela: Option<Color>,
+    /// Fanoron-telo (three in a row): stones not yet moved since they were placed.
+    /// FEN writes them in lowercase (`w`, `b`).
+    pub unmoved: u64,
     pub hash: u64,
 }
 
@@ -70,6 +73,18 @@ const fn zobrist_table() -> [[u64; 64]; 2] {
 
 pub static ZOBRIST: [[u64; 64]; 2] = zobrist_table();
 pub const ZOBRIST_SIDE: u64 = splitmix(0xFA40_0A0A);
+
+const fn zobrist_unmoved() -> [u64; 64] {
+    let mut t = [0u64; 64];
+    let mut i = 0;
+    while i < 64 {
+        t[i] = splitmix(i as u64 * 0x5851_F42D_4C95_7F2D + 0x1405_7B7E_F767_814F);
+        i += 1;
+    }
+    t
+}
+/// Extra hash key for a stone that has not moved yet (telo).
+pub static ZOBRIST_UNMOVED: [u64; 64] = zobrist_unmoved();
 
 impl Position {
     pub fn startpos(variant: Variant, telo_capture: bool) -> Position {
@@ -123,7 +138,23 @@ impl Position {
                 b &= b - 1;
             }
         }
+        let mut u = self.unmoved;
+        while u != 0 {
+            h ^= ZOBRIST_UNMOVED[u.trailing_zeros() as usize];
+            u &= u - 1;
+        }
         h
+    }
+
+    /// Stones of `c` that count toward a telo line: with `telo_line_needs_moved`,
+    /// only stones that have moved since placement.
+    #[inline]
+    pub fn line_stones(&self, c: Color, rules: &crate::rules::Rules) -> u64 {
+        if rules.telo_line_needs_moved {
+            self.bb[c.idx()] & !self.unmoved
+        } else {
+            self.bb[c.idx()]
+        }
     }
 
     pub fn from_fen(fen: &str) -> Result<Position, String> {
@@ -133,13 +164,15 @@ impl Position {
         }
         let ranks: Vec<&str> = parts[0].split('/').collect();
         let h = ranks.len();
-        let mut rows: Vec<Vec<u8>> = Vec::new(); // 0 empty, 1 white, 2 black
+        let mut rows: Vec<Vec<u8>> = Vec::new(); // 0 empty, 1 white, 2 black, +2 = not yet moved
         for r in &ranks {
             let mut row = Vec::new();
             for ch in r.chars() {
                 match ch {
-                    'W' | 'w' => row.push(1),
-                    'B' | 'b' => row.push(2),
+                    'W' => row.push(1),
+                    'B' => row.push(2),
+                    'w' => row.push(3),
+                    'b' => row.push(4),
                     '1'..='9' => {
                         for _ in 0..ch.to_digit(10).unwrap() {
                             row.push(0)
@@ -157,11 +190,15 @@ impl Position {
         let variant =
             Variant::from_size(w, h).ok_or_else(|| format!("unsupported board size {w}x{h}"))?;
         let mut bb = [0u64; 2];
+        let mut unmoved = 0u64;
         for (i, row) in rows.iter().enumerate() {
             let rank = h - 1 - i; // FEN lists the top rank first
             for (f, &v) in row.iter().enumerate() {
                 if v > 0 {
-                    bb[(v - 1) as usize] |= 1u64 << (rank * w + f);
+                    bb[((v - 1) % 2) as usize] |= 1u64 << (rank * w + f);
+                }
+                if v > 2 {
+                    unmoved |= 1u64 << (rank * w + f);
                 }
             }
         }
@@ -193,6 +230,7 @@ impl Position {
             opening_single_step: false,
             telo_capture: false,
             vela: None,
+            unmoved,
             hash: 0,
         };
         if flags != "-" {
@@ -224,6 +262,9 @@ impl Position {
                     .into(),
             );
         }
+        if !p.is_telo_row() {
+            p.unmoved = 0; // only three-in-a-row telo tracks unmoved stones
+        }
         p.hash = p.compute_hash();
         Ok(p)
     }
@@ -243,6 +284,11 @@ impl Position {
                 } else {
                     empty += 1;
                     continue;
+                };
+                let c = if self.unmoved & bit != 0 {
+                    c.to_ascii_lowercase()
+                } else {
+                    c
                 };
                 if empty > 0 {
                     s.push_str(&empty.to_string());
@@ -287,12 +333,17 @@ impl Position {
             for f in 0..g.width {
                 let bit = 1u64 << (rank * g.width + f);
                 s.push(' ');
-                s.push(if self.bb[0] & bit != 0 {
+                let c = if self.bb[0] & bit != 0 {
                     'W'
                 } else if self.bb[1] & bit != 0 {
                     'B'
                 } else {
                     '.'
+                };
+                s.push(if self.unmoved & bit != 0 {
+                    c.to_ascii_lowercase()
+                } else {
+                    c
                 });
             }
             s.push('\n');
@@ -317,6 +368,7 @@ mod tests {
             "BBBBBBBBB/BBBBBBBBB/BWBW1BWBW/WWWWWWWWW/WWWWWWWWW w 0 1 -",
             "BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -",
             "3/3/3 w 0 1 -",
+            "w1b/1W1/3 b 1 4 -",
             "BBB/B1W/WWW w 0 1 c",
             "9/9/4W4/9/B8 b 12 30 ovB",
         ] {
