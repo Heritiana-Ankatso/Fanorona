@@ -54,6 +54,9 @@ pub struct Rules {
     /// D7 (decided 2026-12-04): while restricted, every vela-side move must leave the
     /// attacker a capture; a vela side that cannot do so loses (no legal move).
     pub vela_must_leave_capture: bool,
+    /// Fanoron-telo (three in a row): the first stone of the game may not go on the centre b2.
+    /// Without it White wins by force (only via b2); with it the game is a draw. Off by default.
+    pub telo_no_center_opening: bool,
 }
 
 impl Rules {
@@ -79,6 +82,7 @@ impl Default for Rules {
             vela_threshold_dimy: 5,
             vela_style: VelaStyle::NoCapture,
             vela_must_leave_capture: true,
+            telo_no_center_opening: false,
         }
     }
 }

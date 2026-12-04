@@ -6,10 +6,11 @@ fn main() {
     let mut engine = Engine::new();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = std::io::stdout();
-    // `fanorona-engine solve [telo|telo-capture]`: retrograde analysis of the 3x3 games.
+    // `fanorona-engine solve [telo|telo-capture] [--no-center-opening]`: retrograde analysis of the 3x3 games.
     if args.first().map(|s| s.as_str()) == Some("solve") {
         let capture = args.get(1).map(|s| s.as_str()) == Some("telo-capture");
-        print!("{}", fanorona_engine::solve::report(capture));
+        let no_center = args.iter().any(|a| a == "--no-center-opening");
+        print!("{}", fanorona_engine::solve::report(capture, no_center));
         return;
     }
     // `fanorona-engine match <variant> <levelA> <levelB> <games> [movetime-ms]`

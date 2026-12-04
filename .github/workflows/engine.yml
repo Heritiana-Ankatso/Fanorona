@@ -1,0 +1,32 @@
+name: Engine
+
+on:
+  push:
+    branches: [main]
+    paths: ["engine/**", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["engine/**", ".github/workflows/engine.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup target add wasm32-unknown-unknown
+      - name: Format
+        run: cargo fmt --check
+      - name: Tests
+        run: cargo test --release
+      - name: WASM build
+        run: ./wasm/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: WASM smoke test
+        run: node wasm/smoke-test.mjs

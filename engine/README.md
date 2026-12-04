@@ -10,7 +10,7 @@ Rules follow the project's rules specification, with Heritiana's decisions of
 Written in Rust with no dependencies.
 
 ```sh
-cargo test --release                 # 26 tests
+cargo test --release                 # 28 tests
 cargo build --release                # target/release/fanorona-engine
 ./wasm/build.sh                      # wasm/fanorona_engine.wasm (needs the wasm32-unknown-unknown target)
 node wasm/smoke-test.mjs             # checks the WASM build
@@ -84,6 +84,7 @@ always followed by its direction token (`7A`).
 | `velaThresholdDimy` | 5 | same for dimy |
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
+| `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 
 ## In an app (WebAssembly)
 
@@ -130,8 +131,8 @@ the enemy stones. About 1.5–2 million positions per second natively.
   telo 9, 72, 504, 3024, 15120, 54720.
 * **Fanoron-telo (three in a row) is a win for White**, but only by placing the first
   stone on b2 (win in 9 plies). Every other first placement draws (corners) or loses
-  (edge midpoints). If the project wants a balanced telo, a rule such as "White may
-  not place first on b2" would make it a draw.
+  (edge midpoints). With the option `teloNoCenterOpening` (first stone not on b2)
+  the game is a draw; `fanorona-engine solve telo --no-center-opening` shows it.
 * The 4-stone capture version of telo is a White win in 11 plies, matching
   Schadd et al. 2008, which validates the move generator against a published result.
 
