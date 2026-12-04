@@ -12,7 +12,7 @@ use crate::position::Position;
 use crate::rules::{ChainRule, Rules, TeloRules, VelaStyle};
 use crate::search::{score_text, Limits, Searcher};
 
-pub const NAME: &str = "Fanorona Engine 0.1";
+pub const NAME: &str = "Fanorona Engine 0.2";
 
 pub struct Engine {
     pub rules: Rules,
