@@ -40,7 +40,29 @@ jobs:
             echo "APP_VERSION_NAME=0.0.${GITHUB_RUN_NUMBER}-dev" >> "$GITHUB_ENV"
           fi
           echo "APP_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
-      - name: Build signed APK
+      - name: Release signing key from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the release key."
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::The ANDROID_KEYSTORE_* secrets are missing, so a release APK can't be signed. See README > Releases."
+            exit 1
+          else
+            echo "::warning::No release key (secrets not available here): this test APK is signed with a debug key."
+          fi
+      - name: Build APK
         working-directory: apps/web/android
         run: ./gradlew --no-daemon assembleRelease
       - name: Name the APK
