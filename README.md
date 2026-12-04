@@ -1,1 +1,96 @@
 # Fanorona
+
+Apps, an engine and study tools for **Fanorona**, the Malagasy strategy game, in its three forms:
+**Fanoron-telo** (3 × 3), **Fanoron-dimy** (5 × 5) and **Fanoron-tsivy** (9 × 5).
+
+## Get the app
+
+- **Android:** download `Fanorona-<version>.apk` from the [latest release](https://github.com/Heritiana-Ankatso/Fanorona/releases/latest)
+  and open it on your phone. Android asks once to allow installing apps from your browser or file manager.
+  New releases install over the old one.
+- **Web:** <https://heritiana-ankatso.github.io/Fanorona/> (published from `main` by GitHub Pages).
+  On a phone you can also choose *Add to Home screen* to install it; it works offline once loaded.
+
+In the app, choose **New game** to pick the game, play against the computer (levels 1–10) or with
+two players on one device, and change rule options.
+
+## How to play
+
+**The board.** Stones sit on the points and move along the lines to a neighbouring empty point.
+Every point has lines up, down, left and right; every other point (the corners, the centre and so on)
+also has diagonal lines. White moves first.
+
+**Fanoron-tsivy and Fanoron-dimy** (22 or 12 stones each, the board full except the centre point).
+
+1. **Capture by approach:** move a stone towards an enemy stone so that it lands right next to it
+   along the line of movement. That stone is captured, and so is every enemy stone directly behind it
+   on the same line, up to the first gap or own stone.
+2. **Capture by withdrawal:** move a stone directly away from an adjacent enemy stone. That stone and
+   the unbroken line of enemy stones behind it are captured.
+3. If one step can capture both ways, you choose one. The app highlights both lines.
+4. **Capturing is compulsory.** If any capture is possible you must capture; otherwise you make an
+   ordinary step (*paika*).
+5. **Chains.** After a capture the same stone may keep capturing, but never moving twice in a row in
+   the same direction and never returning to a point it already visited in this move. You may stop
+   whenever you like (press **End move**, or tap the stone again).
+6. **Winning:** capture all enemy stones. A player who cannot move loses (an option makes it a draw).
+   The game is drawn by agreement, when the same position occurs three times, or after 50 moves each
+   without a capture.
+
+**Vela.** After a decisive game the loser may ask for the *vela* game: the loser plays White and moves
+first, and the previous winner may not capture until down to 7 stones in tsivy (5 in dimy), and must
+always leave the opponent a capture, or loses. The app offers it at the end of a won game.
+
+**Fanoron-telo** (3 stones each, empty board). Players take turns placing their three stones, then take
+turns moving one stone along a line to an empty neighbouring point. Three in a row on any of the eight
+lines wins. Tip from the engine: White can force a win by opening on the centre point; an option forbids it.
+
+**Notation.** The app lists moves as point paths: `f2-e3A` is a stone moving from f2 to e3 capturing by
+approach (`W` for withdrawal), `b2-c2A-c3A` a two-step chain, `@b2` a telo placement. Game records
+(*Copy game*) store the same moves in direction notation (`f2 7A`), as the engine reads them.
+
+## The project
+
+| Folder | What it is |
+| --- | --- |
+| `packages/rules` | TypeScript rules core: boards, move generation with capture chains, rule options, notation, positions (FEN), game records, perft. No dependencies. |
+| `apps/web` | The app for browsers and phones (PWA). Runs the engine's WASM build in a Web Worker. |
+| `apps/web/android` | Capacitor wrapper that turns the web app into the Android APK. |
+| `engine` | Rust engine with strength levels 1–10, a text protocol (FEP) and a WASM build. See `engine/README.md`. |
+
+Rule choices that players vary, or that are still to be confirmed (vela stone counts, the telo opening),
+are options in `packages/rules/src/options.ts` and in the engine, with the agreed rules as defaults.
+The TypeScript core and the engine are cross-checked by perft counts.
+
+## Developing
+
+```sh
+npm install
+npm test             # rules core and computer player tests
+npm run dev          # the app at http://localhost:5173
+npm run build        # static site in apps/web/dist
+```
+
+Android, with Android Studio or the Android SDK and JDK 21 installed:
+
+```sh
+npm run build
+cd apps/web && npx cap sync android
+cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+```
+
+## Releases
+
+GitHub Actions (`.github/workflows`) test every pull request, deploy the web app to GitHub Pages on
+every push to `main`, build an APK for every pull request and push, and publish a GitHub release with
+the APK when a tag like `v0.2.0` is pushed:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+**Signing.** APKs are signed with `apps/web/android/app/fanorona-sideload.jks`, which is kept in the
+repository so every build can update the previous install. That is fine for sharing the APK directly,
+but before publishing on Google Play, create a private key and pass it through the
+`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
+environment variables (for example from repository secrets).

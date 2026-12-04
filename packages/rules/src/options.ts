@@ -1,0 +1,67 @@
+/**
+ * Rule options. Each one maps to an open decision (D1–D8) in section 12 of the
+ * project's rules specification. Defaults follow the spec's recommendations,
+ * which Heritiana has not confirmed yet, so every one of them can be switched.
+ * Names are shared with the Rust engine (engine/) so both read the same flags.
+ */
+export type Variant = 'telo' | 'dimy' | 'tsivy';
+
+export interface RuleOptions {
+  /**
+   * D1. Extra restriction on the direction of steps inside a capture chain.
+   * 'no-repeat': no two consecutive steps in the same direction (spec default).
+   * 'alternate': as 'no-repeat', and steps must also alternate approach and withdrawal (bead.game).
+   * No revisiting a point applies in both.
+   */
+  directionRule: 'no-repeat' | 'alternate';
+  /** D2. Each player's first move of the game ends after its first capturing step. Default off. */
+  openingSingleStep: boolean;
+  /** D3. If true, a capture chain must continue while it can. Default false (stopping is optional). */
+  compulsoryContinuation: boolean;
+  /** D4. A player with stones but no legal move loses (true, default) or the game is drawn (false). Both stay available. */
+  blockadeLoses: boolean;
+  /** D5. Draw when the same position with the same side to move occurs this many times. 0 = off. Default 3. */
+  repetitionDraw: number;
+  /** D5. Draw after this many plies in a row without a capture. 0 = off. Default 100 (50 moves each). */
+  noCaptureLimit: number;
+  /**
+   * D6/D7. Vela (handicap) game. The previous loser always plays White and moves first.
+   * 'no-capture' (Heritiana, 2026-12-04, default): the vela side (previous winner) may not capture
+   * while it has more than the threshold's stones; otherwise both sides play normal rules.
+   * 'smith' (Paul Smith's MindZine rules): while the vela side has more than the threshold, the attacker
+   * must capture one stone with one step each move and the vela side only makes non-capturing steps.
+   */
+  velaStyle: 'no-capture' | 'smith';
+  /** Vela side may not capture while it has more than this many stones, in Fanoron-tsivy. Default 7 (unconfirmed). */
+  velaThresholdTsivy: number;
+  /** The same for Fanoron-dimy. Default 5 (unconfirmed). */
+  velaThresholdDimy: number;
+  /** 'no-capture' style: the vela side must also leave the attacker a capture, or it loses. Default true (Heritiana, 2026-12-04). */
+  velaMustLeaveCapture: boolean;
+  /** 'smith' style only: if the attacker has no capture, 'vela-loses' (vela side must always leave one) or 'vela-ends'. */
+  velaNoCapture: 'vela-loses' | 'vela-ends';
+  /** D8. Fanoron-telo as three-in-a-row with 3 stones placed then moved ('row', default) or the 4-stone capture game ('capture'). */
+  teloVariant: 'row' | 'capture';
+  /** Fanoron-telo (three in a row): the first stone of the game may not go on b2. White wins by force without this rule; with it the game is a draw. Default off. */
+  teloNoCenterOpening: boolean;
+}
+
+export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
+  directionRule: 'no-repeat',
+  openingSingleStep: false,
+  compulsoryContinuation: false,
+  blockadeLoses: true,
+  repetitionDraw: 3,
+  noCaptureLimit: 100,
+  velaStyle: 'no-capture',
+  velaThresholdTsivy: 7,
+  velaThresholdDimy: 5,
+  velaMustLeaveCapture: true,
+  velaNoCapture: 'vela-loses',
+  teloVariant: 'row',
+  teloNoCenterOpening: false,
+});
+
+export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {
+  return { ...DEFAULT_OPTIONS, ...(opts ?? {}) };
+}
