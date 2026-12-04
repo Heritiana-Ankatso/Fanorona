@@ -2,7 +2,7 @@
 //
 //   import { FanoronaEngine } from './fanorona-engine.js';
 //   const engine = await FanoronaEngine.load(new URL('./fanorona_engine.wasm', import.meta.url));
-//   engine.command('position startpos tsivy moves f2 7A');
+//   engine.command('position startpos sivy moves f2 7A');
 //   const reply = engine.command('go level 5');   // "...\nbestmove d4 3W\n"
 //   const best = FanoronaEngine.bestmove(reply);  // "d4 3W"
 //

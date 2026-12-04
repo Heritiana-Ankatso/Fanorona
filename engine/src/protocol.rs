@@ -62,7 +62,7 @@ impl Engine {
         let hash_mb = 16;
         Engine {
             rules,
-            game: Game::new(Position::startpos(Variant::Tsivy, false), rules),
+            game: Game::new(Position::startpos(Variant::Sivy, false), rules),
             searcher: Searcher::new(hash_mb),
             level: 10,
             hash_mb,
@@ -207,8 +207,8 @@ impl Engine {
             ),
             "option name teloVariant type combo default row var row var capture".to_string(),
             format!(
-                "option name velaThresholdTsivy type spin default {} min 0 max 22",
-                r.vela_threshold_tsivy
+                "option name velaThresholdSivy type spin default {} min 0 max 22",
+                r.vela_threshold_sivy
             ),
             format!(
                 "option name velaThresholdDimy type spin default {} min 0 max 12",
@@ -275,7 +275,9 @@ impl Engine {
                     _ => return Err("teloVariant is row or capture".into()),
                 }
             }
-            "velathresholdtsivy" => self.rules.vela_threshold_tsivy = num()? as u32,
+            "velathresholdsivy" | "velathresholdtsivy" => {
+                self.rules.vela_threshold_sivy = num()? as u32
+            }
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
             "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
             "telonocenteropening" => self.rules.telo_no_center_opening = bool_opt(&value)?,
@@ -303,7 +305,7 @@ impl Engine {
             Some(&"startpos") => self.startpos(
                 head.get(1)
                     .and_then(|s| Variant::parse(s))
-                    .unwrap_or(Variant::Tsivy),
+                    .unwrap_or(Variant::Sivy),
             ),
             Some(&"fen") => Position::from_fen(&head[1..].join(" "))?,
             _ => {
@@ -419,10 +421,10 @@ FEP commands (one per line; responses end with the line shown in brackets):
   isready                           [readyok]
   setoption name <N> value <V>      Level 1-10, Hash, Seed, openingSingleStep, directionRule,
                                     compulsoryContinuation, blockadeLoses, repetitionDraw,
-                                    noCaptureLimit, teloVariant, velaThresholdTsivy,
+                                    noCaptureLimit, teloVariant, velaThresholdSivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
                                     teloNoCenterOpening, teloLineNeedsMoved
-  newgame [tsivy|dimy|telo]         start position, clears the hash table
+  newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
   position fen <fen> [moves ...]
   play <move> [...]                 add moves to the current game [status ...]

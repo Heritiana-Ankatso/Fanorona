@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play two FEP engine binaries against each other.
 
-    python3 tools/duel.py NEW OLD --games 40 --movetime 200 --variant tsivy [--level 10]
+    python3 tools/duel.py NEW OLD --games 40 --movetime 200 --variant sivy [--level 10]
 
 Each opening (a few random plies) is played twice with colours swapped, so the
 result measures the engines, not the openings. Prints NEW's score.
@@ -64,7 +64,7 @@ def main():
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--movetime", type=int, default=200)
     ap.add_argument("--level", type=int, default=10)
-    ap.add_argument("--variant", default="tsivy")
+    ap.add_argument("--variant", default="sivy")
     ap.add_argument("--random-plies", type=int, default=4)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()

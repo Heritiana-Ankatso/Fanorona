@@ -89,7 +89,7 @@ pub static ZOBRIST_UNMOVED: [u64; 64] = zobrist_unmoved();
 impl Position {
     pub fn startpos(variant: Variant, telo_capture: bool) -> Position {
         let fen = match (variant, telo_capture) {
-            (Variant::Tsivy, _) => "BBBBBBBBB/BBBBBBBBB/BWBW1BWBW/WWWWWWWWW/WWWWWWWWW w 0 1 -",
+            (Variant::Sivy, _) => "BBBBBBBBB/BBBBBBBBB/BWBW1BWBW/WWWWWWWWW/WWWWWWWWW w 0 1 -",
             (Variant::Dimy, _) => "BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -",
             (Variant::Telo, false) => "3/3/3 w 0 1 -",
             (Variant::Telo, true) => "BBB/B1W/WWW w 0 1 c",
@@ -378,10 +378,10 @@ mod tests {
 
     #[test]
     fn start_setup_matches_spec() {
-        let p = Position::startpos(Variant::Tsivy, false);
+        let p = Position::startpos(Variant::Sivy, false);
         assert_eq!(p.bb[0].count_ones(), 22);
         assert_eq!(p.bb[1].count_ones(), 22);
-        let g = Variant::Tsivy.geometry();
+        let g = Variant::Sivy.geometry();
         for (n, c) in [
             ("a3", 1),
             ("b3", 0),
