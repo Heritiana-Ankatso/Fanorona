@@ -12,5 +12,7 @@ pub mod rules;
 pub mod search;
 pub mod selfplay;
 pub mod solve;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod study;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;

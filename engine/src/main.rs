@@ -13,6 +13,10 @@ fn main() {
         print!("{}", fanorona_engine::solve::report(capture, no_center));
         return;
     }
+    if args.first().map(|s| s.as_str()) == Some("study") {
+        study_main(&args[1..]);
+        return;
+    }
     // `fanorona-engine match <variant> <levelA> <levelB> <games> [movetime-ms]`
     if args.first().map(|s| s.as_str()) == Some("match") {
         let v = args
@@ -49,5 +53,68 @@ fn main() {
         if !go_on {
             break;
         }
+    }
+}
+
+/// `fanorona-engine study ...`: strategy study tools (see engine/README.md, "Strategy study").
+fn study_main(args: &[String]) {
+    use fanorona_engine::geometry::Variant;
+    use fanorona_engine::study;
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    let arg = |i: usize| args.get(i).map(|s| s.as_str()).unwrap_or("");
+    let num = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
+    match arg(0) {
+        "telo" => print!("{}", study::telo_report()),
+        "tablebase" => {
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let max = num(2, 4) as usize;
+            let tb = study::build_tablebase(v, max, threads, |l| eprintln!("{l}"));
+            print!("{}", study::tablebase_report(&tb));
+        }
+        "selfplay" => {
+            // study selfplay <variant> <games> <depth> <noise> <random-plies> <sample-permille> <games-file> <samples-file> [seed]
+            let cfg = study::SimConfig {
+                variant: Variant::parse(arg(1)).unwrap_or(Variant::Tsivy),
+                games: num(2, 100),
+                depth: num(3, 2) as i32,
+                noise: num(4, 0) as i32,
+                random_plies: num(5, 1) as u32,
+                sample_permille: num(6, 100) as u32,
+                threads,
+                seed: num(9, fanorona_engine::clock::seed()),
+                max_plies: 600,
+            };
+            let mut g = std::io::BufWriter::new(std::fs::File::create(arg(7)).expect("games file"));
+            let mut s = std::io::BufWriter::new(std::fs::File::create(arg(8)).expect("samples file"));
+            let t0 = std::time::Instant::now();
+            study::simulate(cfg, &mut g, &mut s, |n| {
+                eprintln!("{n} games, {:.0}s", t0.elapsed().as_secs_f64())
+            })
+            .expect("write");
+        }
+        "evalmatch" => {
+            // study evalmatch <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]
+            use fanorona_engine::eval::EvalParams;
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Tsivy);
+            let (depth, mt) = match arg(2).strip_suffix("ms") {
+                Some(ms) => (64, ms.parse().ok()),
+                None => (num(2, 4) as i32, None),
+            };
+            let a = EvalParams::parse(arg(5)).expect("eval A");
+            let b = EvalParams::parse(arg(6)).expect("eval B");
+            let r = study::eval_match(v, depth, mt, num(3, 50) as u32, num(4, 4) as u32, a, b, threads, num(7, 1));
+            let (elo, margin) = r.elo();
+            println!(
+                "A {} wins, {} draws, B {} wins; A scores {:.3} ({:+.0} Elo, +/- {:.0})",
+                r.wins_a, r.draws, r.wins_b, r.score_a(), elo, margin
+            );
+        }
+        _ => eprintln!(
+            "usage: study telo | study tablebase <variant> <max-stones> | \
+             study selfplay <variant> <games> <depth> <noise> <random-plies> <sample-permille> <games-file> <samples-file> [seed] | \
+             study evalmatch <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]"
+        ),
     }
 }
