@@ -42,8 +42,10 @@ export interface RuleOptions {
   velaNoCapture: 'vela-loses' | 'vela-ends';
   /** D8. Fanoron-telo as three-in-a-row with 3 stones placed then moved ('row', default) or the 4-stone capture game ('capture'). */
   teloVariant: 'row' | 'capture';
-  /** Fanoron-telo (three in a row): the first stone of the game may not go on b2. White wins by force without this rule; with it the game is a draw. Default off. */
+  /** Fanoron-telo (three in a row): the first stone of the game may not go on b2. (Found by the engine when lines of placed stones still counted.) Default off. */
   teloNoCenterOpening: boolean;
+  /** Fanoron-telo (three in a row): a line wins only when all three stones have moved since they were placed. Default on (decided 2026-12-04). */
+  teloLineNeedsMoved: boolean;
 }
 
 export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
@@ -60,6 +62,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   velaNoCapture: 'vela-loses',
   teloVariant: 'row',
   teloNoCenterOpening: false,
+  teloLineNeedsMoved: true,
 });
 
 export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {

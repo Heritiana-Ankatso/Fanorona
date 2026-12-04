@@ -490,6 +490,7 @@ function renderBoard(): void {
     if (!v || c === sel) continue;
     const [x, y] = xy(c);
     parts.push(stoneSvg(x, y, v));
+    if (isFresh(pos, c)) parts.push(`<circle class="fresh ${v === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y}" r="13"/>`);
     if (movable.has(c)) parts.push(`<circle class="ring movable" cx="${x}" cy="${y}" r="40"/>`);
     if (aLine.includes(c)) parts.push(`<circle class="ring target-a" cx="${x}" cy="${y}" r="40"/>`);
     if (wLine.includes(c)) parts.push(`<circle class="ring target-w" cx="${x}" cy="${y}" r="40"/>`);
@@ -497,6 +498,7 @@ function renderBoard(): void {
   if (sel >= 0 && pos.board[sel]) {
     const [x, y] = xy(sel);
     parts.push(stoneSvg(x, y, pos.board[sel], true));
+    if (isFresh(pos, sel)) parts.push(`<circle class="fresh ${pos.board[sel] === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y - 6}" r="13"/>`);
     parts.push(`<circle class="ring select" cx="${x}" cy="${y - 6}" r="40"/>`);
   }
 
@@ -534,10 +536,15 @@ function renderBoard(): void {
   ($('.play') as HTMLElement).dataset.variant = pos.variant;
 }
 
+/** Fanoron-telo: a stone that has not moved since it was placed (it does not count for three in a row yet). */
+function isFresh(pos: Position, c: number): boolean {
+  return pos.variant === 'telo' && game.options.teloLineNeedsMoved && c < 31 && (pos.unmoved & (1 << c)) !== 0;
+}
+
 function pointLabel(c: number): string {
   const pos = game.position;
   const v = pos.board[c];
-  let s = `${squareName(pos.geo, c)}${v ? `, ${v === WHITE ? 'white' : 'black'} stone` : ', empty'}`;
+  let s = `${squareName(pos.geo, c)}${v ? `, ${v === WHITE ? 'white' : 'black'} stone${isFresh(pos, c) ? ' not yet moved' : ''}` : ', empty'}`;
   if (partial && c === currentPoint()) s += ', selected';
   else if (humanToMove() && prefs.hints && nextSteps().steps.some((n) => n.to === c)) s += ', possible move';
   return s;
@@ -591,6 +598,9 @@ function statusText(): string {
   if (legal.some((m) => m.type === 'drop')) {
     const left = 3 - countStones(pos, pos.turn);
     return `${name === 'You' ? 'Place a stone' : `${name}: place a stone`} (${left} left).`;
+  }
+  if (isTeloRow(pos, game.options) && game.options.teloLineNeedsMoved && pos.unmoved && game.history.length <= 8) {
+    return `${name === 'You' ? 'Your move' : `${name} to move`}. A line counts once all three stones have moved.`;
   }
   if (velaPhase1(pos, game.options)) {
     const n = velaThreshold(pos, game.options);
@@ -820,6 +830,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('velaThresholdDimy') as HTMLInputElement).value = String(o.velaThresholdDimy);
   (f.elements.namedItem('velaMustLeaveCapture') as HTMLInputElement).checked = o.velaMustLeaveCapture;
   (f.elements.namedItem('teloNoCenterOpening') as HTMLInputElement).checked = o.teloNoCenterOpening;
+  (f.elements.namedItem('teloLineNeedsMoved') as HTMLInputElement).checked = o.teloLineNeedsMoved;
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -852,6 +863,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     velaThresholdDimy: count('velaThresholdDimy', DEFAULT_OPTIONS.velaThresholdDimy),
     velaMustLeaveCapture: checked('velaMustLeaveCapture'),
     teloNoCenterOpening: checked('teloNoCenterOpening'),
+    teloLineNeedsMoved: checked('teloLineNeedsMoved'),
   });
 }
 

@@ -43,7 +43,8 @@ always leave the opponent a capture, or loses. The app offers it at the end of a
 
 **Fanoron-telo** (3 stones each, empty board). Players take turns placing their three stones, then take
 turns moving one stone along a line to an empty neighbouring point. Three in a row on any of the eight
-lines wins. Tip from the engine: White can force a win by opening on the centre point; an option forbids it.
+lines wins, but only once all three stones have moved since they were placed: a row made while placing
+does not count. The app marks stones that have not moved yet with a dashed ring.
 
 **Notation.** The app lists moves as point paths: `f2-e3A` is a stone moving from f2 to e3 capturing by
 approach (`W` for withdrawal), `b2-c2A-c3A` a two-step chain, `@b2` a telo placement. Game records

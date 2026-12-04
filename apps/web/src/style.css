@@ -197,6 +197,9 @@ button.icon:hover:not(:disabled) { background: var(--surface-2); border-color: t
 .lift { transform-box: fill-box; }
 .lifted { transform: translateY(-5px); }
 .ring { fill: none; pointer-events: none; }
+.fresh { fill: none; stroke-width: 3; stroke-dasharray: 5 4; pointer-events: none; }
+.fresh.white { stroke: var(--stone-w3); }
+.fresh.black { stroke: var(--stone-b1); }
 .ring.select { stroke: var(--select); stroke-width: 6; }
 .ring.movable { stroke: var(--select); stroke-width: 4; opacity: .85; }
 .ring.target-a { stroke: var(--cap-a); stroke-width: 7; }
