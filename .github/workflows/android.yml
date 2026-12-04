@@ -1,12 +1,14 @@
 name: Android app
 
 # Every push to main (and every pull request) builds an APK (downloadable from the run's artifacts).
-# Pushing a tag like v0.1.0 also publishes it on a GitHub release.
+# Publishing a GitHub release (or pushing a tag like v0.1.0) attaches the APK to the release.
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -47,9 +49,9 @@ jobs:
         with:
           name: Fanorona-${{ env.APP_VERSION_NAME }}-apk
           path: Fanorona-*.apk
-      - name: Publish release
+      - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_name }}
           files: Fanorona-*.apk
-          generate_release_notes: true
