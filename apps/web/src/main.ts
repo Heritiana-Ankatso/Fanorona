@@ -54,7 +54,10 @@ let partial: { from: number; steps: Step[] } | null = null;
 let pendingDir: Dir | null = null;
 /** Position shown while the computer's move is animated step by step. */
 let animPos: Position | null = null;
-let animCaptured: number[] = [];
+/** The stone step just played, slid into place on the next render; captured stones fade. */
+let slide: { from: number; to: number; captured: number[]; color: Color; ms: number } | null = null;
+/** Browsing the moves: number of plies shown (0 = start), or null for the live game. */
+let viewPly: number | null = null;
 let thinking = false;
 let searchToken = 0;
 let lastMove: PlayedMove | null = null;
@@ -187,14 +190,18 @@ function commit(move: Move): PlayedMove {
   partial = null;
   pendingDir = null;
   lastMove = pm;
+  viewPly = null;
   save();
   return pm;
 }
 
 function addStep(step: Step): void {
   if (!partial) return;
-  feedback(prefs, capturedIf(step).length);
+  const taken = capturedIf(step);
+  feedback(prefs, taken.length);
+  const from = currentPoint();
   partial = { from: partial.from, steps: [...partial.steps, step] };
+  slide = { from, to: currentPoint(), captured: taken, color: game.position.turn, ms: Math.min(200, ANIM_MS[prefs.anim] || 0) };
   pendingDir = null;
   const { steps, canStop } = nextSteps();
   if (steps.length === 0 && canStop) {
@@ -261,14 +268,13 @@ async function animate(move: Move): Promise<void> {
   for (let k = 1; k <= move.steps.length; k++) {
     const r = apply({ type: 'move', from: move.from, steps: move.steps.slice(0, k) });
     animPos = r.position;
-    animCaptured = r.captured;
+    slide = { from: r.path[k - 1], to: r.path[k], captured: r.captured.slice(before), color: game.position.turn, ms: Math.round(ms * 0.6) };
     feedback(prefs, r.captured.length - before);
     before = r.captured.length;
     render();
     await wait(ms);
   }
   animPos = null;
-  animCaptured = [];
 }
 
 // ---------------------------------------------------------------- board clicks
@@ -276,6 +282,11 @@ async function animate(move: Move): Promise<void> {
 function onPointClick(cell: number): void {
   unlockAudio(prefs);
   kbdCell = cell;
+  if (viewPly !== null) {
+    viewPly = null;
+    render();
+    return;
+  }
   if (!humanToMove()) return;
   const pos = game.position;
   const legal = game.legalMoves();
@@ -424,18 +435,32 @@ function boardStatic(pos: Position): string {
   return p.join('');
 }
 
-function stoneSvg(x: number, y: number, color: number, lifted = false): string {
+/** Stone radius for the board: smaller stones on the small boards, which are drawn larger. */
+function stoneR(pos: Position): number {
+  return pos.variant === 'telo' ? 19 : pos.variant === 'dimy' ? 26 : 29;
+}
+
+function stoneSvg(x: number, y: number, color: number, r: number, lifted = false, extra = ''): string {
   const cls = color === WHITE ? 'white' : 'black';
-  const dy = lifted ? -6 : 0;
+  const dy = lifted ? -r * 0.18 : 0;
   return (
-    `<ellipse class="shadow" cx="${x + 2}" cy="${y + (lifted ? 12 : 6)}" rx="${lifted ? 42 : 38}" ry="${lifted ? 40 : 36}"/>` +
-    `<circle class="stone ${cls}" cx="${x}" cy="${y + dy}" r="34"/>`
+    `<ellipse class="shadow" cx="${x + 2}" cy="${y + r * (lifted ? 0.34 : 0.17)}" rx="${r * (lifted ? 1.24 : 1.12)}" ry="${r * (lifted ? 1.18 : 1.06)}"/>` +
+    `<circle class="stone ${cls}" cx="${x}" cy="${y + dy}" r="${r}"/>` +
+    extra
   );
 }
 
+/** The position on screen: an earlier one while browsing the moves, the computer's move as it is shown, or the move being built. */
+function shownPosition(): Position {
+  if (viewPly !== null) return viewPly === 0 ? game.start : game.history[viewPly - 1].after;
+  return animPos ?? (partialMove() ? apply(partialMove()!).position : game.position);
+}
+
 function renderBoard(): void {
-  const pos = animPos ?? (partialMove() ? apply(partialMove()!).position : game.position);
+  const pos = shownPosition();
+  const viewing = viewPly !== null;
   const { W, H, xy } = geometryOf(pos);
+  const R = stoneR(pos);
   const svg = $('#board') as unknown as SVGSVGElement;
   const key = `${pos.variant}|${pos.geo.width}x${pos.geo.height}|${settings.flipped}`;
   if (key !== staticKey) {
@@ -444,62 +469,69 @@ function renderBoard(): void {
     svg.innerHTML = `<g class="static">${boardStatic(pos)}</g><g class="dyn"></g>`;
   }
   svg.classList.toggle('no-coords', !prefs.coords);
+  svg.classList.toggle('viewing', viewing);
   const parts: string[] = [];
-  const human = humanToMove();
+  const human = !viewing && humanToMove();
   const hints = prefs.hints;
+  const ghostColor = (mover: Color) => (mover === WHITE ? 'black' : 'white');
 
   // Last move: start and end points, path and the stones it took.
-  const showLast = prefs.lastMove && !partial && !animPos && lastMove && lastMove === game.history[game.history.length - 1];
-  if (showLast && lastMove) {
-    const path = lastMove.path;
+  const last = viewing ? (viewPly ? game.history[viewPly - 1] : null) : !partial && !animPos ? lastMove : null;
+  if (prefs.lastMove && last && (viewing || last === game.history[game.history.length - 1])) {
+    const path = last.path;
     for (const c of [path[0], path[path.length - 1]]) {
       const [x, y] = xy(c);
-      parts.push(`<circle class="last-sq" cx="${x}" cy="${y}" r="44"/>`);
+      parts.push(`<circle class="last-sq" cx="${x}" cy="${y}" r="${R * 1.3}"/>`);
     }
     if (path.length > 1) parts.push(`<polyline class="last-path" points="${path.map((c) => xy(c).join(',')).join(' ')}"/>`);
-    for (const c of lastMove.captured) {
+    for (const c of last.captured) {
       const [x, y] = xy(c);
-      parts.push(`<circle class="ghost ${lastMove.before.turn === WHITE ? 'black' : 'white'}" cx="${x}" cy="${y}" r="30"/>`);
+      parts.push(`<circle class="ghost ${ghostColor(last.before.turn)}" cx="${x}" cy="${y}" r="${R * 0.85}"/>`);
     }
   }
-  if (animPos) {
-    for (const c of animCaptured) {
-      const [x, y] = xy(c);
-      parts.push(`<circle class="ghost fading ${animPos.turn === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y}" r="34"/>`);
-    }
-  }
-  if (partial && partial.steps.length) {
+  if (!viewing && partial && partial.steps.length) {
     const p = apply(partialMove()!);
     parts.push(`<polyline class="chain-path" points="${p.path.map((c) => xy(c).join(',')).join(' ')}"/>`);
     for (const c of p.captured) {
+      if (slide?.captured.includes(c)) continue;
       const [x, y] = xy(c);
-      parts.push(`<circle class="ghost ${game.position.turn === WHITE ? 'black' : 'white'}" cx="${x}" cy="${y}" r="30"/>`);
+      parts.push(`<circle class="ghost ${ghostColor(game.position.turn)}" cx="${x}" cy="${y}" r="${R * 0.85}"/>`);
+    }
+  }
+  // Stones taken by the step just played fade out.
+  if (!viewing && slide) {
+    for (const c of slide.captured) {
+      const [x, y] = xy(c);
+      parts.push(`<circle class="stone fading ${ghostColor(slide.color)}" cx="${x}" cy="${y}" r="${R}"/>`);
     }
   }
 
   // Highlights for the human's move.
   const movable = hints && human && !partial && mustCapture(game.position, game.options) ? movableStones() : new Set<number>();
   const ns = human ? nextSteps() : { steps: [], canStop: false };
-  const aLine = pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'A' }) : [];
-  const wLine = pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'W' }) : [];
-  const sel = partial ? currentPoint() : -1;
+  const aLine = !viewing && pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'A' }) : [];
+  const wLine = !viewing && pendingDir !== null ? capturedIf({ dir: pendingDir, cap: 'W' }) : [];
+  const sel = !viewing && partial ? currentPoint() : -1;
+  const ring = (cls: string, x: number, y: number) => `<circle class="ring ${cls}" cx="${x}" cy="${y}" r="${R + 6}"/>`;
+  const fresh = (c: number, v: number, x: number, y: number) =>
+    isFresh(pos, c) ? `<circle class="fresh ${v === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y}" r="${R * 0.42}"/>` : '';
+  const sliding = !viewing && slide ? slide.to : -1;
 
   // Stones; the selected one is drawn last, lifted.
   for (let c = 0; c < pos.board.length; c++) {
     const v = pos.board[c];
     if (!v || c === sel) continue;
     const [x, y] = xy(c);
-    parts.push(stoneSvg(x, y, v));
-    if (isFresh(pos, c)) parts.push(`<circle class="fresh ${v === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y}" r="13"/>`);
-    if (movable.has(c)) parts.push(`<circle class="ring movable" cx="${x}" cy="${y}" r="40"/>`);
-    if (aLine.includes(c)) parts.push(`<circle class="ring target-a" cx="${x}" cy="${y}" r="40"/>`);
-    if (wLine.includes(c)) parts.push(`<circle class="ring target-w" cx="${x}" cy="${y}" r="40"/>`);
+    const s = stoneSvg(x, y, v, R, false, fresh(c, v, x, y));
+    parts.push(c === sliding ? `<g class="mover">${s}</g>` : s);
+    if (movable.has(c)) parts.push(ring('movable', x, y));
+    if (aLine.includes(c)) parts.push(ring('target-a', x, y));
+    if (wLine.includes(c)) parts.push(ring('target-w', x, y));
   }
   if (sel >= 0 && pos.board[sel]) {
     const [x, y] = xy(sel);
-    parts.push(stoneSvg(x, y, pos.board[sel], true));
-    if (isFresh(pos, sel)) parts.push(`<circle class="fresh ${pos.board[sel] === WHITE ? 'white' : 'black'}" cx="${x}" cy="${y - 6}" r="13"/>`);
-    parts.push(`<circle class="ring select" cx="${x}" cy="${y - 6}" r="40"/>`);
+    const s = stoneSvg(x, y, pos.board[sel], R, true, fresh(sel, pos.board[sel], x, y - R * 0.18) + ring('select', x, y - R * 0.18));
+    parts.push(sel === sliding ? `<g class="mover">${s}</g>` : s);
   }
 
   // Destinations (legal-move hints). The approach/withdrawal choice is always shown.
@@ -508,14 +540,14 @@ function renderBoard(): void {
       if (!hints && pendingDir !== s.dir) continue;
       const [x, y] = xy(s.to);
       const capture = s.caps.some((c) => c);
-      if (pendingDir === s.dir) parts.push(`<circle class="dest chosen" cx="${x}" cy="${y}" r="30"/>`);
-      else parts.push(`<circle class="dest ${capture ? 'capture' : ''}" cx="${x}" cy="${y}" r="${capture ? 28 : 15}"/>`);
+      if (pendingDir === s.dir) parts.push(`<circle class="dest chosen" cx="${x}" cy="${y}" r="${R * 0.9}"/>`);
+      else parts.push(`<circle class="dest ${capture ? 'capture' : ''}" cx="${x}" cy="${y}" r="${capture ? R * 0.85 : R * 0.42}"/>`);
     }
     if (hints && game.legalMoves().some((m) => m.type === 'drop')) {
       for (const m of game.legalMoves()) {
         if (m.type !== 'drop') continue;
         const [x, y] = xy(m.to);
-        parts.push(`<circle class="dest" cx="${x}" cy="${y}" r="15"/>`);
+        parts.push(`<circle class="dest" cx="${x}" cy="${y}" r="${R * 0.42}"/>`);
       }
     }
   }
@@ -526,15 +558,32 @@ function renderBoard(): void {
     parts.push(`<rect class="kbd" x="${x - 46}" y="${y - 46}" width="92" height="92" rx="20"/>`);
   }
 
-  // Hit targets.
+  // Hit targets (the pointer cursor; clicks are resolved from coordinates).
   for (let c = 0; c < pos.geo.size; c++) {
     const [x, y] = xy(c);
     parts.push(`<circle class="hit" data-cell="${c}" cx="${x}" cy="${y}" r="48"/>`);
   }
 
-  (svg.querySelector('.dyn') as SVGGElement).innerHTML = parts.join('');
+  const dyn = svg.querySelector('.dyn') as SVGGElement;
+  dyn.innerHTML = parts.join('');
   ($('.play') as HTMLElement).dataset.variant = pos.variant;
+
+  // Slide the stone that just moved from where it was.
+  if (!viewing && slide) {
+    const g = dyn.querySelector<SVGGElement>('.mover');
+    if (g && slide.from >= 0 && !reducedMotion()) {
+      const [x0, y0] = xy(slide.from);
+      const [x1, y1] = xy(slide.to);
+      g.animate([{ transform: `translate(${x0 - x1}px, ${y0 - y1}px)` }, { transform: 'translate(0, 0)' }], {
+        duration: slide.ms,
+        easing: 'cubic-bezier(.3,.7,.3,1)',
+      });
+    }
+    slide = null;
+  }
 }
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Fanoron-telo: a stone that has not moved since it was placed (it does not count for three in a row yet). */
 function isFresh(pos: Position, c: number): boolean {
@@ -557,9 +606,9 @@ function renderPlayers(): void {
 }
 
 function renderPlayer(el: HTMLElement, c: Color): void {
-  const pos = game.position;
+  const pos = viewPly !== null ? shownPosition() : game.position;
   const r = game.result;
-  const active = !r && pos.turn === c;
+  const active = !r && viewPly === null && pos.turn === c;
   const meta: string[] = [];
   if (isComputer(c)) meta.push(`Level ${settings.level} · ${levelName(settings.level)}`);
   if (settings.mode === 'local') meta.push(c === WHITE ? 'Player 1 · moves first' : 'Player 2');
@@ -570,13 +619,15 @@ function renderPlayer(el: HTMLElement, c: Color): void {
   else if (active) turn = (thinking || animPos) && isComputer(c) ? 'Thinking <span class="dots"><i></i><i></i><i></i></span>' : 'To move';
   const stones = countStones(pos, c);
   const took = countStones(game.start, other(c)) - countStones(pos, other(c));
-  const count = isTeloRow(pos, game.options)
-    ? `${stones}<small>of 3</small>`
-    : `${stones}<small>${took ? `took ${took}` : 'stones'}</small>`;
+  const telo = isTeloRow(pos, game.options);
+  const count = telo ? `${stones}<small>of 3</small>` : `${stones}<small>${stones === 1 ? 'stone' : 'stones'}</small>`;
+  const tray = !telo && took
+    ? `<span class="tray" title="Took ${took}">${`<i class="disc ${c === WHITE ? 'black' : 'white'}"></i>`.repeat(Math.min(took, 12))}${took > 12 ? `<b>+${took - 12}</b>` : ''}</span>`
+    : '';
   el.classList.toggle('active', active || (!!r && r.winner === c));
   el.innerHTML =
     `<span class="disc ${c === WHITE ? 'white' : 'black'}"></span>` +
-    `<span class="who"><span class="name">${who(c)}</span><span class="meta">${meta.join(' · ')}</span></span>` +
+    `<span class="who"><span class="name">${who(c)}${tray}</span><span class="meta">${meta.join(' · ')}</span></span>` +
     `<span class="turn">${turn}</span>` +
     `<span class="count" aria-label="${stones} stones">${count}</span>`;
   (el.querySelector('.turn') as HTMLElement).style.display = turn ? 'inline-flex' : 'none';
@@ -643,7 +694,9 @@ function renderPanel(): void {
   const opp = settings.mode === 'computer' ? `vs computer, level ${settings.level}` : 'two players';
   $('#game-sub').textContent = `${VARIANT_SIZES[game.start.variant]} · ${opp}`;
   const status = $('#status');
-  status.textContent = statusText();
+  const n = game.history.length;
+  status.textContent = viewPly !== null ? `Looking at ${viewPly ? `move ${viewPly} of ${n}` : 'the start'}.` : statusText();
+  ($('#btn-live') as HTMLButtonElement).hidden = viewPly === null;
   status.classList.toggle('win', !!game.result && settings.mode === 'computer' && game.result.winner === settings.humanColor);
 
   const human = humanToMove();
@@ -672,13 +725,27 @@ function renderPanel(): void {
       row = `<li><span class="num">${pm.before.moveNumber}.</span>`;
       if (!white) row += '<span class="mv">…</span>';
     }
-    const isLast = i === game.history.length - 1;
-    row += `<span class="mv${isLast ? ' last' : ''}" title="Stored as ${pm.stored}">${pm.pointPath}</span>`;
+    const current = viewPly === null ? i === n - 1 : i === viewPly - 1;
+    const tags = `${pm.captured.length ? ` <small>×${pm.captured.length}</small>` : ''}`;
+    row += `<button type="button" class="mv${current ? ' last' : ''}" data-ply="${i + 1}" title="Stored as ${pm.stored}"${current ? ' aria-current="step"' : ''}>${pm.pointPath}${tags}</button>`;
   });
   if (row) rows.push(row + '</li>');
-  list.innerHTML = rows.join('') || '<li class="empty">No moves yet.</li>';
-  list.scrollTop = list.scrollHeight;
-  list.scrollLeft = list.scrollWidth;
+  list.innerHTML = rows.join('') || '<li class="empty">No moves yet. White moves first.</li>';
+  const cur = list.querySelector<HTMLElement>('.mv.last');
+  if (cur && viewPly !== null) {
+    // Scroll the list only (scrollIntoView would also scroll the page).
+    list.scrollTop = cur.offsetTop - list.clientHeight / 2;
+    list.scrollLeft = cur.offsetLeft - list.clientWidth / 2;
+  }
+  else {
+    list.scrollTop = list.scrollHeight;
+    list.scrollLeft = list.scrollWidth;
+  }
+  const at = viewPly ?? n;
+  ($('#nav-first') as HTMLButtonElement).disabled = at === 0;
+  ($('#nav-prev') as HTMLButtonElement).disabled = at === 0;
+  ($('#nav-next') as HTMLButtonElement).disabled = at === n;
+  ($('#nav-last') as HTMLButtonElement).disabled = at === n;
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -753,10 +820,11 @@ function stopSearch(): void {
   searchToken++;
   thinking = false;
   animPos = null;
-  animCaptured = [];
+  slide = null;
 }
 
 function newGame(vela?: Color): void {
+  viewPly = null;
   stopSearch();
   partial = null;
   pendingDir = null;
@@ -771,6 +839,7 @@ function newGame(vela?: Color): void {
 }
 
 function undo(): void {
+  viewPly = null;
   if (partial && partial.steps.length) {
     partial = { from: partial.from, steps: partial.steps.slice(0, -1) };
     pendingDir = null;
@@ -907,6 +976,20 @@ function readSettings(): void {
   render();
 }
 
+// ---------------------------------------------------------------- browsing the moves
+
+function goTo(ply: number | null): void {
+  if (thinking || animPos) return;
+  const n = game.history.length;
+  if (ply !== null) ply = Math.max(0, Math.min(n, ply));
+  viewPly = ply === n ? null : ply;
+  if (viewPly !== null) {
+    partial = null;
+    pendingDir = null;
+  }
+  render();
+}
+
 // ---------------------------------------------------------------- keyboard on the board
 
 function moveCursor(key: string): boolean {
@@ -983,6 +1066,15 @@ function init(): void {
     renderBoard();
   });
   $('#btn-end').addEventListener('click', endMove);
+  $('#btn-live').addEventListener('click', () => goTo(null));
+  $('#nav-first').addEventListener('click', () => goTo(0));
+  $('#nav-prev').addEventListener('click', () => goTo((viewPly ?? game.history.length) - 1));
+  $('#nav-next').addEventListener('click', () => goTo((viewPly ?? game.history.length) + 1));
+  $('#nav-last').addEventListener('click', () => goTo(null));
+  $('#moves').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-ply]');
+    if (b) goTo(Number(b.dataset.ply));
+  });
   $('#btn-approach').addEventListener('click', () => pendingDir !== null && addStep({ dir: pendingDir, cap: 'A' }));
   $('#btn-withdraw').addEventListener('click', () => pendingDir !== null && addStep({ dir: pendingDir, cap: 'W' }));
   $('#btn-undo').addEventListener('click', undo);
@@ -1052,6 +1144,10 @@ function init(): void {
       render();
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') undo();
+    if (!t.closest('#board, input, select') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      goTo((viewPly ?? game.history.length) + (e.key === 'ArrowLeft' ? -1 : 1));
+    }
   });
 
   maybeComputerMove();
