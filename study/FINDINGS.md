@@ -1,0 +1,199 @@
+# Fanorona strategy: findings from simulation
+
+First results of the strategy study, 4 December 2026. Each principle is tagged with how it
+was established:
+
+- **Proven**: exact, from a solved table (every position checked).
+- **Tested**: an engine using the principle beat one without it in paired matches.
+- **Observed**: a pattern in self-play statistics, not yet tested.
+
+The data: Fanoron-telo solved completely; endgame tablebases for every Fanoron-dimy position
+with up to 7 stones (77 million positions) and every Fanoron-tsivy position with up to 5
+stones (40 million); 2.4 million self-play games (1,000,000 each of dimy and Sivy at depth 1,
+200,000 each at depth 2, 20,000 dimy and 18,721 Sivy at depth 4); deep engine searches of
+every first move; and paired engine matches. How to reproduce everything is in
+[README.md](README.md). The raw reports are in [results/](results/).
+
+The centre point b2 of the telo board, the e3 of Sivy and the c3 of dimy are called the
+**Laka**. Rules are the engine defaults (rules spec with Heritiana's decisions), with the
+Fanoron-telo line rule: a line wins only when all three of its stones have moved.
+
+## Summary for players
+
+1. **Fanoron-telo: look four moves ahead and never let your Laka stone be forced out, and you
+   cannot lose.** Three moves plus the Laka rule is not quite enough. *Proven.*
+2. **Keep stones off the edge.** It is the single most valuable positional idea found.
+   An engine that penalises edge stones beats the standard engine by about 110–130 Elo on
+   the 9×5 board and 35–45 Elo on 5×5. *Tested.*
+3. **Strong points (with diagonals) are worth holding.** Removing the engine's small bonus
+   for them costs 45–60 Elo. In calm endgames, the defender's stones on strong points are
+   what saves draws. *Tested and proven.*
+4. **Stones that can be captured next move are the clearest sign after material**: leave none
+   of yours hanging, and count the opponent's.
+   *Observed* (in five of six self-play runs).
+5. **In small endings, one extra stone usually wins, and having the move is worth almost
+   as much.** This contradicts the older rule of thumb that you need more than three extra
+   stones. *Proven.*
+6. **Openings matter a lot.** On 9×5, d3-e3A scores best and e2-e3A worst in the strongest
+   self-play, matching the published solution. *Observed, matches published proof.*
+
+## Fanoron-telo
+
+The solved game, with the moved-stones rule, is a **draw**, and every first placement and every
+reply to it is a draw too ([telo.txt](results/telo.txt)).
+
+### How far ahead must a player look?
+
+A player who looks N moves ahead (a move is one turn by each player, as in chess) and rejects
+any move after which the opponent can force a line within that horizon. With the Laka rule
+the player also rejects any move after which the opponent can force a position where all
+its legal moves take its stone off the Laka. Checked exhaustively over every game the player
+can reach against any opponent; loss rates are against a perfect opponent when the player
+picks at random among the moves it accepts ([telo-lookahead.txt](results/telo-lookahead.txt)).
+
+| Looks ahead | Can it lose? | Loses vs perfect play (White / Black) |
+| --- | --- | --- |
+| 2 moves | yes | 22.7% / 25.6% |
+| 2 moves + Laka rule | yes | 7.2% / 11.6% |
+| 3 moves | yes | 7.2% / 8.6% |
+| 3 moves + Laka rule | yes | 2.3% / 2.3% |
+| 4 moves | yes | 2.2% / 3.6% |
+| **4 moves + Laka rule** | **never** | **0% / 0%** |
+| 6 moves, no Laka rule | never | 0% / 0% |
+
+The Laka rule is worth about one extra move of lookahead. The same answer (four moves plus
+the Laka rule never loses, three moves plus the Laka rule can) holds whether a fully blocked
+player loses or draws.
+
+**Teaching principle:** *Before every move, check that your opponent cannot make a line in
+their next moves, and never let your stone on the Laka get trapped so that it must leave.
+Two moves of care avoids three losses in four; four moves of care is a guarantee.*
+
+### How telo games are lost
+
+Every position where all moves lose at once, by pattern:
+
+| Pattern | Positions |
+| --- | --- |
+| One threat the loser cannot reach in time | 4,088 |
+| Laka forced out, opponent takes the Laka | 608 |
+| Blockade (no legal move; it loses under the current rule) | 512 |
+| Double threat | 448 |
+| Every move opens a line, Laka not involved | 224 |
+
+In simulated games where a careful loser resists to the end, the winner holds the Laka in
+62–74% of final positions. So the Laka is central to winning even when the final blow is
+not a forced Laka exit. Under the current rule (a blocked player loses), many deep traps end
+in a blockade; whether that rule matches traditional play is an open question.
+
+### Worked example: Heritiana against level 3
+
+1. @b1 @a2 2. @b3 @b2 3. @c3 @c1 4. c3-c2 b2-a3 5. b3-b2 a2-a1 6. b2-a2 a1-b2
+7. a2-a1? (Black can now win in two moves) b2-c3? (misses it) 8. b1-b2 a3-a2 9. b2-b3 a2-a3
+10. a1-b1 a3-b2 11. b3-a3 b2-a1 12. a3-b2 a1-a2 13. b1-a1 c1-b1 14. b2-b3 b1-b2
+15. b3-a3 c3-b3? (the losing move: White now wins in two moves) 16. c2-c3! (every Black move
+now takes the stone off the Laka) b2-b1 17. a3-b2, line a1-b2-c3.
+
+Black's losing move lost to a threat only two moves deep, so a two-move lookahead would have
+saved it. The ending is the forced Laka exit in its pure form.
+
+## Endgames (tablebases)
+
+The 9×5 tables reproduce the published figures exactly: with 2 stones each, the side to move
+wins 57.0%, draws 35.2% and loses 7.7% of positions (Schadd et al. 2008: 57.0 / 35.2 / 7.8).
+This validates the move generator and the tables.
+
+Most positions in those tables allow an immediate capture. The figures that matter to players
+are for **calm positions**, where neither side can capture right now (side to move first):
+
+| Material | Dimy 5×5 win / draw / loss | Sivy 9×5 win / draw / loss |
+| --- | --- | --- |
+| 2 v 1 | 98.0 / 1.7 / 0.2 | 97.4 / 2.5 / 0.0 |
+| 2 v 2 | 40.1 / 48.8 / 11.2 | 29.4 / 61.5 / 9.2 |
+| 3 v 2 | 89.4 / 9.9 / 0.7 | 75.8 / 23.9 / 0.2 |
+| 2 v 3 | 6.5 / 32.3 / 61.2 | 1.8 / 49.5 / 48.7 |
+| 3 v 3 | 55.6 / 25.3 / 19.2 | |
+| 4 v 3 | 86.4 / 11.3 / 2.3 | |
+| 3 v 4 | 24.2 / 25.6 / 50.2 | |
+
+Principles:
+
+- **One extra stone usually wins a small ending**, more surely on the small board. *Proven.*
+- **Having the move matters**: with equal material the side to move wins far more often than
+  it loses (2 v 2 Sivy: 29% against 9%). *Proven.*
+- **The defender should hold strong points.** In calm Sivy 3 v 2, the attacker wins 83–88%
+  when the defender has no stone on a strong point, but only 56–67% when the defender has
+  both stones on strong points. In dimy 3 v 3, the side to move wins 64% when none of the
+  opponent's stones stand on strong points and 29% when all three do. *Proven.*
+- **Lone stones belong in the middle.** In 1 v 1 Sivy, the side to move wins 64% with its
+  stone on e3 and 16% from a corner. *Proven.*
+
+## Middlegame and openings (self-play)
+
+What predicts the final result, from 3.0 million sampled positions (linear model of the score;
+effect per standard deviation, Sivy depth 4, middlegame):
+
+| Feature | Effect |
+| --- | --- |
+| Material (stones ahead) | +0.38 |
+| Our stones the opponent could capture next | -0.21 |
+| Largest capture available now | +0.19 |
+| Their stones we can capture | +0.14 |
+| Stones on the edge (ours minus theirs) | -0.07 |
+| Legal moves, strong points | about 0 |
+
+Exposure, meaning the stones that can be captured next move (yours or the opponent's), is the
+strongest predictor after material in five of the six runs (in dimy at depth 4 the opponent's largest available capture
+takes that place). The point-value tables fitted from the games put the most valuable points
+near the centre and the least valuable on the edges and corners, on both boards, from the
+middlegame on ([self-play reports](results/)). Opening point values mostly reflect particular
+opening lines and are not reliable.
+
+### Engine matches that test the principles
+
+Paired games from the same random openings, each side playing both colours, depth 4.
+
+| Change to the engine's evaluation | Board | Games | Score | Elo |
+| --- | --- | --- | --- | --- |
+| Penalise edge stones (10 per stone) | Sivy | 400 | 67.6% | +128 ± 29 |
+| Penalise edge stones (10 per stone) | Sivy (other openings, older engine) | 400 | 65.1% | +108 ± 32 |
+| Point table fitted from self-play, half strength | Sivy | 400 | 61.4% | +80 ± 31 |
+| Penalise exposed stones (20 per stone) | Sivy | 400 | 54.2% | +30 ± 29 |
+| No strong-point bonus | Sivy | 400 | 43.4% | -46 ± 30 |
+| Penalise edge stones (10 per stone) | dimy | 600 | 55.2% | +36 ± 26 |
+| Point table fitted from self-play, quarter strength | dimy | 600 | 56.8% | +47 ± 27 |
+| No strong-point bonus | dimy | 600 | 45.5% | -31 ± 27 |
+
+### First moves
+
+Deep engine searches of every first move (240 seconds each, [first-moves.txt](results/first-moves.txt))
+and the depth-4 self-play agree with each other and with the published solution of Schadd et al.
+
+**Fanoron-tsivy** (score for Black after White's first move, in hundredths of a stone; negative
+favours White):
+
+| First move | Deep search | Depth | White score in depth-4 self-play |
+| --- | --- | --- | --- |
+| d3-e3A | -4 | 14 | 0.814 |
+| f2-e3A | -8 | 14 | 0.659 |
+| d2-e3A | +70 | 13 | 0.497 |
+| d3-e3W | +69 | 14 | 0.340 |
+| e2-e3A | +71 | 17 | 0.271 |
+
+d3-e3A and f2-e3A keep the balance; the other three give Black about two thirds of a stone.
+Schadd et al. found d3-e3A and f2-e3A to be draws and e2-e3A likely lost for White. *Observed,
+matches published proof.*
+
+**Fanoron-dimy**: b3-c3W, c2-c3A and d2-c3A are **proven losses** for White (Black mates in
+11, 23 and 13 plies). b3-c3A leaves Black three stones ahead (score 306) at depth 29. Only **b2-c3A** holds
+(score 4 at depth 30, almost certainly a draw), and it also scores 0.878 for White in
+depth-4 self-play while the other first moves lose almost every game. *Proven for the three
+losses, observed for the rest.*
+
+## What is not settled yet
+
+- Whether a fully blocked player loses in Fanoron-telo, as the current rules say.
+- The self-play statistics at low depth mostly describe weak play; first-move rankings change
+  with depth. Stronger, longer runs (depth 6 and up) should follow.
+- The value of exposure in the evaluation at equal thinking time, since it costs search speed.
+- Vela games were not studied.

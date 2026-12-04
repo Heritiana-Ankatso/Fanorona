@@ -49,7 +49,12 @@ pub fn position_outcome(pos: &Position, rules: &Rules, legal: &[Move]) -> Outcom
         }
     }
     if legal.is_empty() {
-        return if rules.blockade_loses || pos.is_telo_row() {
+        let loses = if pos.is_telo_row() {
+            rules.telo_blockade_loses
+        } else {
+            rules.blockade_loses
+        };
+        return if loses {
             Outcome::Win(stm.other(), "blockade")
         } else {
             Outcome::Draw("blockade")

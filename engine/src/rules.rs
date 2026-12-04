@@ -60,6 +60,9 @@ pub struct Rules {
     /// Fanoron-telo (three in a row), decided by Heritiana 2026-12-04: a line wins only when
     /// all three of its stones have moved at least once since they were placed. Default on.
     pub telo_line_needs_moved: bool,
+    /// Fanoron-telo (three in a row): a player who cannot move loses (spec section 10).
+    /// `false` makes it a draw; used by the strategy study to compare.
+    pub telo_blockade_loses: bool,
 }
 
 impl Rules {
@@ -87,6 +90,7 @@ impl Default for Rules {
             vela_must_leave_capture: true,
             telo_no_center_opening: false,
             telo_line_needs_moved: true,
+            telo_blockade_loses: true,
         }
     }
 }

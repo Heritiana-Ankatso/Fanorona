@@ -1,0 +1,30 @@
+== dimy_b2-c3A
+info depth 30 score cp 4 nodes 471841144 time 156817 pv c5 3A
+bestmove c5 3A
+== dimy_b3-c3A
+info depth 29 score cp 306 nodes 545859058 time 163106 pv b4 2A
+bestmove b4 2A
+== dimy_b3-c3W
+info depth 10 score win 11 nodes 59891 time 38 pv b4 2A a2 8A9A d4 7W c3 9A c4 2A1A6A d4 4W2A d3 6W2A b4 1W b3 6W d1 4
+bestmove b4 2A
+== dimy_c2-c3A
+info depth 19 score win 23 nodes 7526470 time 2257 pv d4 7W2A b3 6A2W
+bestmove d4 7W2A
+== dimy_d2-c3A
+info depth 13 score win 13 nodes 87365 time 50 pv b5 2A7W d1 8A c4 2A6A8W e2 8A d4 8 e3 7A2W a3 3 a2 8A b2 3W6A8A a1 8 d2 7 a2 8 c3 4A
+bestmove b5 2A7W
+== sivy_d2-e3A
+info depth 13 score cp 70 nodes 211058047 time 124014 pv g4 8W1A
+bestmove g4 8W1A
+== sivy_d3-e3A
+info depth 14 score cp -4 nodes 251915571 time 140495 pv c3 6W
+bestmove c3 6W
+== sivy_d3-e3W
+info depth 14 score cp 69 nodes 350581832 time 136582 pv d4 2A4W
+bestmove d4 2A4W
+== sivy_e2-e3A
+info depth 17 score cp 71 nodes 367941531 time 122336 pv f4 7W
+bestmove f4 7W
+== sivy_f2-e3A
+info depth 14 score cp -8 nodes 326605231 time 127970 pv d5 2A
+bestmove d5 2A

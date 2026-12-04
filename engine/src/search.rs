@@ -2,7 +2,7 @@
 //! extension, and strength levels 1-10.
 
 use crate::clock::now_ms;
-use crate::eval::{evaluate, STONE};
+use crate::eval::{evaluate_with, EvalParams, STONE};
 use crate::game::Game;
 use crate::moves::{generate, Move, MoveKind};
 use crate::position::Position;
@@ -53,6 +53,8 @@ pub struct Limits {
     pub movetime_ms: Option<u64>,
     pub nodes: Option<u64>,
     pub level: Option<u32>,
+    /// Root noise in hundredths of a stone; overrides the level's noise and also applies with a fixed depth.
+    pub noise: Option<i32>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -93,6 +95,8 @@ pub struct Searcher {
     rules: Rules,
     move_bufs: Vec<Vec<Move>>,
     rng: u64,
+    /// Evaluation weights (the defaults unless a study changes them).
+    pub eval: EvalParams,
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
@@ -114,6 +118,7 @@ impl Searcher {
             rules: Rules::default(),
             move_bufs: (0..MAX_PLY + 2).map(|_| Vec::with_capacity(64)).collect(),
             rng: crate::clock::seed(),
+            eval: EvalParams::default(),
             killers: vec![[0; 2]; MAX_PLY + 2],
             telo_tables: Vec::new(),
             history: vec![0; 64 * 64],
@@ -240,8 +245,11 @@ impl Searcher {
             };
         }
 
-        if lv.noise > 0 && limits.depth.is_none() {
-            return self.noisy_root(&root, moves, max_depth, lv.noise, start, &mut on_info);
+        let noise = limits
+            .noise
+            .unwrap_or(if limits.depth.is_none() { lv.noise } else { 0 });
+        if noise > 0 {
+            return self.noisy_root(&root, moves, max_depth, noise, start, &mut on_info);
         }
 
         let mut best = moves[0];
@@ -514,7 +522,7 @@ impl Searcher {
             return 0;
         }
         if ply >= MAX_PLY {
-            return evaluate(pos);
+            return evaluate_with(pos, &self.eval);
         }
 
         let mut moves = std::mem::take(&mut self.move_bufs[ply]);
@@ -530,7 +538,7 @@ impl Searcher {
         let forced_capture = moves[0].kind == MoveKind::Capture;
         if depth <= 0 && (!forced_capture || depth <= -CAPTURE_EXTENSION) {
             self.move_bufs[ply] = moves;
-            return evaluate(pos);
+            return evaluate_with(pos, &self.eval);
         }
 
         let alpha0 = alpha;
