@@ -104,4 +104,4 @@ jobs:
           tag="${{ needs.check.outputs.tag }}"
           gh release create "$tag" dist/* --target "$GITHUB_SHA" \
             --title "Engine ${tag#engine-}" \
-            --notes "Fanorona engine (telo, dimy, sivy): command-line binaries speaking the FEP text protocol, and the WebAssembly build with its JavaScript wrapper for web and Android apps. See engine/README.md."
+            --notes "Fanorona engine (Telo, Dimy, Sivy): command-line binaries speaking the FEP text protocol, and the WebAssembly build with its JavaScript wrapper for web and Android apps. See engine/README.md."
