@@ -1,17 +1,61 @@
 /// <reference lib="webworker" />
-import { chooseMove } from './ai';
-import type { RuleOptions } from '@fanorona/rules';
+/**
+ * Computer player worker. Uses the Rust engine's WASM build (engine/wasm) through its
+ * FEP text protocol; falls back to the small TypeScript search in ai.ts if the engine
+ * cannot load or answers with a move the rules core does not accept.
+ */
+import { parseFen, parseLegal, type RuleOptions } from '@fanorona/rules';
+import { chooseMove, type SearchResult } from './ai';
+import { FanoronaEngine } from '../../../engine/wasm/fanorona-engine.js';
+import wasmUrl from '../../../engine/wasm/fanorona_engine.wasm?url';
 
 export interface AiRequest {
   id: number;
+  /** Start of the game, plus the moves played, so the engine knows the history (repetition). */
+  startFen: string;
+  moves: string[];
+  /** Current position. */
   fen: string;
   options: RuleOptions;
+  /** 1-10 */
   level: number;
   avoidKeys: string[];
 }
 
-self.onmessage = (e: MessageEvent<AiRequest>) => {
-  const { id, fen, options, level, avoidKeys } = e.data;
-  const result = chooseMove(fen, options, level, avoidKeys);
-  (self as unknown as Worker).postMessage({ id, result });
+let engine: Promise<FanoronaEngine | null> | null = null;
+
+function loadEngine(): Promise<FanoronaEngine | null> {
+  engine ??= FanoronaEngine.load(new URL(wasmUrl, self.location.href))
+    .then((e) => (e.command('fep').includes('fepok') ? e : null))
+    .catch(() => null);
+  return engine;
+}
+
+function engineMove(e: FanoronaEngine, req: AiRequest): string | null {
+  for (const [name, value] of Object.entries(req.options)) {
+    e.command(`setoption name ${name} value ${value}`);
+  }
+  const moves = req.moves.length ? ` moves ${req.moves.join(' ')}` : '';
+  const err = e.command(`position fen ${req.startFen}${moves}`);
+  if (err.includes('error')) return null;
+  return FanoronaEngine.bestmove(e.command(`go level ${req.level}`));
+}
+
+self.onmessage = async (ev: MessageEvent<AiRequest>) => {
+  const req = ev.data;
+  let result: SearchResult | null = null;
+  let source = 'engine';
+  const e = await loadEngine();
+  if (e) {
+    try {
+      const move = engineMove(e, req);
+      if (move && parseLegal(parseFen(req.fen), req.options, move)) result = { move, score: 0, depth: 0, nodes: 0 };
+    } catch {
+      result = null;
+    }
+  }
+  // Fallback: the TypeScript search has levels 1-5.
+  if (!result) source = 'fallback';
+  result ??= chooseMove(req.fen, req.options, Math.ceil(req.level / 2), req.avoidKeys);
+  (self as unknown as Worker).postMessage({ id: req.id, result, source });
 };

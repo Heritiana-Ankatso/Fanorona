@@ -14,7 +14,8 @@ const pending = new Map<number, (r: SearchResult | null) => void>();
 function getWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; result: SearchResult | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; result: SearchResult | null; source?: string }>) => {
+      console.debug(`computer move ${e.data.result?.move} from ${e.data.source}`);
       pending.get(e.data.id)?.(e.data.result);
       pending.delete(e.data.id);
     };
@@ -24,11 +25,18 @@ function getWorker(): Worker {
 
 let workersBroken = false;
 
-export function requestMove(fen: string, options: RuleOptions, level: number, avoidKeys: string[]): Promise<SearchResult | null> {
+export function requestMove(
+  startFen: string,
+  moves: string[],
+  fen: string,
+  options: RuleOptions,
+  level: number,
+  avoidKeys: string[],
+): Promise<SearchResult | null> {
   const id = nextId++;
-  const req: AiRequest = { id, fen, options, level, avoidKeys };
+  const req: AiRequest = { id, startFen, moves, fen, options, level, avoidKeys };
   const onMainThread = () =>
-    new Promise<SearchResult | null>((resolve) => setTimeout(() => resolve(chooseMove(fen, options, level, avoidKeys)), 30));
+    new Promise<SearchResult | null>((resolve) => setTimeout(() => resolve(chooseMove(fen, options, Math.ceil(level / 2), avoidKeys)), 30));
   if (workersBroken) return onMainThread();
   return new Promise((resolve) => {
     pending.set(id, resolve);

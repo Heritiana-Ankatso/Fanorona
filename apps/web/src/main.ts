@@ -4,7 +4,7 @@ import {
   positionKey, squareName, toFen, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
-import { LEVELS } from './ai';
+import { LEVEL_NAMES, levelName } from './levels';
 import { cancelSearch, requestMove } from './engine-client';
 
 // ---------------------------------------------------------------- settings and state
@@ -39,7 +39,7 @@ const VARIANT_SIZES: Record<Variant, string> = { telo: '3 × 3', dimy: '5 × 5',
 let settings: Settings = {
   variant: 'tsivy',
   mode: 'computer',
-  level: 2,
+  level: 3,
   humanColor: WHITE,
   options: withDefaults(),
   flipped: false,
@@ -221,7 +221,14 @@ async function maybeComputerMove(): Promise<void> {
   render();
   const started = performance.now();
   const keys = game.history.map((h) => positionKey(h.after));
-  const res = await requestMove(toFen(game.position), game.options, settings.level, keys);
+  const res = await requestMove(
+    toFen(game.start),
+    game.history.map((h) => h.stored),
+    toFen(game.position),
+    game.options,
+    settings.level,
+    keys,
+  );
   // Short pause so instant replies still read as a move.
   const wait = Math.max(0, 450 - (performance.now() - started));
   await new Promise((r) => setTimeout(r, wait));
@@ -490,7 +497,7 @@ function resultText(r: GameResult): string {
 
 function renderPanel(): void {
   $('#game-title').textContent = `${VARIANT_NAMES[game.start.variant]}${game.start.vela ? ' · vela game' : ''}`;
-  const opp = settings.mode === 'computer' ? `Computer: ${LEVELS.find((l) => l.id === settings.level)?.name}` : 'Two players';
+  const opp = settings.mode === 'computer' ? `Computer: level ${settings.level}, ${levelName(settings.level)}` : 'Two players';
   $('#game-sub').textContent = `${VARIANT_SIZES[game.start.variant]} · ${opp}`;
   $('#status').textContent = statusText();
   $('#status').classList.toggle('thinking', thinking || !!animPos);
@@ -665,7 +672,7 @@ function applyNewGameForm(): void {
 
 function init(): void {
   const levelSel = $('#new-form').querySelector('select[name=level]') as HTMLSelectElement;
-  levelSel.innerHTML = LEVELS.map((l) => `<option value="${l.id}">${l.id}. ${l.name}</option>`).join('');
+  levelSel.innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i + 1}">${i + 1}. ${n}</option>`).join('');
 
   load();
   if (game.history.length) lastMove = game.history[game.history.length - 1];
