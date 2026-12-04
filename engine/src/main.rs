@@ -67,6 +67,38 @@ fn study_main(args: &[String]) {
     let num = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     match arg(0) {
         "telo" => print!("{}", study::telo_report()),
+        "telo-annotate" => {
+            // study telo-annotate "<moves in either notation>"
+            let mv = fanorona_engine::protocol::split_moves(&args[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>());
+            match study::telo_annotate(&mv, fanorona_engine::rules::Rules::default()) {
+                Ok(t) => print!("{t}"),
+                Err(e) => eprintln!("{e}"),
+            }
+        }
+        "telo-horizon" => {
+            // study telo-horizon <full-moves> [laka]
+            // study telo-horizon <full-moves> [laka] [blockade-draws]
+            let rules = fanorona_engine::rules::Rules {
+                telo_blockade_loses: !args.iter().any(|a| a == "blockade-draws"),
+                ..Default::default()
+            };
+            let laka = args.iter().any(|a| a == "laka");
+            print!("{}", study::telo_horizon_check(num(1, 2) as u16, laka, rules));
+            let (w, b) = study::telo_horizon_rate(num(1, 2) as u16, laka, rules, 5000, 7);
+            println!("Against perfect play, choosing at random among accepted moves: loses {w:.1}% as White, {b:.1}% as Black (5000 games each)");
+        }
+        "telo-loss" => {
+            // study telo-loss <k> <white|black> [seed]: a game a k-lookahead player loses
+            let side = if arg(2) == "black" {
+                fanorona_engine::position::Color::Black
+            } else {
+                fanorona_engine::position::Color::White
+            };
+            match study::telo_lookahead_loss(num(1, 3) as u16, side, 100000, num(3, 7)) {
+                Some(g) => print!("{g}"),
+                None => println!("no loss in 100000 games"),
+            }
+        }
         "tablebase" => {
             let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
             let max = num(2, 4) as usize;

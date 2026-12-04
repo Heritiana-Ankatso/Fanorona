@@ -635,6 +635,61 @@ pub fn tablebase_report(tb: &Tablebase) -> String {
 // ---------------------------------------------------------------------------------------------
 // Fanoron-telo, exhaustively
 
+/// Moves of the side to move in `p` that complete a telo line at once.
+fn telo_winning_moves(p: &Position, rules: &Rules, buf: &mut Vec<Move>) -> Vec<Move> {
+    generate(p, rules, buf);
+    buf.iter()
+        .copied()
+        .filter(|m| crate::moves::telo_line(p.make(m).line_stones(p.stm, rules)))
+        .collect()
+}
+
+/// How a Fanoron-telo position is lost for the side to move when every move (or the lack of
+/// one) hands the opponent a line at once. b2 is the centre point, the Laka.
+fn telo_loss_pattern(p: &Position, rules: &Rules) -> &'static str {
+    let mut buf = Vec::new();
+    generate(p, rules, &mut buf);
+    let moves = buf.clone();
+    if moves.is_empty() {
+        return "blockade (no legal move)";
+    }
+    if moves.iter().any(|m| m.kind == MoveKind::Drop) {
+        return "lost during placement";
+    }
+    let mut f = *p;
+    f.stm = p.stm.other();
+    let threats = telo_winning_moves(&f, rules, &mut buf);
+    if !threats.is_empty() {
+        let targets: u64 = threats.iter().fold(0, |t, m| t | 1u64 << m.to);
+        return if targets.count_ones() >= 2 {
+            "double threat (two lines threatened)"
+        } else if moves.iter().any(|m| targets >> m.to & 1 == 1) {
+            "single threat: blocking it opens another line"
+        } else {
+            "single threat: no stone can reach the point in time"
+        };
+    }
+    // Zugzwang: no threat now, but every move creates one.
+    let laka = p.us() >> 4 & 1 == 1
+        && moves.iter().all(|m| {
+            m.from == 4
+                && telo_winning_moves(&p.make(m), rules, &mut buf)
+                    .iter()
+                    .any(|w| w.to == 4)
+        });
+    if laka {
+        if moves.len() == 1 {
+            "Laka forced out (only move), opponent takes the Laka"
+        } else {
+            "Laka forced out (every move), opponent takes the Laka"
+        }
+    } else if moves.iter().all(|m| m.from == 4) && p.us() >> 4 & 1 == 1 {
+        "Laka forced out, opponent wins elsewhere"
+    } else {
+        "zugzwang without the Laka (every move opens a line)"
+    }
+}
+
 /// Losing horizon of a move: plies after it until the opponent's forced win, if it loses.
 fn loses_in(s: &crate::solve::Solution, child: &Position) -> Option<u16> {
     match s.value(child) {
@@ -672,7 +727,12 @@ pub fn telo_report() -> String {
         generate(&p1, &rules, &mut replies);
         for r in &replies {
             let p2 = p1.make(r);
-            out.push_str(&format!("{}\t{}\t{}\n", m.path(g), r.path(g), val(s.value(&p2), p2.stm)));
+            out.push_str(&format!(
+                "{}\t{}\t{}\n",
+                m.path(g),
+                r.path(g),
+                val(s.value(&p2), p2.stm)
+            ));
         }
     }
 
@@ -788,7 +848,11 @@ pub fn telo_report() -> String {
             }
             out.push_str(&format!(
                 "{k}{}\t{}\t{}\t{}\n",
-                if perfect_placement { " (perfect_placement)" } else { "" },
+                if perfect_placement {
+                    " (perfect_placement)"
+                } else {
+                    ""
+                },
                 side.name(),
                 if bad.is_some() { "yes" } else { "no" },
                 bad.map(|(p, m, n)| format!("{} plays {} (loses in {n})", p.to_fen(), m.path(g)))
@@ -864,8 +928,12 @@ pub fn telo_report() -> String {
                     "{k}\t{pname}\t{}\t{}\t{}\n",
                     side.name(),
                     if bad.is_some() { "yes" } else { "no" },
-                    bad.map(|(p, m, n)| format!("{} plays {} (loses in {n})", p.to_fen(), m.path(g)))
-                        .unwrap_or_default()
+                    bad.map(|(p, m, n)| format!(
+                        "{} plays {} (loses in {n})",
+                        p.to_fen(),
+                        m.path(g)
+                    ))
+                    .unwrap_or_default()
                 ));
             }
         }
@@ -881,11 +949,16 @@ pub fn telo_report() -> String {
         for side in [Color::White, Color::Black] {
             let mut lost = 0;
             let mut blocked = 0;
+            let mut how: std::collections::BTreeMap<&str, u32> = Default::default();
             let games = 20000;
             for _ in 0..games {
                 let mut game = Game::new(start, rules);
+                let mut last_mine: Option<Position> = None;
                 while game.outcome() == Outcome::Ongoing && game.moves.len() < 200 {
                     let p = game.pos;
+                    if p.stm == side {
+                        last_mine = Some(p);
+                    }
                     generate(&p, &rules, &mut buf);
                     let mv = buf.clone();
                     let pick: Vec<Move> = if p.stm == side {
@@ -894,7 +967,14 @@ pub fn telo_report() -> String {
                             .copied()
                             .filter(|m| loses_in(&s, &p.make(m)).is_none_or(|n| n > k))
                             .collect();
-                        if ok.is_empty() { mv } else { ok }
+                        if ok.is_empty() {
+                            // already lost within the horizon: resist as long as possible
+                            let len = |m: &Move| loses_in(&s, &p.make(m)).unwrap_or(u16::MAX);
+                            let best = mv.iter().map(len).max().unwrap();
+                            mv.iter().copied().filter(|m| len(m) == best).collect()
+                        } else {
+                            ok
+                        }
                     } else {
                         // perfect: shortest win, else any move that does not lose
                         let mut wins: Vec<(u16, Move)> = mv
@@ -908,9 +988,16 @@ pub fn telo_report() -> String {
                             wins.sort_by_key(|w| w.0);
                             vec![wins[0].1]
                         } else {
-                            let ok: Vec<Move> =
-                                mv.iter().copied().filter(|m| loses_in(&s, &p.make(m)).is_none()).collect();
-                            if ok.is_empty() { mv } else { ok }
+                            let ok: Vec<Move> = mv
+                                .iter()
+                                .copied()
+                                .filter(|m| loses_in(&s, &p.make(m)).is_none())
+                                .collect();
+                            if ok.is_empty() {
+                                mv
+                            } else {
+                                ok
+                            }
                         }
                     };
                     let m = pick[(xorshift(&mut rng) % pick.len() as u64) as usize];
@@ -922,6 +1009,30 @@ pub fn telo_report() -> String {
                         if why == "blockade" {
                             blocked += 1;
                         }
+                        // the loser's last decision: a forced loss, or a blunder into a line
+                        let lp = if why == "blockade" {
+                            game.pos
+                        } else {
+                            last_mine.unwrap()
+                        };
+                        let k = if why == "blockade" || s.value(&lp) == Value::Loss(2) {
+                            telo_loss_pattern(&lp, &rules)
+                        } else {
+                            "blunder: allowed a line it could have avoided"
+                        };
+                        *how.entry(k).or_insert(0) += 1;
+                        if why == "line" && game.moves.last().is_some_and(|m| m.to == 4) {
+                            *how.entry("(any pattern) winning move lands on the Laka")
+                                .or_insert(0) += 1;
+                        }
+                        if game.pos.bb[side.other().idx()] >> 4 & 1 == 1 {
+                            *how.entry("(any pattern) winner holds the Laka at the end")
+                                .or_insert(0) += 1;
+                        }
+                        if lp.us() >> 4 & 1 == 1 {
+                            *how.entry("(any pattern) loser held the Laka before the end")
+                                .or_insert(0) += 1;
+                        }
                     }
                 }
             }
@@ -931,9 +1042,135 @@ pub fn telo_report() -> String {
                 100.0 * lost as f64 / games as f64,
                 100.0 * blocked as f64 / lost.max(1) as f64
             ));
+            if (3..=5).contains(&k) {
+                for (pat, n) in &how {
+                    out.push_str(&format!(
+                        "\t\t{pat}: {:.0}% of losses\n",
+                        100.0 * *n as f64 / lost.max(1) as f64
+                    ));
+                }
+            }
         }
     }
+
+    // Patterns of the final loss: every reachable position where the side to move loses on
+    // the next move whatever it does (or cannot move).
+    let mut pats: std::collections::BTreeMap<&str, (u64, Option<Position>)> = Default::default();
+    let mut seen = HashSet::new();
+    let mut queue = VecDeque::from([start]);
+    seen.insert((start.bb, start.unmoved, start.stm));
+    while let Some(p) = queue.pop_front() {
+        generate(&p, &rules, &mut buf);
+        if crate::game::position_outcome(&p, &rules, &buf) != Outcome::Ongoing {
+            if buf.is_empty() && !crate::moves::telo_line(p.line_stones(p.stm.other(), &rules)) {
+                let e = pats.entry("blockade (no legal move)").or_insert((0, None));
+                e.0 += 1;
+                e.1.get_or_insert(p);
+            }
+            continue;
+        }
+        if s.value(&p) == Value::Loss(2) {
+            let e = pats
+                .entry(telo_loss_pattern(&p, &rules))
+                .or_insert((0, None));
+            e.0 += 1;
+            e.1.get_or_insert(p);
+        }
+        for m in buf.clone() {
+            let c = p.make(&m);
+            if seen.insert((c.bb, c.unmoved, c.stm)) {
+                queue.push_back(c);
+            }
+        }
+    }
+    out.push_str("\n# How games are lost: reachable positions where every move loses at once\npattern\tpositions\texample\n");
+    for (k, (n, ex)) in &pats {
+        out.push_str(&format!("{k}\t{n}\t{}\n", ex.unwrap().to_fen()));
+    }
     out
+}
+
+/// One game in which a k-lookahead Fanoron-telo player (playing `side`) loses to perfect play,
+/// written out move by move with diagrams; None if no loss in `tries` games.
+pub fn telo_lookahead_loss(k: u16, side: Color, tries: u32, seed: u64) -> Option<String> {
+    use crate::solve::Value;
+    let s = crate::solve::solve(false);
+    let rules = s.rules;
+    let g = Variant::Telo.geometry();
+    let start = Position::startpos(Variant::Telo, false);
+    let mut rng = seed | 1;
+    let mut buf = Vec::new();
+    for _ in 0..tries {
+        let mut game = Game::new(start, rules);
+        let mut log = String::new();
+        while game.outcome() == Outcome::Ongoing && game.moves.len() < 200 {
+            let p = game.pos;
+            generate(&p, &rules, &mut buf);
+            let mv = buf.clone();
+            let pick: Vec<Move> = if p.stm == side {
+                let ok: Vec<Move> = mv
+                    .iter()
+                    .copied()
+                    .filter(|m| loses_in(&s, &p.make(m)).is_none_or(|n| n > k))
+                    .collect();
+                if ok.is_empty() {
+                    let len = |m: &Move| loses_in(&s, &p.make(m)).unwrap_or(u16::MAX);
+                    let best = mv.iter().map(len).max().unwrap();
+                    mv.iter().copied().filter(|m| len(m) == best).collect()
+                } else {
+                    ok
+                }
+            } else {
+                let mut wins: Vec<(u16, Move)> = mv
+                    .iter()
+                    .filter_map(|m| match s.value(&p.make(m)) {
+                        Value::Loss(n) => Some((n, *m)),
+                        _ => None,
+                    })
+                    .collect();
+                if !wins.is_empty() {
+                    wins.sort_by_key(|w| w.0);
+                    vec![wins[0].1]
+                } else {
+                    let ok: Vec<Move> = mv
+                        .iter()
+                        .copied()
+                        .filter(|m| loses_in(&s, &p.make(m)).is_none())
+                        .collect();
+                    if ok.is_empty() {
+                        mv.clone()
+                    } else {
+                        ok
+                    }
+                }
+            };
+            let m = pick[(xorshift(&mut rng) % pick.len() as u64) as usize];
+            let c = p.make(&m);
+            let v = match s.value(&c) {
+                Value::Win(n) => format!("{} now wins by force in {n} plies", c.stm.name()),
+                Value::Loss(n) => format!("{} now wins by force in {n} plies", p.stm.name()),
+                Value::Draw => "still a draw".into(),
+            };
+            log.push_str(&format!(
+                "{}. {} {}   ({v}; {} of {} moves were acceptable)\n",
+                game.moves.len() + 1,
+                p.stm.name(),
+                m.path(g),
+                if p.stm == side { pick.len() } else { 0 },
+                mv.len()
+            ));
+            log.push_str(&c.diagram());
+            log.push('\n');
+            game.play(&m);
+        }
+        if let Outcome::Win(c, why) = game.outcome() {
+            if c != side {
+                log.push_str(&format!("Result: {} wins ({why})\n", c.name()));
+                return Some(log);
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -1085,4 +1322,253 @@ pub fn eval_match(
         total.wins_b += r.wins_b;
     }
     total
+}
+
+/// `side` to move holds the Laka (b2) and every legal move takes that stone off it.
+fn laka_forced_out(p: &Position, rules: &Rules, buf: &mut Vec<Move>) -> bool {
+    generate(p, rules, buf);
+    p.us() >> 4 & 1 == 1 && !buf.is_empty() && buf.iter().all(|m| m.from == 4)
+}
+
+/// Can the opponent of `side` force, within `plies`, a line for itself or (with `laka`) a
+/// position where `side` must take its stone off the Laka? Exact minimax over the horizon.
+fn telo_opponent_forces(p: &Position, side: Color, plies: u16, laka: bool, rules: &Rules) -> bool {
+    let mut buf = Vec::new();
+    generate(p, rules, &mut buf);
+    match crate::game::position_outcome(p, rules, &buf) {
+        Outcome::Win(c, _) => return c != side,
+        Outcome::Draw(_) => return false,
+        Outcome::Ongoing => {}
+    }
+    if laka && p.stm == side && laka_forced_out(p, rules, &mut Vec::new()) {
+        return true;
+    }
+    if plies == 0 {
+        return false;
+    }
+    let moves = buf.clone();
+    if p.stm == side {
+        moves
+            .iter()
+            .all(|m| telo_opponent_forces(&p.make(m), side, plies - 1, laka, rules))
+    } else {
+        moves
+            .iter()
+            .any(|m| telo_opponent_forces(&p.make(m), side, plies - 1, laka, rules))
+    }
+}
+
+/// A Fanoron-telo player who looks `full_moves` moves ahead (a move = one turn each, as in
+/// chess) and rejects every move after which the opponent can force a line (and, with `laka`,
+/// a forced Laka exit) within that horizon. Checked exactly over every game it can reach,
+/// against any opponent. Returns a text report with a lost game if it can lose.
+pub fn telo_horizon_check(full_moves: u16, laka: bool, rules: Rules) -> String {
+    use crate::solve::Value;
+    use std::collections::{HashSet, VecDeque};
+    let s = crate::solve::solve_with(rules);
+    let g = Variant::Telo.geometry();
+    let start = Position::startpos(Variant::Telo, false);
+    // After our own move the horizon still holds 2*full_moves - 1 plies.
+    let plies = 2 * full_moves - 1;
+    let mut out = format!(
+        "Player looks {full_moves} moves ({} plies) ahead{} [blocked player {}; start position: {:?}]\n",
+        2 * full_moves,
+        if laka { " and also avoids a forced Laka exit" } else { "" },
+        if rules.telo_blockade_loses { "loses" } else { "draws" },
+        s.value(&start)
+    );
+    for side in [Color::White, Color::Black] {
+        // breadth-first over reachable positions, remembering how we got there
+        let mut parent: std::collections::HashMap<([u64; 2], u64, Color), (Position, Move)> =
+            Default::default();
+        let mut seen = HashSet::new();
+        let mut queue = VecDeque::from([start]);
+        seen.insert((start.bb, start.unmoved, start.stm));
+        let mut lost: Option<Position> = None;
+        let mut buf = Vec::new();
+        while let Some(p) = queue.pop_front() {
+            generate(&p, &rules, &mut buf);
+            match crate::game::position_outcome(&p, &rules, &buf) {
+                Outcome::Win(c, _) if c != side => {
+                    lost = Some(p);
+                    break;
+                }
+                Outcome::Ongoing => {}
+                _ => continue,
+            }
+            let mut mv = buf.clone();
+            if p.stm == side {
+                let ok: Vec<Move> = mv
+                    .iter()
+                    .copied()
+                    .filter(|m| !telo_opponent_forces(&p.make(m), side, plies, laka, &rules))
+                    .collect();
+                if !ok.is_empty() {
+                    mv = ok;
+                }
+            }
+            for m in &mv {
+                let c = p.make(m);
+                if seen.insert((c.bb, c.unmoved, c.stm)) {
+                    parent.insert((c.bb, c.unmoved, c.stm), (p, *m));
+                    queue.push_back(c);
+                }
+            }
+        }
+        match lost {
+            None => out.push_str(&format!("  as {}: never loses\n", side.name())),
+            Some(end) => {
+                let mut line = Vec::new();
+                let mut cur = end;
+                while let Some(&(p, m)) = parent.get(&(cur.bb, cur.unmoved, cur.stm)) {
+                    line.push((p, m));
+                    cur = p;
+                }
+                line.reverse();
+                out.push_str(&format!(
+                    "  as {}: CAN LOSE. Shortest such game:\n",
+                    side.name()
+                ));
+                for (i, (p, m)) in line.iter().enumerate() {
+                    let c = p.make(m);
+                    let v = match s.value(&c) {
+                        Value::Win(n) => format!("{} wins by force in {n} plies", c.stm.name()),
+                        Value::Loss(n) => format!("{} wins by force in {n} plies", p.stm.name()),
+                        Value::Draw => "draw".into(),
+                    };
+                    out.push_str(&format!(
+                        "  {:2}. {} {:8} [{v}]\n",
+                        i + 1,
+                        p.stm.name(),
+                        m.path(g)
+                    ));
+                }
+                out.push_str("  Final position:\n");
+                for l in end.diagram().lines() {
+                    out.push_str(&format!("    {l}\n"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Fanoron-telo game annotated with the solved value after every move.
+pub fn telo_annotate(moves: &[String], rules: Rules) -> Result<String, String> {
+    use crate::solve::Value;
+    let s = crate::solve::solve_with(rules);
+    let g = Variant::Telo.geometry();
+    let mut game = Game::new(Position::startpos(Variant::Telo, false), rules);
+    let mut out = format!("start: {:?}\n", s.value(&game.pos));
+    let mut buf = Vec::new();
+    for (i, mv) in moves.iter().enumerate() {
+        let before = game.pos;
+        let v0 = s.value(&before);
+        let m = game
+            .play_str(mv)
+            .map_err(|e| format!("move {}: {e}", i + 1))?;
+        let after = game.pos;
+        let v = match s.value(&after) {
+            Value::Win(n) => format!("{} wins by force in {n} plies", after.stm.name()),
+            Value::Loss(n) => format!("{} wins by force in {n} plies", before.stm.name()),
+            Value::Draw => "draw".into(),
+        };
+        // a mistake: the mover had a better value before
+        let mistake = match (v0, s.value(&after)) {
+            (Value::Draw, Value::Win(_)) => "  <-- MISTAKE: turns a draw into a loss",
+            (Value::Win(_), Value::Win(_)) | (Value::Win(_), Value::Draw) => {
+                "  <-- misses a forced win"
+            }
+            _ => "",
+        };
+        let laka = if laka_forced_out(&after, &rules, &mut buf) {
+            "  [Laka forced out: every legal move leaves b2]"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "{:2}. {} {:8} {v}{mistake}{laka}\n",
+            (i / 2) + 1,
+            before.stm.name(),
+            m.path(g)
+        ));
+        if !mistake.is_empty() || !laka.is_empty() {
+            for l in after.diagram().lines() {
+                out.push_str(&format!("      {l}\n"));
+            }
+        }
+    }
+    out.push_str(&format!("result: {}\n", game.outcome().describe()));
+    Ok(out)
+}
+
+/// Share of games (in %) that a `full_moves` lookahead player, choosing at random among the
+/// moves it accepts, loses against perfect play: (as White, as Black).
+pub fn telo_horizon_rate(
+    full_moves: u16,
+    laka: bool,
+    rules: Rules,
+    games: u32,
+    seed: u64,
+) -> (f64, f64) {
+    use crate::solve::Value;
+    let s = crate::solve::solve_with(rules);
+    let start = Position::startpos(Variant::Telo, false);
+    let plies = 2 * full_moves - 1;
+    let mut rng = seed | 1;
+    let mut buf = Vec::new();
+    let mut rate = [0.0; 2];
+    for side in [Color::White, Color::Black] {
+        let mut lost = 0;
+        for _ in 0..games {
+            let mut game = Game::new(start, rules);
+            while game.outcome() == Outcome::Ongoing && game.moves.len() < 200 {
+                let p = game.pos;
+                generate(&p, &rules, &mut buf);
+                let mv = buf.clone();
+                let pick: Vec<Move> = if p.stm == side {
+                    let ok: Vec<Move> = mv
+                        .iter()
+                        .copied()
+                        .filter(|m| !telo_opponent_forces(&p.make(m), side, plies, laka, &rules))
+                        .collect();
+                    if ok.is_empty() {
+                        mv.clone()
+                    } else {
+                        ok
+                    }
+                } else {
+                    let mut wins: Vec<(u16, Move)> = mv
+                        .iter()
+                        .filter_map(|m| match s.value(&p.make(m)) {
+                            Value::Loss(n) => Some((n, *m)),
+                            _ => None,
+                        })
+                        .collect();
+                    if !wins.is_empty() {
+                        wins.sort_by_key(|w| w.0);
+                        vec![wins[0].1]
+                    } else {
+                        let ok: Vec<Move> = mv
+                            .iter()
+                            .copied()
+                            .filter(|m| loses_in(&s, &p.make(m)).is_none())
+                            .collect();
+                        if ok.is_empty() {
+                            mv.clone()
+                        } else {
+                            ok
+                        }
+                    }
+                };
+                let m = pick[(xorshift(&mut rng) % pick.len() as u64) as usize];
+                game.play(&m);
+            }
+            if matches!(game.outcome(), Outcome::Win(c, _) if c != side) {
+                lost += 1;
+            }
+        }
+        rate[side.idx()] = 100.0 * lost as f64 / games as f64;
+    }
+    (rate[0], rate[1])
 }
