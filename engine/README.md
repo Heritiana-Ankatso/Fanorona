@@ -161,6 +161,15 @@ plus the WASM build, and publishes them as release `engine-v<version>`.
 * The 4-stone capture version of telo is a White win in 11 plies, matching
   Schadd et al. 2008, which validates the move generator against a published result.
 
+## Strategy study
+
+`fanorona-engine study ...` runs the strategy study: self-play, endgame tablebases, the
+Fanoron-telo solver and lookahead checks, and evaluation matches (`study evalmatch`, with
+`--eval`-style parameters such as `edge=-10`). Findings, data and how to reproduce them are in
+[../study/](../study/), starting with [FINDINGS.md](../study/FINDINGS.md). The main result for
+the engine: penalising edge stones (`edge=-10`) gains about 110–130 Elo on Fanoron-tsivy and
+35–45 Elo on Fanoron-dimy at depth 4.
+
 ## Design guesses to confirm
 
 * **Vela threshold.** Phase 1 lasts while the vela side has *more* than 7 (tsivy) or
