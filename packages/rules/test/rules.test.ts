@@ -130,6 +130,13 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     for (const t of ['@a1', '@a3', '@b2', '@b3', '@c3']) g.play(parseLegal(g.position, g.options, t)!);
     expect(g.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
   });
+  it('can forbid the first stone on b2', () => {
+    const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
+    expect(g.legalMoves().length).toBe(8);
+    expect(parseLegal(g.position, g.options, '@b2')).toBeNull();
+    g.play(parseLegal(g.position, g.options, '@a1')!);
+    expect(parseLegal(g.position, g.options, '@b2')).not.toBeNull();
+  });
   it('moves stones after all six are placed', () => {
     const g = new Game({ variant: 'telo' });
     for (const t of ['@a1', '@b1', '@c2', '@a2', '@b3', '@c1']) g.play(parseLegal(g.position, g.options, t)!);

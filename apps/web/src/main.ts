@@ -622,6 +622,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('velaThresholdTsivy') as HTMLInputElement).value = String(o.velaThresholdTsivy);
   (f.elements.namedItem('velaThresholdDimy') as HTMLInputElement).value = String(o.velaThresholdDimy);
   (f.elements.namedItem('velaMustLeaveCapture') as HTMLInputElement).checked = o.velaMustLeaveCapture;
+  (f.elements.namedItem('teloNoCenterOpening') as HTMLInputElement).checked = o.teloNoCenterOpening;
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -653,6 +654,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     velaThresholdTsivy: count('velaThresholdTsivy', DEFAULT_OPTIONS.velaThresholdTsivy),
     velaThresholdDimy: count('velaThresholdDimy', DEFAULT_OPTIONS.velaThresholdDimy),
     velaMustLeaveCapture: checked('velaMustLeaveCapture'),
+    teloNoCenterOpening: checked('teloNoCenterOpening'),
   });
 }
 

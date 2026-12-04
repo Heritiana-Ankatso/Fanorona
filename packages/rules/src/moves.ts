@@ -171,7 +171,12 @@ export function legalMoves(pos: Position, opts: RuleOptions): Move[] {
   if (isTeloRow(pos, opts)) {
     if (hasThreeInRow(pos, other(me)) || hasThreeInRow(pos, me)) return out;
     if (countStones(pos, me) < 3) {
-      for (let c = 0; c < pos.board.length; c++) if (pos.board[c] === EMPTY) out.push({ type: 'drop', to: c });
+      const first = pos.board.every((v) => v === EMPTY);
+      for (let c = 0; c < pos.board.length; c++) {
+        if (pos.board[c] !== EMPTY) continue;
+        if (first && opts.teloNoCenterOpening && c === 4) continue; // b2
+        out.push({ type: 'drop', to: c });
+      }
     } else {
       simpleSteps(pos, out);
     }

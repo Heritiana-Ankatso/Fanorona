@@ -1,0 +1,8 @@
+{
+  "appId": "mg.fanorona.app",
+  "appName": "Fanorona",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#f6efe3"
+  }
+}
