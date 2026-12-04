@@ -1,16 +1,42 @@
 name: Engine release
 
-# Push a tag like engine-v0.2.0 to build the engine for Linux, macOS, Windows and
-# WebAssembly and publish them as a GitHub release.
+# When engine/Cargo.toml on main carries a version with no release yet, build the
+# engine for Linux, macOS, Windows and WebAssembly and publish release engine-v<version>.
+# (Pushing a tag engine-v* does the same.) Can also be run by hand.
 on:
   push:
+    branches: [main]
+    paths: ["engine/Cargo.toml", ".github/workflows/engine-release.yml"]
     tags: ["engine-v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '^version' engine/Cargo.toml | cut -d'"' -f2)
+          tag="engine-v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
     strategy:
       matrix:
         include:
@@ -40,6 +66,8 @@ jobs:
           path: dist/${{ matrix.asset }}
 
   wasm:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,7 +89,7 @@ jobs:
           path: dist/*
 
   release:
-    needs: [build, wasm]
+    needs: [check, build, wasm]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +101,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Engine ${GITHUB_REF_NAME#engine-}" \
+          tag="${{ needs.check.outputs.tag }}"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" \
+            --title "Engine ${tag#engine-}" \
             --notes "Fanorona engine (telo, dimy, tsivy): command-line binaries speaking the FEP text protocol, and the WebAssembly build with its JavaScript wrapper for web and Android apps. See engine/README.md."

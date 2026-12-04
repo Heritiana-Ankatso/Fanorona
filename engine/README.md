@@ -136,9 +136,9 @@ wider or deeper capture extensions.
 
 ## Releases
 
-Pushing a tag `engine-vX.Y.Z` runs `.github/workflows/engine-release.yml`, which tests
-and builds Linux, macOS and Windows binaries plus the WASM build and publishes them as
-a GitHub release.
+Bump `version` in `engine/Cargo.toml` and merge to main: `.github/workflows/engine-release.yml`
+sees a version with no release yet, tests and builds Linux, macOS and Windows binaries
+plus the WASM build, and publishes them as release `engine-v<version>`.
 
 ## Results so far
 
