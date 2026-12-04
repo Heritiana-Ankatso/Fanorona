@@ -800,7 +800,7 @@ function showResult(): void {
   $('#result-stats').innerHTML = isTeloRow(pos, game.options)
     ? `<span>${moves}<small>moves</small></span>`
     : `<span>${moves}<small>moves</small></span><span>${countStones(pos, WHITE)}<small>white left</small></span><span>${countStones(pos, BLACK)}<small>black left</small></span>`;
-  // Vela: offered after a decisive game of tsivy or dimy (spec section 9).
+  // Vela: offered after a decisive game of Fanoron-tsivy or Fanoron-dimy (spec section 9).
   const vela = $('#btn-vela') as HTMLButtonElement;
   vela.hidden = !(r.winner && game.start.variant !== 'telo' && !game.start.vela);
   setTimeout(() => dlg.showModal(), 500);
