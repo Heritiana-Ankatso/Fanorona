@@ -1,0 +1,158 @@
+# Fanorona engine
+
+A Fanorona engine for all three games — **Fanoron-telo** (3×3), **Fanoron-dimy** (5×5)
+and **Fanoron-tsivy** (9×5) — with strength levels 1–10 and a simple text protocol
+(FEP) that apps can drive from the command line or through WebAssembly.
+
+Rules follow the project's rules specification, with Heritiana's decisions of
+4 December 2026 on the open points D1–D8. Every disputed rule is an option.
+
+Written in Rust with no dependencies.
+
+```sh
+cargo test --release                 # 28 tests
+cargo build --release                # target/release/fanorona-engine
+./wasm/build.sh                      # wasm/fanorona_engine.wasm (needs the wasm32-unknown-unknown target)
+node wasm/smoke-test.mjs             # checks the WASM build
+```
+
+## Using it
+
+```
+$ target/release/fanorona-engine
+position startpos tsivy moves f2 7A
+go level 7
+info depth 1 score cp 208 nodes 174 time 0 pv c3 9W7W
+...
+info depth 6 score cp -90 nodes 510231 time 358 pv d5 2A e1 7A8A b5 2A g3 1W ...
+bestmove d5 2A
+legal
+legal 5
+move c3 9W7W	path c3-d4W-c5W	captures 3
+move c3 9W	path c3-d4W	captures 2
+...
+```
+
+Other modes: `fanorona-engine solve telo` (exact solution of the 3×3 game) and
+`fanorona-engine match <variant> <levelA> <levelB> <games> [movetime-ms]` (self-play).
+
+### FEP protocol
+
+One command per line, modelled on chess's UCI. Type `help` for the full list.
+
+| Command | Reply |
+|---|---|
+| `fep` | `id …`, `option …` lines, then `fepok` |
+| `isready` | `readyok` |
+| `setoption name <N> value <V>` | nothing, or `error …` |
+| `newgame [tsivy\|dimy\|telo]` | nothing (clears the hash table) |
+| `position startpos [variant] [moves …]` / `position fen <FEN> [moves …]` | nothing, or `error move N: …` |
+| `play <move> …` | `played <move>` per move, then `status …` |
+| `go [level L] [depth D] [movetime MS] [nodes N]` | `info …` lines, then `bestmove <move>` or `bestmove none` + `status …` |
+| `legal` | `legal <n>`, then `move <stored>\tpath <point path>\tcaptures <k>` per move |
+| `convert <move>` | both notations of a legal move |
+| `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line>` / `status draw <repetition\|no-capture-limit\|blockade>` |
+| `fen`, `d` | current position |
+| `perft <D>`, `divide <D>` | move-generator counts |
+
+**Moves.** The engine writes stored direction notation (`f2 7A`, `b2 6A8A`, `e2 8`, `@b2`)
+and reads either that or point path (`f2-e3A`, `b2-c2A-c3A`, `e2-e3`). A stored move
+can contain a space, so readers pair tokens: a two-character point token (`f2`) is
+always followed by its direction token (`7A`).
+
+**Scores** are `cp <n>` (hundredths of a stone, from the side to move) or
+`win <plies>` / `loss <plies>`.
+
+**FEN** as in spec section 11, flags `-`, `o` (opening single step), `vB`/`vW`
+(vela game, naming the vela side), `c` (telo capture version), combinable (`ovB`).
+
+### Options
+
+| Option | Default | Rule |
+|---|---|---|
+| `Level` | 10 | strength, 1–10 |
+| `Hash` | 16 | hash table MB |
+| `Seed` | clock | random seed for levels 1–6 |
+| `openingSingleStep` | false | D2: each player's first move stops after one capture step |
+| `directionRule` | `no-repeat` | D1: `alternate` also forces approach/withdrawal to alternate |
+| `compulsoryContinuation` | false | D3: chains may stop early (decided) |
+| `blockadeLoses` | true | D4: a player with no legal move loses; `false` = draw (both wanted) |
+| `repetitionDraw` | 3 | D5: threefold repetition draws (0 = off) |
+| `noCaptureLimit` | 100 | D5: plies without capture before a draw (0 = off; not in telo) |
+| `teloVariant` | `row` | D8: three-in-a-row (decided) or `capture` |
+| `velaThresholdTsivy` | 7 | vela side may not capture while it has more stones than this |
+| `velaThresholdDimy` | 5 | same for dimy |
+| `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
+| `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
+| `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
+
+## In an app (WebAssembly)
+
+```js
+import { FanoronaEngine } from './fanorona-engine.js';
+const engine = await FanoronaEngine.load(new URL('./fanorona_engine.wasm', import.meta.url));
+const move = engine.chooseMove('BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -', 5); // "b2 9A"
+```
+
+The module is 136 KB, imports only `env.now_ms`, and exports `fep_alloc`,
+`fep_command`, `fep_output_len`. A search blocks for up to the level's time budget,
+so run it in a Web Worker. The same commands work as with the binary.
+
+## Strength levels
+
+| Level | Depth | Root noise (stones) | Time budget |
+|---|---|---|---|
+| 1 | 1 | ±3 | 0.2 s |
+| 2 | 1 | ±1.5 | 0.2 s |
+| 3 | 2 | ±0.9 | 0.3 s |
+| 4 | 2 | ±0.45 | 0.3 s |
+| 5 | 3 | ±0.25 | 0.5 s |
+| 6 | 4 | ±0.1 | 0.5 s |
+| 7 | 6 | 0 | 1 s |
+| 8 | 8 | 0 | 1.5 s |
+| 9 | 12 | 0 | 3 s |
+| 10 | 64 | 0 | 5 s |
+
+Low levels add random noise to each root move's score, so they make plausible
+mistakes rather than random ones, but never miss a forced win. Self-play on tsivy
+(12 games per pair, 0.2 s per move, colours alternating) shows each level beating the
+one below: 1–2: 1–9 (2 draws), 2–3: 2–10, 3–4: 3–8 (1), 4–5: 0–11 (1), 5–6: 2–8 (2),
+6–7: 1–9 (2); 7 against 10 (0.5 s per move): 0–4 with 2 draws.
+
+The search is alpha-beta (PVS) with iterative deepening, a transposition table, and
+up to 4 extra plies past the horizon while the side to move must capture. Evaluation:
+material, a small bonus for stones on strong points, and in endgames a pull toward
+the enemy stones. About 1.5–2 million positions per second natively.
+
+## Results so far
+
+* **Perft** (complete moves; each stopping point of a chain counts) matches the app's
+  TypeScript rules core: tsivy 5, 39, 724, 18026; dimy 5, 21, 202, 3469;
+  telo 9, 72, 504, 3024, 15120, 54720.
+* **Fanoron-telo (three in a row) is a win for White**, but only by placing the first
+  stone on b2 (win in 9 plies). Every other first placement draws (corners) or loses
+  (edge midpoints). With the option `teloNoCenterOpening` (first stone not on b2)
+  the game is a draw; `fanorona-engine solve telo --no-center-opening` shows it.
+* The 4-stone capture version of telo is a White win in 11 plies, matching
+  Schadd et al. 2008, which validates the move generator against a published result.
+
+## Design guesses to confirm
+
+* **Vela threshold.** Phase 1 lasts while the vela side has *more* than 7 (tsivy) or
+  5 (dimy) stones; at exactly 7 it may capture. During phase 1 the vela side may only
+  make non-capturing moves even if a capture exists, and each must leave the attacker a
+  capture (D7); a vela side with no such move loses. The attacker plays normal rules.
+* **Blockade default** is "loses"; Heritiana wants both available, so it is an option.
+  In telo, a player who cannot move always loses (spec section 10).
+* **FEN flag `c`** for the telo capture version is the engine's own addition.
+* **No-capture limit** counts plies (100 = 50 moves each). Telo placements reset it.
+* **Repetition** compares stones and side to move. Inside the search any repeat
+  counts as a draw (the usual engine shortcut).
+* **Perft convention:** game-over positions are not expanded; repetition and the
+  no-capture limit are ignored.
+
+## Not done yet
+
+* `stop` during a search (the native binary searches synchronously; use `movetime`).
+* Opening book, endgame tables, tuned evaluation (the strategy study should feed this).
+* Android build: the same crate compiles for Android targets, or the app can use the WASM build.
