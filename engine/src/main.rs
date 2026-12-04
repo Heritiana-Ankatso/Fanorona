@@ -18,7 +18,7 @@ fn main() {
         let v = args
             .get(1)
             .and_then(|s| fanorona_engine::geometry::Variant::parse(s))
-            .unwrap_or(fanorona_engine::geometry::Variant::Tsivy);
+            .unwrap_or(fanorona_engine::geometry::Variant::Sivy);
         let n = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
         let (a, b, games) = (n(2, 3) as u32, n(3, 8) as u32, n(4, 10) as u32);
         let mt = args.get(5).and_then(|s| s.parse().ok());

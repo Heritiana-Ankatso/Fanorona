@@ -23,7 +23,7 @@ fn handshake_and_errors() {
     let o = run(&mut e, "fep\nisready\nbogus\nposition startpos moves z9 1A");
     assert!(
         o.contains("id name")
-            && o.contains("option name velaThresholdTsivy")
+            && o.contains("option name velaThresholdSivy")
             && o.contains("option name velaMustLeaveCapture")
             && o.contains("option name teloLineNeedsMoved")
             && o.contains("fepok\nreadyok\n")
@@ -55,7 +55,7 @@ fn finds_a_forced_win_in_an_endgame() {
 #[test]
 fn every_level_returns_a_legal_move() {
     let mut e = Engine::new();
-    for v in ["tsivy", "dimy", "telo"] {
+    for v in ["sivy", "dimy", "telo"] {
         for lv in 1..=10 {
             let o = run(
                 &mut e,
