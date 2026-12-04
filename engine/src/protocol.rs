@@ -12,7 +12,7 @@ use crate::position::Position;
 use crate::rules::{ChainRule, Rules, TeloRules, VelaStyle};
 use crate::search::{score_text, Limits, Searcher};
 
-pub const NAME: &str = "Fanorona Engine 0.3";
+pub const NAME: &str = "Fanorona Engine 0.4";
 
 pub struct Engine {
     pub rules: Rules,
@@ -228,6 +228,11 @@ impl Engine {
                 "option name teloLineNeedsMoved type check default {}",
                 r.telo_line_needs_moved
             ),
+            format!(
+                "option name edgePenalty type spin default {} min 0 max 100",
+                crate::eval::EDGE_PENALTY
+            ),
+            "option name ownBook type check default true".to_string(),
         ] {
             out.push_str(&line);
             out.push('\n');
@@ -279,6 +284,8 @@ impl Engine {
                 self.rules.vela_threshold_sivy = num()? as u32
             }
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "edgepenalty" => self.searcher.eval.edge = -(num()?.min(100) as i32),
+            "ownbook" => self.searcher.own_book = bool_opt(&value)?,
             "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
             "telonocenteropening" => self.rules.telo_no_center_opening = bool_opt(&value)?,
             "velamustleavecapture" => self.rules.vela_must_leave_capture = bool_opt(&value)?,
@@ -305,7 +312,7 @@ impl Engine {
             Some(&"startpos") => self.startpos(
                 head.get(1)
                     .and_then(|s| Variant::parse(s))
-                    .unwrap_or(Variant::Sivy),
+                    .unwrap_or(self.game.pos.variant),
             ),
             Some(&"fen") => Position::from_fen(&head[1..].join(" "))?,
             _ => {
@@ -423,7 +430,8 @@ FEP commands (one per line; responses end with the line shown in brackets):
                                     compulsoryContinuation, blockadeLoses, repetitionDraw,
                                     noCaptureLimit, teloVariant, velaThresholdSivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
-                                    teloNoCenterOpening, teloLineNeedsMoved
+                                    teloNoCenterOpening, teloLineNeedsMoved,
+                                    edgePenalty, ownBook
   newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
   position fen <fen> [moves ...]

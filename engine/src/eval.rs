@@ -6,6 +6,9 @@ use crate::position::Position;
 pub const STONE: i32 = 100;
 /// Bonus for a stone on a strong point (8 lines instead of 4).
 const STRONG: i32 = 4;
+/// Penalty per stone on the board's edge. The strategy study (study/FINDINGS.md) measured
+/// about +120 Elo on Fanoron-tsivy and +35 Elo on Fanoron-dimy for a weight of 10.
+pub const EDGE_PENALTY: i32 = 10;
 
 fn dist(g: &Geometry, a: u8, b: u8) -> i32 {
     let (fa, ra) = ((a % g.width) as i32, (a / g.width) as i32);
@@ -52,7 +55,7 @@ impl Default for EvalParams {
     fn default() -> Self {
         EvalParams {
             strong: STRONG,
-            edge: 0,
+            edge: -EDGE_PENALTY,
             exposure: 0,
             pst: [0; 64],
             use_pst: false,
