@@ -82,15 +82,13 @@ cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-re
 ## Releases
 
 GitHub Actions (`.github/workflows`) test every pull request, deploy the web app to GitHub Pages on
-every push to `main`, build an APK for every pull request and push, and publish a GitHub release with
-the APK when a tag like `v0.2.0` is pushed:
-
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
+every push to `main`, and build an APK for every pull request and push. To release a version, publish
+a GitHub release with a tag like `v0.2.0` (on GitHub: *Releases → Draft a new release*); the Android
+workflow then builds the APK with that version and attaches it to the release.
 
 **Signing.** APKs are signed with `apps/web/android/app/fanorona-sideload.jks`, which is kept in the
-repository so every build can update the previous install. That is fine for sharing the APK directly,
-but before publishing on Google Play, create a private key and pass it through the
+repository so every build can update the previous install. Because the repository is public, anyone
+could sign an APK with that key, so only install APKs downloaded from this repository's releases.
+Before publishing on Google Play, create a private key and pass it through the
 `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
 environment variables (for example from repository secrets).
