@@ -10,7 +10,7 @@ Rules follow the project's rules specification, with Heritiana's decisions of
 Written in Rust with no dependencies.
 
 ```sh
-cargo test --release                 # 28 tests
+cargo test --release                 # 31 tests
 cargo build --release                # target/release/fanorona-engine
 ./wasm/build.sh                      # wasm/fanorona_engine.wasm (needs the wasm32-unknown-unknown target)
 node wasm/smoke-test.mjs             # checks the WASM build
@@ -125,6 +125,11 @@ non-capturing moves, and up to 4 extra plies past the horizon while the side to 
 must capture. Version 0.2 scored 56% against 0.1 (40 tsivy games, 0.15 s per move). Evaluation:
 material, a small bonus for stones on strong points, and in endgames a pull toward
 the enemy stones. About 1.5–2 million positions per second natively.
+
+**Fanoron-telo** is solved outright: from level 6 up the engine plays from the
+retrograde solution (computed in about 20 ms on first use), so it never spoils a won
+or drawn position. `cargo test --test telo` checks this over every reachable position.
+Levels 1–5 still search with noise, so beginners can beat it.
 
 ## Measuring changes
 
