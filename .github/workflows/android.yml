@@ -1,11 +1,12 @@
 name: Android app
 
-# Every push to main builds an APK (downloadable from the run's artifacts).
+# Every push to main (and every pull request) builds an APK (downloadable from the run's artifacts).
 # Pushing a tag like v0.1.0 also publishes it on a GitHub release.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
