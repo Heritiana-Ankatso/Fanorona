@@ -109,4 +109,8 @@ only three of the five first moves, and neither the draw nor the b3-c3A loss.
 ## Sivy
 
 The same code builds Sivy tables (6 stones in 4 minutes) and runs the proof search on Sivy.
-SIVY_RESULTS
+On 575 Sivy positions with 10 to 12 stones from depth-4 games, 6-stone tables and at most
+300,000 nodes each, it proved only 16 (5 wins, 2 draws, 9 losses). The 9×5 board needs bigger
+tables (Schadd et al. used 7 stones plus a much longer search) before exact play is practical;
+for now the Sivy tables make the normal search exact in endings of up to 4 stones (6 with
+`TablebasePath`).
