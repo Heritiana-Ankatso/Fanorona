@@ -90,6 +90,7 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 | `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
+| `teloBlockadeLoses` | true | telo: a player with no legal move loses; `false` = draw (both wanted; `blockadeLoses` covers the other games) |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 | `edgePenalty` | 10 | evaluation: hundredths of a stone per own stone on the board's edge (0 = the v0.3 evaluation) |
 | `ownBook` | true | levels 7–10 play White's first move from the opening book |
@@ -191,7 +192,7 @@ the engine: penalising edge stones (`edge=-10`) gains about 110–130 Elo on Fan
   make non-capturing moves even if a capture exists, and each must leave the attacker a
   capture (D7); a vela side with no such move loses. The attacker plays normal rules.
 * **Blockade default** is "loses"; Heritiana wants both available, so it is an option.
-  In telo, a player who cannot move always loses (spec section 10).
+  In telo it is the separate option `teloBlockadeLoses` (also default "loses"); telo is a draw either way.
 * **FEN flag `c`** for the telo capture version is the engine's own addition.
 * **No-capture limit** counts plies (100 = 50 moves each). Telo placements reset it.
 * **Repetition** compares stones and side to move. Inside the search any repeat

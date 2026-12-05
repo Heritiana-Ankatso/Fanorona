@@ -900,6 +900,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('velaMustLeaveCapture') as HTMLInputElement).checked = o.velaMustLeaveCapture;
   (f.elements.namedItem('teloNoCenterOpening') as HTMLInputElement).checked = o.teloNoCenterOpening;
   (f.elements.namedItem('teloLineNeedsMoved') as HTMLInputElement).checked = o.teloLineNeedsMoved;
+  (f.elements.namedItem('teloBlockade') as HTMLSelectElement).value = o.teloBlockadeLoses ? 'loses' : 'draw';
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -933,6 +934,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     velaMustLeaveCapture: checked('velaMustLeaveCapture'),
     teloNoCenterOpening: checked('teloNoCenterOpening'),
     teloLineNeedsMoved: checked('teloLineNeedsMoved'),
+    teloBlockadeLoses: val('teloBlockade') === 'loses',
   });
 }
 

@@ -83,3 +83,56 @@ fn perfect_capture_version() {
         ..Rules::default()
     });
 }
+
+#[test]
+fn perfect_when_a_blocked_player_draws() {
+    let r = Rules {
+        telo_blockade_loses: false,
+        ..Rules::default()
+    };
+    check(r);
+    assert_eq!(
+        solve_with(r).value(&Position::startpos(Variant::Telo, false)),
+        Value::Draw
+    );
+}
+
+/// A fully blocked player loses or draws, as `telo_blockade_loses` says.
+#[test]
+fn blockade_outcome_follows_the_option() {
+    let loses = Rules::default();
+    let draws = Rules {
+        telo_blockade_loses: false,
+        ..Rules::default()
+    };
+    // Find a reachable blocked position (no legal move, no line on the board).
+    let mut seen = HashSet::new();
+    let mut stack = vec![Position::startpos(Variant::Telo, false)];
+    let mut found = None;
+    while let Some(p) = stack.pop() {
+        if !seen.insert(p.hash) {
+            continue;
+        }
+        let g = Game::new(p, loses);
+        match g.outcome() {
+            Outcome::Win(_, why) if why == "blockade" => {
+                found = Some(p);
+                break;
+            }
+            Outcome::Ongoing => {
+                let mut v = Vec::new();
+                generate(&p, &loses, &mut v);
+                stack.extend(v.iter().map(|m| p.make(m)));
+            }
+            _ => {}
+        }
+    }
+    let p = found.expect("no blocked position reachable");
+    assert_eq!(
+        Game::new(p, loses).outcome(),
+        Outcome::Win(p.stm.other(), "blockade")
+    );
+    assert_eq!(Game::new(p, draws).outcome(), Outcome::Draw("blockade"));
+    assert_eq!(solve_with(loses).value(&p), Value::Loss(0));
+    assert_eq!(solve_with(draws).value(&p), Value::Draw);
+}

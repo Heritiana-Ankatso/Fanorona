@@ -1,4 +1,4 @@
-# Fanoron-telo (three in a row), engine default rules (a line counts only once all three of its stones have moved: true)
+# Fanoron-telo (three in a row), engine default rules (a line counts only once all three of its stones have moved: true; a blocked player loses)
 
 Start position: draw
 
@@ -76,6 +76,9 @@ first	reply	value
 @c3	@a3	draw
 @c3	@b3	draw
 
+# The other blockade rule
+504 of 146486 reachable unfinished positions change result (win, draw or loss) if a blocked player draws instead.
+
 # Losing moves in positions that are not lost
 134046 reachable positions where the side to move is not lost; 80408 of them have at least one losing move.
 phase	plies_until_loss_after_the_move	losing_moves	example
@@ -144,13 +147,35 @@ k	preference	player	can_lose	first_losing_choice
 k	player	lost%	of_which_by_blockade%
 1	white	96.8	0
 1	black	97.2	0
-3	white	22.0	8
-3	black	26.4	6
-5	white	6.2	16
-5	black	8.8	9
+3	white	22.0	0
+		(any pattern) winner holds the Laka at the end: 68% of losses
+		double threat (two lines threatened): 8% of losses
+		single threat: no stone can reach the point in time: 81% of losses
+		zugzwang without the Laka (every move opens a line): 11% of losses
+3	black	26.5	0
+		(any pattern) winner holds the Laka at the end: 68% of losses
+		double threat (two lines threatened): 8% of losses
+		single threat: no stone can reach the point in time: 82% of losses
+		zugzwang without the Laka (every move opens a line): 10% of losses
+5	white	6.1	0
+		(any pattern) winner holds the Laka at the end: 62% of losses
+		double threat (two lines threatened): 12% of losses
+		single threat: no stone can reach the point in time: 88% of losses
+5	black	8.7	0
+		(any pattern) winner holds the Laka at the end: 74% of losses
+		double threat (two lines threatened): 15% of losses
+		single threat: no stone can reach the point in time: 85% of losses
 7	white	2.0	0
-7	black	3.5	0
+7	black	3.7	0
 9	white	0.1	0
 9	black	0.5	0
 11	white	0.0	0
 11	black	0.0	0
+
+# How games are lost: reachable positions where every move loses at once
+pattern	positions	example
+Laka forced out (every move), opponent takes the Laka	608	bW1/bB1/wW1 b 3 5 -
+blockade (no legal move)	512	wb1/wb1/wb1 w 0 4 -
+double threat (two lines threatened)	448	W2/bWb/BW1 b 5 6 -
+single threat: no stone can reach the point in time	4088	Bb1/WW1/1bw b 3 5 -
+zugzwang without the Laka (every move opens a line)	224	3/bWW/wbB b 3 5 -
