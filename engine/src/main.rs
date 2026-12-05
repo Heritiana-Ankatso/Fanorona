@@ -82,6 +82,19 @@ fn study_main(args: &[String]) {
             };
             print!("{}", study::telo_report(rules))
         }
+        "telo-patterns" => {
+            // study telo-patterns [rows] [blockade-draws]
+            let rules = fanorona_engine::rules::Rules {
+                telo_rows_start: args.iter().any(|a| a == "rows"),
+                telo_blockade: if args.iter().any(|a| a == "blockade-draws") {
+                    fanorona_engine::rules::Blockade::Draw
+                } else {
+                    fanorona_engine::rules::Blockade::Lose
+                },
+                ..Default::default()
+            };
+            print!("{}", study::telo_patterns(rules))
+        }
         "telo-db" => {
             // study telo-db <table.tsv> [walks] [seed]
             match study::telo_database(arg(1), num(2, 200_000), num(3, 7)) {
@@ -108,9 +121,14 @@ fn study_main(args: &[String]) {
                 } else {
                     fanorona_engine::rules::Blockade::Lose
                 },
+                telo_rows_start: args.iter().any(|a| a == "rows"),
                 ..Default::default()
             };
-            let laka = args.iter().any(|a| a == "laka");
+            let laka = if args.iter().any(|a| a == "exits") {
+                2
+            } else {
+                args.iter().any(|a| a == "laka") as u8
+            };
             print!("{}", study::telo_horizon_check(num(1, 2) as u16, laka, rules));
             let (w, b) = study::telo_horizon_rate(num(1, 2) as u16, laka, rules, 5000, 7);
             println!("Against perfect play, choosing at random among accepted moves: loses {w:.1}% as White, {b:.1}% as Black (5000 games each)");

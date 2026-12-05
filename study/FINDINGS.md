@@ -113,22 +113,70 @@ player loses or draws.
 their next moves, and never let your stone on the Laka get trapped so that it must leave.
 Two moves of care avoids three losses in four; four moves of care is a guarantee.*
 
-### How telo games are lost
+### How telo games are lost: every pattern
 
-Every position where all moves lose at once, by pattern:
+Every position in which the side to move loses at once (whatever it plays, the opponent
+completes a line next turn, or it has no move), classified by mechanism
+([telo-patterns.txt](results/telo-patterns.txt), with diagrams of each;
+[telo-patterns-rows.txt](results/telo-patterns-rows.txt) for the back-row start). There are
+six patterns, in three families. *Proven.*
 
-| Pattern | Positions |
-| --- | --- |
-| One threat the loser cannot reach in time | 4,088 |
-| Laka forced out, opponent takes the Laka | 608 |
-| Blockade (no legal move; a loss under the default rule, a draw under the other) | 512 |
-| Double threat | 448 |
-| Every move opens a line, Laka not involved | 224 |
+| Pattern | Empty-board start | Back-row start |
+| --- | --- | --- |
+| **Threat 1. Out of reach**: the opponent threatens one line and none of your stones can reach the empty point | 4,088 | 846 |
+| **Threat 2. Double threat**: two lines threatened at once | 448 | 152 |
+| **Forced exit 1. From the Laka**: your only movable stone is on b2; it must leave and the opponent steps in | 608 | 116 |
+| **Forced exit 2. From an edge midpoint** (a2, b1, c2, b3) | 112 | 12 |
+| **Forced exit 3. From a corner** | 112 | 4 |
+| **Blockade**: no legal move at all (a loss under the default rule) | 512 | 24 |
+
+How a forced exit works: there is no threat yet, but only one of your stones can move, and
+whichever way it goes, the opponent moves a stone into the point it left and completes a line.
+The edge and corner exits are the same trap as the Laka exit on another point. They are rarer
+because a point on the edge lies on fewer lines, and they often use an opponent stone that has
+not moved yet: stepping into the vacated point is what makes it count. Example (edge midpoint,
+White to move): White a2, b1, c1; Black a1 (not yet moved), b2, c2. White's only legal move is
+a2-a3, and Black answers a1-a2, completing a2-b2-c2.
+
+Every lost position, followed with best play to its end, finishes in one of these patterns.
+Threats (out of reach or double) end most deep losses; the forced exits are short traps,
+within four plies of the end.
 
 In simulated games where a careful loser resists to the end, the winner holds the Laka in
 62–74% of final positions. So the Laka is central to winning even when the final blow is
-not a forced Laka exit. When a blocked player loses, some deep traps end in a blockade; when
-it draws, those traps no longer win.
+not a forced Laka exit.
+
+**Teaching principle:** *Know the six endings. Before each move ask: can my opponent threaten a
+line I cannot reach, or two at once? After my move, will only one of my stones be able to move?
+If so, that stone will have to leave its point and the opponent may step in.*
+
+### Does looking ahead plus knowing the patterns guarantee a draw?
+
+The lookahead test above, run again for both starts, with three levels of pattern knowledge:
+none, the Laka exit (avoid positions where only the Laka stone can move), and any exit (avoid
+positions where only one stone can move). "Can lose" is exhaustive over every game the player
+can reach; the rates are against perfect play, choosing at random among accepted moves
+([telo-lookahead-all.txt](results/telo-lookahead-all.txt), shortest lost games included).
+
+| Looks ahead | Empty board: can lose? (White / Black loss rate) | Back rows: can lose? (White / Black loss rate) |
+| --- | --- | --- |
+| 2 moves | yes (22% / 27%) | yes (70% / 71%) |
+| 2 moves + Laka exit | yes (8% / 12%) | yes (50% / 53%) |
+| 2 moves + any exit | yes (4% / 6%) | yes (27% / 45%) |
+| 3 moves | yes (6% / 8%) | yes (58% / 52%) |
+| 3 moves + Laka exit | yes (2.4% / 2.5%) | yes (0% / 1.4%) |
+| 3 moves + any exit | yes (0.2% / 0.8%) | yes, but only on rare lines (0% / 0% in 5,000 games each) |
+| 4 moves | yes (2% / 4%) | yes (24% / 40%) |
+| **4 moves + Laka exit** | **never** | **never** |
+
+So the statement is very nearly right on the back-row start: three moves of lookahead plus
+avoiding every forced exit loses only in exceptional lines, which random play never found in
+10,000 games. It is not a guarantee. The shortest exception (White, back rows): 1. a1-a2
+a3-b2 2. b1-a1 b2-c2 3. c1-b1 c2-c1 4. a1-b2 b3-a3 5. b2-a1 c3-b2, and Black wins with the
+line a3-b2-c1. White's 3. c1-b1 walks into a trap 11 plies deep, beyond a three-move horizon,
+and no forced exit warns of it. Four moves plus the Laka exit is a guarantee on both starts.
+Without lookahead the back-row game is far more dangerous than the placement game: looking
+only two moves ahead loses most games. *Proven.*
 
 ### Worked example: Heritiana against level 3
 
