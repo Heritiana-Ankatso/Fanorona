@@ -1,4 +1,4 @@
-# Opening statistics from 2.4 million self-play games
+# Opening statistics from 2.6 million self-play games
 
 First move chosen at random; later moves by the engine at fixed depth with a little randomness. Low depths describe weak play: compare with the deep searches in FINDINGS.md.
 
@@ -106,6 +106,26 @@ Best and worst replies (at least 200 games), score for White:
 | f2-e3A | d5-d4A | 0.076 | d5-d4A-c5W | 0.769 |
 | d3-e3W | d4-c3A-d3A | 0.410 | d4-c3A-d3A | 0.410 |
 | e2-e3A | f4-e5W | 0.272 | f4-e5W | 0.272 |
+
+### Depth 3 (200,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| d2-e3A | 40,136 | 45.0% | 44.4% | 10.7% | 0.672 |
+| d3-e3A | 39,797 | 34.8% | 48.2% | 16.9% | 0.590 |
+| d3-e3W | 39,912 | 18.6% | 40.1% | 41.3% | 0.386 |
+| f2-e3A | 39,756 | 22.0% | 27.3% | 50.6% | 0.357 |
+| e2-e3A | 40,399 | 2.4% | 14.8% | 82.8% | 0.098 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| d2-e3A | g4-g5W-f4A-g3A | 0.670 | g4-g5W-f4A | 0.672 |
+| d3-e3A | f4-f3A | 0.588 | c3-d3A | 0.643 |
+| d3-e3W | d4-c3A | 0.372 | b4-c3A | 0.522 |
+| f2-e3A | d5-d4A | 0.327 | c3-d4W | 0.646 |
+| e2-e3A | f4-e5W | 0.098 | f4-e5W | 0.098 |
 
 ### Depth 4 (18,721 games)
 
