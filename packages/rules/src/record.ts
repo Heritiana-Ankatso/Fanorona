@@ -159,3 +159,28 @@ export function loadRecord(text: string, options?: Partial<RuleOptions>): Loaded
   }
   return { game, tags: rec.tags, variant, result: rec.result };
 }
+
+/**
+ * Split a file holding several records (as written by "Export all") into one text per game.
+ * A game starts at a tag line that follows moves of the previous game.
+ */
+export function splitRecords(text: string): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  let inBody = false;
+  const flush = () => {
+    const t = cur.join('\n').trim();
+    if (t) out.push(t + '\n');
+    cur = [];
+    inBody = false;
+  };
+  for (const line of text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')) {
+    const t = line.trim();
+    const isTag = /^\[\s*[A-Za-z0-9_]+\s+"/.test(t);
+    if (isTag && inBody) flush();
+    if (t && !isTag) inBody = true;
+    cur.push(line);
+  }
+  flush();
+  return out;
+}

@@ -103,3 +103,20 @@ export function recordVsComputer(list: SavedGame[], variant: Variant): LevelReco
   }
   return [...by.values()].sort((a, b) => a.level - b.level);
 }
+
+/**
+ * Tags for the anonymous form of a game, for the planned opt-in sharing (not switched on):
+ * the opponent type, the month and how the game ended. With Game.toRecord(), which adds only
+ * the rule tags (Variant, Vela, Setup, FEN) and the result, nothing about the people is written:
+ * no names, exact date or time, comments, account or device id.
+ */
+export function anonymousTags(g: SavedGame): Record<string, string> {
+  const comp = `Computer level ${g.level}`;
+  const human = (c: Color) => (g.mode !== 'computer' || g.humanColor === c ? 'Human' : comp);
+  return {
+    White: human(1 as Color),
+    Black: human(2 as Color),
+    Month: g.started.slice(0, 7),
+    Termination: g.result?.reason ?? 'unfinished',
+  };
+}
