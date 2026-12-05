@@ -45,6 +45,12 @@ impl Solution {
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
+    /// Every solved position: (white stones, black stones, unmoved stones, side to move, value).
+    pub fn entries(&self) -> impl Iterator<Item = (u64, u64, u64, u8, Value)> + '_ {
+        self.values
+            .iter()
+            .map(|(&(w, b, u, s), &v)| (w, b, u, s, v))
+    }
 }
 
 pub fn solve(capture: bool) -> Solution {

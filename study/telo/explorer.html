@@ -1,0 +1,195 @@
+<title>Telo explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a study tool for players
+   IDEA a carved wooden Fanoron-telo board on a mat, with the solved answer chalked beside each move
+   PICTURE the board itself, large, every legal move marked in the colour of its result
+   COLOUR rosewood board, cream mat, green win, slate draw, red loss
+   TYPE Literata 600 + Literata
+   LAYOUT laptop: board left, position verdict and moves right; phone: title, board, verdict, moves */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#1b1510);--ink:light-dark(#21160e,#f3e9da);--soft:light-dark(#6d5a48,#bba68f);--wood:light-dark(#7a3b1d,#6a3219);--wood2:light-dark(#9b5430,#88482a);--groove:light-dark(#3d1a0a,#2a1006);--panel:light-dark(#fffaf2,#261d16);--line:light-dark(#e2d4bf,#3c2f24);--win:#1f8a4c;--draw:light-dark(#71808c,#8c9aa6);--loss:#c2362b}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--soft);margin:0 0 22px;max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.fig{position:relative;aspect-ratio:1/1;max-width:560px;width:100%}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.verdict{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.verdict .who{color:var(--soft);font-size:15px}
+.verdict .big{font-size:clamp(26px,3.4vw,34px);font-weight:600;line-height:1.1;margin:4px 0 6px}
+.big.w{color:var(--win)}.big.l{color:var(--loss)}.big.d{color:var(--draw)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button:focus-visible{outline:3px solid var(--wood2);outline-offset:2px}
+button.primary{background:var(--wood);border-color:var(--wood);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+h2{font-size:20px;font-weight:600;margin:0 0 8px}
+.moves{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.moves li{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.moves li:hover{background:color-mix(in srgb,var(--wood2) 10%,transparent)}
+.mv{font-weight:600;white-space:nowrap}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;color:#fff;font-size:14px;white-space:nowrap}
+.tag.w{background:var(--win)}.tag.d{background:var(--draw)}.tag.l{background:var(--loss)}
+.note{color:var(--soft);font-size:14px}
+.hist{font-size:15px;color:var(--soft);margin:14px 0 0;overflow-wrap:anywhere}
+.hist b{color:var(--ink);font-weight:600}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600}
+.loading{color:var(--soft)}
+@media(max-width:760px){.main,.stats{grid-template-columns:minmax(0,1fr)}.fig{margin:0 auto}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Telo explorer</h1>
+  <p class="lede">Every position of Fanoron-telo that can occur, solved exactly. Play stones on the board, or pick a move from the list: each move is marked with what it leads to under perfect play.</p>
+  <div class="main">
+    <div><div class="fig" id="fig" aria-label="Board"><svg id="board" viewBox="0 0 300 300" role="img"></svg></div>
+      <p class="note" style="max-width:560px">A ring marks a stone that has not moved since it was placed; it cannot count in a winning line yet. Numbers on the marks are moves to the win (green) or to the loss (red); = keeps the draw.</p></div>
+    <div>
+      <div class="verdict">
+        <div class="who" id="who">Loading the 149,150 positions…</div>
+        <div class="big d" id="big">&nbsp;</div>
+        <div class="note" id="sub"></div>
+        <div class="btns">
+          <button class="primary" id="best">Play best move</button>
+          <button id="undo">Undo</button>
+          <button id="reset">New game</button>
+        </div>
+      </div>
+      <h2>Moves from here</h2>
+      <ul class="moves" id="moves"></ul>
+      <p class="hist" id="hist"></p>
+    </div>
+  </div>
+</div></div>
+
+<div class="band" style="border-top:1px solid var(--line)"><div class="wrap">
+  <div class="stats">
+    <div>
+      <h2>What is in the database</h2>
+      <p>149,150 positions can be reached from the empty board. The start is a draw, and so is every first placement and every reply. Rules: the engine defaults. A line of three wins only when all three of its stones have moved since they were placed. A player with no legal move loses. A repeated position is a draw.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Stones on board</th><th>Positions</th><th>Win</th><th>Draw</th><th>Loss</th></tr></thead>
+        <tbody id="tbl"></tbody>
+      </table></div>
+      <p class="note">Win, draw and loss are for the side to move. The longest forced win takes 11 plies (6 moves of the winner).</p>
+    </div>
+    <div>
+      <h2>How many games are there?</h2>
+      <p>There is no finite list of every game. Stones can shuffle back and forth for ever, so without the repetition rule there are infinitely many games. With it, the count is finite but astronomical:</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Length</th><th>Different games still going</th><th>Ended by a line</th><th>Ended by a blockade</th></tr></thead>
+        <tbody>
+          <tr><td>6 plies (stones placed)</td><td>60,192</td><td>0</td><td>288</td></tr>
+          <tr><td>11 plies</td><td>57.5 million</td><td>1,020,384</td><td>179,136</td></tr>
+          <tr><td>20 plies</td><td>1.0 × 10<sup>13</sup></td><td colspan="2" style="text-align:center">7.0 × 10<sup>11</sup> both</td></tr>
+          <tr><td>40 plies</td><td>2.8 × 10<sup>24</sup></td><td colspan="2" style="text-align:center">2.6 × 10<sup>23</sup> both</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">There are 9 × 8 × 7 × 6 × 5 × 4 = 60,480 ways to place the six stones; in 288 of them White is left with no legal move. The earliest a line can win is ply 11. Games in which no position ever repeats number very roughly 10<sup>80</sup> to 10<sup>110</sup>; the estimate is too unstable to give more precisely. The database of positions is what can be complete, and it is.</p>
+    </div>
+  </div>
+</div></div>
+
+<script>
+{
+const N=9, FILES="abc";
+const name=i=>FILES[i%3]+(Math.floor(i/3)+1);
+const adj=[];
+for(let i=0;i<N;i++){const f=i%3,r=Math.floor(i/3),a=[];for(let df=-1;df<=1;df++)for(let dr=-1;dr<=1;dr++){if(!df&&!dr)continue;const nf=f+df,nr=r+dr;if(nf<0||nr<0||nf>2||nr>2)continue;if(df&&dr&&(f+r)%2)continue;a.push(nr*3+nf)}adj.push(a)}
+let table=null;
+const S={board:".........",stm:"w",hist:[]};
+const mine=(c,stm)=>c.toLowerCase()===stm;
+function legal(board,stm){
+  const out=[];const n=[...board].filter(c=>mine(c,stm)).length;
+  if(n<3){for(let i=0;i<N;i++)if(board[i]===".")out.push({from:-1,to:i})}
+  else{for(let i=0;i<N;i++)if(board[i]!=="."&&mine(board[i],stm))for(const j of adj[i])if(board[j]===".")out.push({from:i,to:j})}
+  return out;
+}
+function apply(board,stm,m){const b=[...board];if(m.from<0)b[m.to]=stm;else{b[m.from]=".";b[m.to]=stm.toUpperCase()}return b.join("")}
+const other=s=>s==="w"?"b":"w";
+const look=(board,stm)=>table&&table.get(board+stm);
+const parse=v=>({r:v[0],d:+v.slice(1)});
+const label=m=>m.from<0?"@"+name(m.to):name(m.from)+"-"+name(m.to);
+const side=s=>s==="w"?"White":"Black";
+// Value of a move for the mover: the child's value is for the opponent.
+function moveValue(board,stm,m){const b=apply(board,stm,m),v=look(b,other(stm));if(!v)return{r:"d",d:0,b};const {r,d}=parse(v);return{r:r==="L"?"w":r==="W"?"l":"d",d:d+1,b}}
+const own=d=>Math.ceil(d/2);
+function describe(r,d,stm){
+  if(r==="d")return"Draw";
+  const winner=r==="w"?stm:other(stm);
+  return side(winner)+" wins in "+own(d)+(own(d)===1?" move":" moves");
+}
+const rank={w:0,d:1,l:2};
+function sorted(board,stm){return legal(board,stm).map(m=>({m,...moveValue(board,stm,m)})).sort((a,b)=>rank[a.r]-rank[b.r]||(a.r==="w"?a.d-b.d:a.r==="l"?b.d-a.d:0))}
+// Board drawing
+const svg=document.getElementById("board");
+const X=i=>60+(i%3)*90, Y=i=>240-Math.floor(i/3)*90;
+let markers=[];
+function draw(){
+  const b=S.board,stm=S.stm,v=look(b,stm),over=v&&parse(v).d===0&&v[0]!=="D";
+  let s=`<defs><radialGradient id="sw" cx=".35" cy=".3"><stop offset="0" stop-color="#fffdf7"/><stop offset="1" stop-color="#d9cfbd"/></radialGradient><radialGradient id="sb" cx=".35" cy=".3"><stop offset="0" stop-color="#5a5550"/><stop offset="1" stop-color="#0f0d0c"/></radialGradient><linearGradient id="wd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--wood2)"/><stop offset="1" stop-color="var(--wood)"/></linearGradient></defs>`;
+  s+=`<rect x="8" y="8" width="284" height="284" rx="18" fill="url(#wd)"/><rect x="8" y="8" width="284" height="284" rx="18" fill="none" stroke="var(--groove)" stroke-opacity=".5" stroke-width="2"/>`;
+  for(let k=0;k<7;k++)s+=`<path d="M14 ${40+k*36} C 90 ${30+k*36}, 200 ${52+k*36}, 286 ${38+k*36}" stroke="var(--groove)" stroke-opacity=".12" stroke-width="3" fill="none"/>`;
+  const seg=[];for(let i=0;i<N;i++)for(const j of adj[i])if(j>i)seg.push([i,j]);
+  for(const [i,j] of seg)s+=`<line x1="${X(i)}" y1="${Y(i)}" x2="${X(j)}" y2="${Y(j)}" stroke="var(--groove)" stroke-width="5" stroke-linecap="round"/>`;
+  for(let i=0;i<N;i++){s+=`<circle cx="${X(i)}" cy="${Y(i)}" r="7" fill="var(--groove)"/>`;}
+  for(let i=0;i<3;i++){s+=`<text x="${X(i)}" y="292" font-size="11" text-anchor="middle" fill="#f3e3cc" opacity=".8">${FILES[i]}</text><text x="18" y="${Y(i*3)+4}" font-size="11" text-anchor="middle" fill="#f3e3cc" opacity=".8">${i+1}</text>`}
+  if(S.sel!=null)s+=`<circle cx="${X(S.sel)}" cy="${Y(S.sel)}" r="34" fill="none" stroke="#ffd36b" stroke-width="4"/>`;
+  for(let i=0;i<N;i++){const c=b[i];if(c===".")continue;const w=c.toLowerCase()==="w";s+=`<ellipse cx="${X(i)+3}" cy="${Y(i)+6}" rx="27" ry="25" fill="#000" opacity=".28"/><circle cx="${X(i)}" cy="${Y(i)}" r="27" fill="url(#${w?"sw":"sb"})" data-p="${i}" style="cursor:pointer"/>`;if(c===c.toLowerCase())s+=`<circle cx="${X(i)}" cy="${Y(i)}" r="8" fill="none" stroke="${w?"#8a7d6a":"#9b958e"}" stroke-width="2" pointer-events="none"/>`}
+  markers=[];
+  if(!over&&table){
+    const mv=sorted(b,stm),place=mv.length&&mv[0].m.from<0;
+    for(const x of mv){if(!place&&x.m.from!==S.sel)continue;markers.push(x);const col=x.r==="w"?"var(--win)":x.r==="l"?"var(--loss)":"var(--draw)";const t=x.r==="d"?"=":own(x.d);s+=`<g data-to="${x.m.to}" style="cursor:pointer"><circle cx="${X(x.m.to)}" cy="${Y(x.m.to)}" r="20" fill="${col}" stroke="#fff" stroke-width="2.5"/><text x="${X(x.m.to)}" y="${Y(x.m.to)+6}" font-size="17" font-weight="600" text-anchor="middle" fill="#fff" pointer-events="none">${t}</text></g>`}
+  }
+  svg.innerHTML=s;
+}
+function render(){
+  draw();
+  const who=document.getElementById("who"),big=document.getElementById("big"),sub=document.getElementById("sub"),ul=document.getElementById("moves");
+  if(!table)return;
+  const v=look(S.board,S.stm);const {r,d}=v?parse(v):{r:"D",d:0};
+  const rr=r==="W"?"w":r==="L"?"l":"d";
+  const placing=[...S.board].filter(c=>mine(c,S.stm)).length<3;
+  if(d===0&&r!=="D"){who.textContent="Game over";big.className="big "+(r==="W"?"w":"l");const winner=r==="W"?S.stm:other(S.stm);const blocked=legal(S.board,S.stm).length===0;big.textContent=side(winner)+" has won";sub.textContent=blocked?side(S.stm)+" has no legal move.":side(winner)+" has a line of three moved stones.";ul.innerHTML="";}
+  else{who.textContent=side(S.stm)+" to "+(placing?"place a stone":"move");big.className="big "+rr;big.textContent=describe(rr,d,S.stm);sub.textContent=rr==="d"?"Neither side can force a win from here.":"With perfect play from both sides.";
+    const mv=sorted(S.board,S.stm);
+    ul.innerHTML=mv.map((x,k)=>`<li data-k="${k}"><span class="mv">${label(x.m)}</span><span class="note">${x.r==="d"?"keeps the draw":x.r==="w"?"wins":"loses"}</span><span class="tag ${x.r}">${x.r==="d"?"Draw":(x.r==="w"?"Win ":"Loss ")+own(x.d)}</span></li>`).join("");
+    ul.querySelectorAll("li").forEach(li=>li.onclick=()=>play(mv[+li.dataset.k].m));
+    if(!placing&&S.sel==null)sub.textContent+=" Tap one of your stones to see where it can go.";
+  }
+  const h=S.hist.map((x,i)=>(i%2===0?(i/2+1)+". ":"")+x.label).join(" ");
+  document.getElementById("hist").innerHTML=h?"<b>Game:</b> "+h.replace(/[&<>]/g,""):"";
+  document.getElementById("undo").disabled=!S.hist.length;
+  document.getElementById("best").disabled=d===0&&r!=="D";
+}
+function play(m){S.hist.push({board:S.board,stm:S.stm,label:label(m)});S.board=apply(S.board,S.stm,m);S.stm=other(S.stm);S.sel=null;render()}
+svg.addEventListener("click",e=>{
+  const g=e.target.closest("[data-to]");
+  if(g){const to=+g.dataset.to;const x=markers.find(x=>x.m.to===to);if(x)play(x.m);return}
+  const st=e.target.closest("[data-p]");
+  if(st){const p=+st.dataset.p;if(mine(S.board[p],S.stm)){S.sel=S.sel===p?null:p;draw();render()}}
+});
+document.getElementById("undo").onclick=()=>{const x=S.hist.pop();if(x){S.board=x.board;S.stm=x.stm;S.sel=null;render()}};
+document.getElementById("reset").onclick=()=>{S.board=".........";S.stm="w";S.hist=[];S.sel=null;render()};
+document.getElementById("best").onclick=()=>{const mv=sorted(S.board,S.stm);if(!mv.length)return;const top=mv.filter(x=>x.r===mv[0].r&&x.d===mv[0].d);play(top[Math.floor(Math.random()*top.length)].m)};
+// Table of counts
+const counts=[[0,1,0,1,0],[1,9,0,9,0],[2,72,0,72,0],[3,252,0,252,0],[4,756,0,756,0],[5,1260,36,1224,0],[6,146800,49584,82112,15104]];
+document.getElementById("tbl").innerHTML=counts.map(r=>`<tr>${r.map(x=>`<td>${x.toLocaleString("en")}</td>`).join("")}</tr>`).join("")+`<tr><th>Total</th><th>149,150</th><th>49,620</th><th>84,426</th><th>15,104</th></tr>`;
+draw();
+fetch("telo.txt").then(r=>r.text()).then(t=>{table=new Map();for(const line of t.split("\n")){if(line.length>11)table.set(line.slice(0,10),line.slice(10))}render()}).catch(()=>{document.getElementById("who").textContent="The position table could not be loaded."});
+}
+</script>
