@@ -24,6 +24,10 @@ E=engine/target/release/fanorona-engine
 
 # Fanoron-telo: the complete position database and game counts
 $E study telo-db /tmp/telo.tsv 3000000 11 > study/results/telo-database.txt
+# Fanoron-telo: every winning pattern, and lookahead plus pattern knowledge
+$E study telo-patterns > study/results/telo-patterns.txt
+$E study telo-patterns rows > study/results/telo-patterns-rows.txt
+$E study telo-horizon 3 rows exits   # 2-4 moves; laka | exits; rows = back-row start
 # Fanoron-telo: every position, by phase
 $E study telo > study/results/telo.txt
 

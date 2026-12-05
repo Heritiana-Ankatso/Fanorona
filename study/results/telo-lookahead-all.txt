@@ -1,0 +1,468 @@
+Player looks 2 moves (4 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a2      [draw]
+   4. black @b2      [draw]
+   5. white @b3      [draw]
+   6. black @c2      [draw]
+   7. white a2-a3    [black wins by force in 5 plies]
+   8. black c2-c3    [black wins by force in 4 plies]
+   9. white a1-a2    [black wins by force in 1 plies]
+  10. black b1-a1    [black wins by force in 0 plies]
+  Final position:
+    3  W w B
+    2  W b .
+    1  B . .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @b1      [draw]
+   2. black @a1      [draw]
+   3. white @b2      [draw]
+   4. black @a2      [draw]
+   5. white @c2      [draw]
+   6. black @b3      [white wins by force in 5 plies]
+   7. white c2-c3    [white wins by force in 4 plies]
+   8. black b3-a3    [white wins by force in 1 plies]
+   9. white c3-b3    [white wins by force in 0 plies]
+  Final position:
+    3  B W .
+    2  b w .
+    1  b w .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 22.3% as White, 26.6% as Black (5000 games each)
+
+Player looks 2 moves (4 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a2      [draw]
+   4. black @b2      [draw]
+   5. white @b3      [draw]
+   6. black @c2      [draw]
+   7. white a2-a3    [black wins by force in 5 plies]
+   8. black c2-c3    [black wins by force in 4 plies]
+   9. white a1-a2    [black wins by force in 1 plies]
+  10. black b1-a1    [black wins by force in 0 plies]
+  Final position:
+    3  W w B
+    2  W b .
+    1  B . .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @b1      [draw]
+   2. black @a1      [draw]
+   3. white @b2      [draw]
+   4. black @a2      [draw]
+   5. white @c2      [draw]
+   6. black @b3      [white wins by force in 5 plies]
+   7. white c2-c3    [white wins by force in 4 plies]
+   8. black b3-a3    [white wins by force in 1 plies]
+   9. white c3-b3    [white wins by force in 0 plies]
+  Final position:
+    3  B W .
+    2  b w .
+    1  b w .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 8.3% as White, 12.0% as Black (5000 games each)
+
+Player looks 2 moves (4 plies) ahead and also avoids having only one stone able to move (forced exit from any point) [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a3      [draw]
+   4. black @b2      [draw]
+   5. white @c3      [draw]
+   6. black @c2      [draw]
+   7. white a1-a2    [black wins by force in 5 plies]
+   8. black b1-a1    [black wins by force in 4 plies]
+   9. white c3-b3    [black wins by force in 1 plies]
+  10. black c2-c3    [black wins by force in 0 plies]
+  Final position:
+    3  w W B
+    2  W b .
+    1  B . .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @b1      [draw]
+   2. black @a1      [draw]
+   3. white @b2      [draw]
+   4. black @a3      [draw]
+   5. white @c2      [draw]
+   6. black @b3      [white wins by force in 5 plies]
+   7. white c2-c3    [white wins by force in 4 plies]
+   8. black a1-a2    [white wins by force in 1 plies]
+   9. white b1-a1    [white wins by force in 0 plies]
+  Final position:
+    3  b b W
+    2  B w .
+    1  W . .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 4.2% as White, 6.4% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a2      [draw]
+   4. black @c2      [draw]
+   5. white @a3      [black wins by force in 7 plies]
+   6. black @b2      [black wins by force in 6 plies]
+   7. white a3-b3    [black wins by force in 5 plies]
+   8. black c2-c3    [black wins by force in 4 plies]
+   9. white b3-a3    [black wins by force in 1 plies]
+  10. black c3-b3    [black wins by force in 0 plies]
+  Final position:
+    3  W B .
+    2  w b .
+    1  w b .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @c1      [draw]
+   4. black @a3      [draw]
+   5. white @b2      [draw]
+   6. black @c3      [draw]
+   7. white b2-a2    [draw]
+   8. black b1-b2    [white wins by force in 7 plies]
+   9. white c1-c2    [white wins by force in 6 plies]
+  10. black b2-b1    [white wins by force in 1 plies]
+  11. white a1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  b . b
+    2  W W W
+    1  . B .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 6.0% as White, 8.4% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a2      [draw]
+   4. black @c2      [draw]
+   5. white @a3      [black wins by force in 7 plies]
+   6. black @b2      [black wins by force in 6 plies]
+   7. white a3-b3    [black wins by force in 5 plies]
+   8. black c2-c3    [black wins by force in 4 plies]
+   9. white b3-a3    [black wins by force in 1 plies]
+  10. black c3-b3    [black wins by force in 0 plies]
+  Final position:
+    3  W B .
+    2  w b .
+    1  w b .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @c1      [draw]
+   3. white @b1      [draw]
+   4. black @c2      [draw]
+   5. white @a2      [draw]
+   6. black @c3      [white wins by force in 7 plies]
+   7. white a1-b2    [white wins by force in 6 plies]
+   8. black c3-b3    [white wins by force in 5 plies]
+   9. white a2-a3    [white wins by force in 4 plies]
+  10. black b3-c3    [white wins by force in 1 plies]
+  11. white a3-b3    [white wins by force in 0 plies]
+  Final position:
+    3  . W B
+    2  . W b
+    1  . w b
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 2.4% as White, 2.5% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead and also avoids having only one stone able to move (forced exit from any point) [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @a3      [draw]
+   4. black @c1      [draw]
+   5. white @b3      [draw]
+   6. black @c2      [draw]
+   7. white a1-a2    [black wins by force in 11 plies]
+   8. black b1-a1    [black wins by force in 10 plies]
+   9. white a3-b2    [black wins by force in 7 plies]
+  10. black c2-c3    [black wins by force in 6 plies]
+  11. white b2-b1    [black wins by force in 1 plies]
+  12. black c1-b2    [black wins by force in 0 plies]
+  Final position:
+    3  . w B
+    2  W B .
+    1  B W .
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @c2      [draw]
+   3. white @b1      [draw]
+   4. black @b3      [draw]
+   5. white @a2      [draw]
+   6. black @c3      [white wins by force in 11 plies]
+   7. white b1-c1    [white wins by force in 10 plies]
+   8. black c3-b2    [white wins by force in 7 plies]
+   9. white a2-a3    [white wins by force in 6 plies]
+  10. black b2-b1    [white wins by force in 1 plies]
+  11. white a1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  W b .
+    2  . W b
+    1  . B W
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 0.2% as White, 0.8% as Black (5000 games each)
+
+Player looks 4 moves (8 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @c1      [draw]
+   4. black @a2      [draw]
+   5. white @c3      [draw]
+   6. black @b2      [draw]
+   7. white c1-c2    [draw]
+   8. black b2-c1    [white wins by force in 3 plies]
+   9. white a1-b2    [black wins by force in 9 plies]
+  10. black a2-a3    [black wins by force in 8 plies]
+  11. white b2-a1    [black wins by force in 1 plies]
+  12. black b1-b2    [black wins by force in 0 plies]
+  Final position:
+    3  B . w
+    2  . B W
+    1  W . B
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white @a1      [draw]
+   2. black @b1      [draw]
+   3. white @c1      [draw]
+   4. black @a3      [draw]
+   5. white @b2      [draw]
+   6. black @b3      [draw]
+   7. white b2-a2    [draw]
+   8. black b1-b2    [white wins by force in 9 plies]
+   9. white c1-c2    [white wins by force in 8 plies]
+  10. black b2-b1    [white wins by force in 1 plies]
+  11. white a1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  b b .
+    2  W W W
+    1  . B .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 2.2% as White, 3.6% as Black (5000 games each)
+
+Player looks 4 moves (8 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: never loses
+  as black: never loses
+Against perfect play, choosing at random among accepted moves: loses 0.0% as White, 0.0% as Black (5000 games each)
+
+Player looks 2 moves (4 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white b1-a1    [draw]
+   4. black c3-c2    [draw]
+   5. white a1-b1    [black wins by force in 5 plies]
+   6. black b3-a3    [black wins by force in 4 plies]
+   7. white a2-a1    [black wins by force in 1 plies]
+   8. black a3-a2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W W w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black c3-c2    [draw]
+   3. white c1-b2    [draw]
+   4. black b3-c3    [white wins by force in 5 plies]
+   5. white b1-c1    [white wins by force in 4 plies]
+   6. black a3-b3    [white wins by force in 1 plies]
+   7. white a2-a3    [white wins by force in 0 plies]
+  Final position:
+    3  W B B
+    2  . W B
+    1  . . W
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 69.6% as White, 71.4% as Black (5000 games each)
+
+Player looks 2 moves (4 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white b1-a1    [draw]
+   4. black c3-c2    [draw]
+   5. white a1-b1    [black wins by force in 5 plies]
+   6. black b3-a3    [black wins by force in 4 plies]
+   7. white a2-a1    [black wins by force in 1 plies]
+   8. black a3-a2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W W w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black c3-c2    [draw]
+   3. white c1-b2    [draw]
+   4. black b3-c3    [white wins by force in 5 plies]
+   5. white b1-c1    [white wins by force in 4 plies]
+   6. black a3-b3    [white wins by force in 1 plies]
+   7. white a2-a3    [white wins by force in 0 plies]
+  Final position:
+    3  W B B
+    2  . W B
+    1  . . W
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 49.9% as White, 53.2% as Black (5000 games each)
+
+Player looks 2 moves (4 plies) ahead and also avoids having only one stone able to move (forced exit from any point) [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white b1-a1    [draw]
+   4. black c3-c2    [draw]
+   5. white a1-b1    [black wins by force in 5 plies]
+   6. black b3-a3    [black wins by force in 4 plies]
+   7. white a2-a1    [black wins by force in 1 plies]
+   8. black a3-a2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W W w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black c3-c2    [draw]
+   3. white c1-b2    [draw]
+   4. black b3-c3    [white wins by force in 5 plies]
+   5. white b1-c1    [white wins by force in 4 plies]
+   6. black a3-b3    [white wins by force in 1 plies]
+   7. white a2-a3    [white wins by force in 0 plies]
+  Final position:
+    3  W B B
+    2  . W B
+    1  . . W
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 26.7% as White, 45.4% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-b2    [draw]
+   2. black a3-a2    [draw]
+   3. white b1-a1    [black wins by force in 7 plies]
+   4. black c3-c2    [black wins by force in 6 plies]
+   5. white b2-b1    [black wins by force in 1 plies]
+   6. black b3-b2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W W w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black b3-b2    [white wins by force in 7 plies]
+   3. white c1-c2    [white wins by force in 6 plies]
+   4. black b2-a1    [white wins by force in 1 plies]
+   5. white b1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  b . b
+    2  W W W
+    1  B . .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 57.7% as White, 52.4% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white a2-a1    [black wins by force in 7 plies]
+   4. black c3-c2    [black wins by force in 6 plies]
+   5. white a1-a2    [black wins by force in 5 plies]
+   6. black b3-a3    [black wins by force in 4 plies]
+   7. white a2-a1    [black wins by force in 1 plies]
+   8. black a3-a2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W w w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black c3-c2    [draw]
+   3. white a2-a1    [black wins by force in 7 plies]
+   4. black c2-b2    [white wins by force in 9 plies]
+   5. white c1-c2    [white wins by force in 8 plies]
+   6. black a3-a2    [white wins by force in 7 plies]
+   7. white c2-c3    [white wins by force in 6 plies]
+   8. black b2-c1    [white wins by force in 1 plies]
+   9. white b1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  . b W
+    2  B W .
+    1  W . B
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 0.0% as White, 1.4% as Black (5000 games each)
+
+Player looks 3 moves (6 plies) ahead and also avoids having only one stone able to move (forced exit from any point) [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white b1-a1    [draw]
+   4. black b2-c2    [draw]
+   5. white c1-b1    [black wins by force in 11 plies]
+   6. black c2-c1    [black wins by force in 10 plies]
+   7. white a1-b2    [black wins by force in 7 plies]
+   8. black b3-a3    [black wins by force in 6 plies]
+   9. white b2-a1    [black wins by force in 1 plies]
+  10. black c3-b2    [black wins by force in 0 plies]
+  Final position:
+    3  B . .
+    2  W B .
+    1  W W B
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-b2    [draw]
+   2. black a3-a2    [draw]
+   3. white b2-a1    [black wins by force in 7 plies]
+   4. black a2-b2    [white wins by force in 9 plies]
+   5. white c1-c2    [white wins by force in 8 plies]
+   6. black b3-a3    [white wins by force in 7 plies]
+   7. white a1-a2    [white wins by force in 6 plies]
+   8. black b2-a1    [white wins by force in 1 plies]
+   9. white b1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  B . b
+    2  W W W
+    1  B . .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 0.0% as White, 0.0% as Black (5000 games each)
+
+Player looks 4 moves (8 plies) ahead [blocked player loses; start position: Draw]
+  as white: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black c3-c2    [draw]
+   3. white a2-b2    [black wins by force in 9 plies]
+   4. black a3-a2    [black wins by force in 8 plies]
+   5. white b2-a1    [black wins by force in 1 plies]
+   6. black b3-b2    [black wins by force in 0 plies]
+  Final position:
+    3  . . .
+    2  B B B
+    1  W w w
+       a b c
+  as black: CAN LOSE. Shortest such game:
+   1. white a1-a2    [draw]
+   2. black a3-b2    [white wins by force in 9 plies]
+   3. white c1-c2    [white wins by force in 8 plies]
+   4. black b2-a1    [white wins by force in 1 plies]
+   5. white b1-b2    [white wins by force in 0 plies]
+  Final position:
+    3  . b b
+    2  W W W
+    1  B . .
+       a b c
+Against perfect play, choosing at random among accepted moves: loses 23.7% as White, 39.7% as Black (5000 games each)
+
+Player looks 4 moves (8 plies) ahead and also avoids a forced Laka exit [blocked player loses; start position: Draw]
+  as white: never loses
+  as black: never loses
+Against perfect play, choosing at random among accepted moves: loses 0.0% as White, 0.0% as Black (5000 games each)
+

@@ -1392,9 +1392,56 @@ fn laka_forced_out(p: &Position, rules: &Rules, buf: &mut Vec<Move>) -> bool {
     p.us() >> 4 & 1 == 1 && !buf.is_empty() && buf.iter().all(|m| m.from == 4)
 }
 
+/// Patterns a player recognises beyond its lookahead: 0 none, 1 a forced Laka exit (its
+/// stone on b2 is the only one that can move), 2 a forced exit from any point (only one of
+/// its stones can move).
+fn telo_pattern_hit(p: &Position, pat: u8, rules: &Rules) -> bool {
+    match pat {
+        0 => false,
+        1 => laka_forced_out(p, rules, &mut Vec::new()),
+        _ => {
+            // Any point: all legal moves move the same stone (it is forced off its point).
+            let mut buf = Vec::new();
+            generate(p, rules, &mut buf);
+            !buf.is_empty()
+                && buf
+                    .iter()
+                    .all(|m| m.kind != MoveKind::Drop && m.from == buf[0].from)
+        }
+    }
+}
+
+/// Moves a lookahead player accepts: those after which the opponent cannot force a line or a
+/// pattern within the horizon. If every move fails, it ignores the patterns and keeps the
+/// moves that are safe by lookahead alone; if those fail too, any move.
+fn telo_accepted(p: &Position, side: Color, plies: u16, pat: u8, rules: &Rules) -> Vec<Move> {
+    let mut buf = Vec::new();
+    generate(p, rules, &mut buf);
+    for level in [pat, 0] {
+        let ok: Vec<Move> = buf
+            .iter()
+            .copied()
+            .filter(|m| !telo_opponent_forces(&p.make(m), side, plies, level, rules))
+            .collect();
+        if !ok.is_empty() {
+            return ok;
+        }
+    }
+    buf
+}
+
+/// Words for a pattern level.
+pub fn telo_pattern_words(pat: u8) -> &'static str {
+    match pat {
+        0 => "",
+        1 => " and also avoids a forced Laka exit",
+        _ => " and also avoids having only one stone able to move (forced exit from any point)",
+    }
+}
+
 /// Can the opponent of `side` force, within `plies`, a line for itself or (with `laka`) a
-/// position where `side` must take its stone off the Laka? Exact minimax over the horizon.
-fn telo_opponent_forces(p: &Position, side: Color, plies: u16, laka: bool, rules: &Rules) -> bool {
+/// pattern position for `side` (see `telo_pattern_hit`)? Exact minimax over the horizon.
+fn telo_opponent_forces(p: &Position, side: Color, plies: u16, laka: u8, rules: &Rules) -> bool {
     let mut buf = Vec::new();
     generate(p, rules, &mut buf);
     match crate::game::position_outcome(p, rules, &buf) {
@@ -1402,7 +1449,7 @@ fn telo_opponent_forces(p: &Position, side: Color, plies: u16, laka: bool, rules
         Outcome::Draw(_) => return false,
         Outcome::Ongoing => {}
     }
-    if laka && p.stm == side && laka_forced_out(p, rules, &mut Vec::new()) {
+    if p.stm == side && telo_pattern_hit(p, laka, rules) {
         return true;
     }
     if plies == 0 {
@@ -1424,18 +1471,18 @@ fn telo_opponent_forces(p: &Position, side: Color, plies: u16, laka: bool, rules
 /// chess) and rejects every move after which the opponent can force a line (and, with `laka`,
 /// a forced Laka exit) within that horizon. Checked exactly over every game it can reach,
 /// against any opponent. Returns a text report with a lost game if it can lose.
-pub fn telo_horizon_check(full_moves: u16, laka: bool, rules: Rules) -> String {
+pub fn telo_horizon_check(full_moves: u16, laka: u8, rules: Rules) -> String {
     use crate::solve::Value;
     use std::collections::{HashSet, VecDeque};
     let s = crate::solve::solve_with(rules);
     let g = Variant::Telo.geometry();
-    let start = Position::startpos(Variant::Telo, false);
+    let start = Position::start(Variant::Telo, &rules);
     // After our own move the horizon still holds 2*full_moves - 1 plies.
     let plies = 2 * full_moves - 1;
     let mut out = format!(
         "Player looks {full_moves} moves ({} plies) ahead{} [blocked player {}; start position: {:?}]\n",
         2 * full_moves,
-        if laka { " and also avoids a forced Laka exit" } else { "" },
+        telo_pattern_words(laka),
         blockade_words(rules.telo_blockade),
         s.value(&start)
     );
@@ -1460,14 +1507,7 @@ pub fn telo_horizon_check(full_moves: u16, laka: bool, rules: Rules) -> String {
             }
             let mut mv = buf.clone();
             if p.stm == side {
-                let ok: Vec<Move> = mv
-                    .iter()
-                    .copied()
-                    .filter(|m| !telo_opponent_forces(&p.make(m), side, plies, laka, &rules))
-                    .collect();
-                if !ok.is_empty() {
-                    mv = ok;
-                }
+                mv = telo_accepted(&p, side, plies, laka, &rules);
             }
             for m in &mv {
                 let c = p.make(m);
@@ -1568,14 +1608,14 @@ pub fn telo_annotate(moves: &[String], rules: Rules) -> Result<String, String> {
 /// moves it accepts, loses against perfect play: (as White, as Black).
 pub fn telo_horizon_rate(
     full_moves: u16,
-    laka: bool,
+    laka: u8,
     rules: Rules,
     games: u32,
     seed: u64,
 ) -> (f64, f64) {
     use crate::solve::Value;
     let s = crate::solve::solve_with(rules);
-    let start = Position::startpos(Variant::Telo, false);
+    let start = Position::start(Variant::Telo, &rules);
     let plies = 2 * full_moves - 1;
     let mut rng = seed | 1;
     let mut buf = Vec::new();
@@ -1589,16 +1629,7 @@ pub fn telo_horizon_rate(
                 generate(&p, &rules, &mut buf);
                 let mv = buf.clone();
                 let pick: Vec<Move> = if p.stm == side {
-                    let ok: Vec<Move> = mv
-                        .iter()
-                        .copied()
-                        .filter(|m| !telo_opponent_forces(&p.make(m), side, plies, laka, &rules))
-                        .collect();
-                    if ok.is_empty() {
-                        mv.clone()
-                    } else {
-                        ok
-                    }
+                    telo_accepted(&p, side, plies, laka, &rules)
                 } else {
                     let mut wins: Vec<(u16, Move)> = mv
                         .iter()
@@ -1673,7 +1704,7 @@ pub fn telo_database(out: &str, walks: u64, seed: u64) -> std::io::Result<String
     use std::collections::HashMap;
     let s = crate::solve::solve(false);
     let rules = s.rules;
-    let start = Position::startpos(Variant::Telo, false);
+    let start = Position::start(Variant::Telo, &rules);
 
     // The position graph, in discovery order (start = 0).
     type K = (u64, u64, u64, u8);
@@ -1917,4 +1948,277 @@ pub fn telo_database(out: &str, walks: u64, seed: u64) -> std::io::Result<String
         se(sum_a, sum_a2)
     ));
     Ok(o)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catalogue of telo winning patterns
+
+fn telo_point_kind(p: u8) -> &'static str {
+    match p {
+        4 => "the Laka (b2)",
+        0 | 2 | 6 | 8 => "a corner",
+        _ => "an edge midpoint",
+    }
+}
+
+/// Pattern of a telo position whose side to move loses at once (or has no move).
+fn telo_pattern_of(p: &Position, rules: &Rules) -> String {
+    let mut buf = Vec::new();
+    generate(p, rules, &mut buf);
+    let moves = buf.clone();
+    if moves.is_empty() {
+        return "blockade: no legal move".into();
+    }
+    if moves.iter().any(|m| m.kind == MoveKind::Drop) {
+        return "placement: every placement loses".into();
+    }
+    let mut f = *p;
+    f.stm = p.stm.other();
+    let threats = telo_winning_moves(&f, rules, &mut buf);
+    if !threats.is_empty() {
+        let targets: u64 = threats.iter().fold(0, |t, m| t | 1u64 << m.to);
+        return if targets.count_ones() >= 2 {
+            "threat: double threat".into()
+        } else if moves.iter().any(|m| targets >> m.to & 1 == 1) {
+            "threat: blocking it opens another line".into()
+        } else {
+            "threat: no stone can reach the point".into()
+        };
+    }
+    let from: u64 = moves.iter().fold(0, |t, m| t | 1u64 << m.from);
+    if from.count_ones() == 1 {
+        let x = from.trailing_zeros() as u8;
+        let takes = moves.iter().all(|m| {
+            telo_winning_moves(&p.make(m), rules, &mut buf)
+                .iter()
+                .any(|w| w.to == x)
+        });
+        format!(
+            "forced exit from {}{}",
+            telo_point_kind(x),
+            if takes {
+                ", opponent takes the point"
+            } else {
+                ", opponent wins elsewhere"
+            }
+        )
+    } else {
+        "zugzwang: every move of several stones opens a line".into()
+    }
+}
+
+fn telo_diagram(p: &Position) -> String {
+    let mut s = String::new();
+    for r in (0..3).rev() {
+        s.push_str(&format!("    {} ", r + 1));
+        for f in 0..3 {
+            let i = r * 3 + f;
+            let bit = 1u64 << i;
+            let u = p.unmoved & bit != 0;
+            let c = if p.bb[0] & bit != 0 {
+                if u {
+                    'w'
+                } else {
+                    'W'
+                }
+            } else if p.bb[1] & bit != 0 {
+                if u {
+                    'b'
+                } else {
+                    'B'
+                }
+            } else {
+                '.'
+            };
+            s.push(' ');
+            s.push(c);
+        }
+        s.push('\n');
+    }
+    s.push_str("       a b c\n");
+    s
+}
+
+/// Every telo position that is lost at once for the side to move, classified by the
+/// mechanism, with examples; then, for every lost position, the pattern that best play
+/// ends in.
+pub fn telo_patterns(rules: Rules) -> String {
+    use crate::solve::Value;
+    use std::collections::{BTreeMap, HashMap};
+    let s = crate::solve::solve_with(rules);
+    let g = Variant::Telo.geometry();
+    let start = Position::start(Variant::Telo, &rules);
+    type K = ([u64; 2], u64, Color);
+    let key = |p: &Position| (p.bb, p.unmoved, p.stm);
+    let mut index: HashMap<K, usize> = HashMap::new();
+    let mut pos = vec![start];
+    let mut kids: Vec<Vec<(usize, Move)>> = Vec::new();
+    index.insert(key(&start), 0);
+    let mut buf = Vec::new();
+    let mut i = 0;
+    while i < pos.len() {
+        let p = pos[i];
+        let mut ch = Vec::new();
+        if !matches!(s.value(&p), Value::Win(0) | Value::Loss(0)) {
+            generate(&p, &rules, &mut buf);
+            for m in buf.clone() {
+                let c = p.make(&m);
+                let id = *index.entry(key(&c)).or_insert_with(|| {
+                    pos.push(c);
+                    pos.len() - 1
+                });
+                ch.push((id, m));
+            }
+        }
+        kids.push(ch);
+        i += 1;
+    }
+    let n = pos.len();
+    let val: Vec<Value> = pos.iter().map(|p| s.value(p)).collect();
+    let mut o = format!(
+        "# How Fanoron-telo is won: every pattern\n\nStart: {}. Rules: a line wins only when all \
+         three stones have moved; blocked player {}. {n} reachable positions; start value {:?}.\n\n",
+        if rules.telo_rows_start {
+            "stones preset on the back rows"
+        } else {
+            "empty board, stones placed first"
+        },
+        blockade_words(rules.telo_blockade),
+        val[0]
+    );
+    // 1. Positions lost at once.
+    let mut cat: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut pat_of: Vec<Option<String>> = vec![None; n];
+    for i in 0..n {
+        let blocked_end = matches!(val[i], Value::Loss(0)) && {
+            generate(&pos[i], &rules, &mut buf);
+            matches!(
+                crate::game::position_outcome(&pos[i], &rules, &buf),
+                Outcome::Win(_, "blockade")
+            )
+        };
+        if matches!(val[i], Value::Loss(2)) || blocked_end {
+            let c = telo_pattern_of(&pos[i], &rules);
+            pat_of[i] = Some(c.clone());
+            cat.entry(c).or_default().push(i);
+        }
+    }
+    let total: usize = cat.values().map(|v| v.len()).sum();
+    // Wins that can only be made by shutting the opponent in.
+    let only_blockade = (0..n)
+        .filter(|&i| {
+            matches!(val[i], Value::Win(1))
+                && telo_winning_moves(&pos[i], &rules, &mut buf).is_empty()
+        })
+        .count();
+    let blockade_after_placement = (0..n)
+        .filter(|&i| {
+            pat_of[i].as_deref() == Some("blockade: no legal move")
+                && pos[i].unmoved.count_ones() == 6
+        })
+        .count();
+    o.push_str(&format!(
+        "Positions where the side to move has a win at once only by leaving the opponent no \
+         legal move (no line available): {only_blockade}. Blocked positions straight after \
+         the six stones are placed: {blockade_after_placement}.\n\n"
+    ));
+    o.push_str(&format!(
+        "## Positions where the side to move loses at once\n\n{total} positions. By pattern:\n\npositions\tpattern\n"
+    ));
+    let mut cats: Vec<_> = cat.iter().collect();
+    cats.sort_by_key(|(_, v)| std::cmp::Reverse(v.len()));
+    for (c, v) in &cats {
+        o.push_str(&format!("{}\t{c}\n", v.len()));
+    }
+    // 2. Best play from every lost position ends in which pattern?
+    let mut order: Vec<usize> = (0..n)
+        .filter(|&i| matches!(val[i], Value::Loss(_)))
+        .collect();
+    order.sort_by_key(|&i| match val[i] {
+        Value::Loss(d) => d,
+        _ => 0,
+    });
+    let mut end: Vec<Option<String>> = pat_of.clone();
+    for &i in &order {
+        if end[i].is_some() {
+            continue;
+        }
+        let Value::Loss(d) = val[i] else { continue };
+        if d < 2 {
+            continue;
+        }
+        // Loser's longest resistance, then the winner's fastest reply (first in move order).
+        if let Some(&(c, _)) = kids[i]
+            .iter()
+            .filter(|(c, _)| matches!(val[*c], Value::Win(e) if e + 1 == d))
+            .next()
+        {
+            if let Some(&(gc, _)) = kids[c]
+                .iter()
+                .find(|(gc, _)| matches!(val[*gc], Value::Loss(e) if e + 2 == d))
+            {
+                end[i] = end[gc].clone();
+            }
+        }
+    }
+    let mut by: BTreeMap<String, [u32; 4]> = BTreeMap::new();
+    for &i in &order {
+        let Value::Loss(d) = val[i] else { continue };
+        if d < 2 {
+            continue;
+        }
+        if let Some(e) = &end[i] {
+            let b = match d {
+                2 => 0,
+                4 => 1,
+                6 | 8 => 2,
+                _ => 3,
+            };
+            by.entry(e.clone()).or_default()[b] += 1;
+        }
+    }
+    o.push_str(
+        "\n## Where best play ends, from every lost position\n\nFor each position that is lost \
+         (the loser resisting as long as possible, the winner taking the quickest win), the \
+         pattern of the final position. Columns: how many plies the loss is away.\n\npattern\t\
+         lost in 2\tin 4\tin 6-8\tin 10+\n",
+    );
+    for (e, c) in &by {
+        o.push_str(&format!("{e}\t{}\t{}\t{}\t{}\n", c[0], c[1], c[2], c[3]));
+    }
+    // 3. Examples: fewest stones unmoved first, then board order.
+    o.push_str("\n## Examples\n\nCapital letters: stones that have moved; small letters: stones not yet moved.\n");
+    for (c, v) in &cats {
+        o.push_str(&format!("\n### {c} ({} positions)\n", v.len()));
+        let mut ex: Vec<usize> = v.to_vec();
+        ex.sort_by_key(|&i| {
+            (
+                pos[i].unmoved.count_ones(),
+                pos[i].bb[0],
+                pos[i].bb[1],
+                pos[i].stm.idx(),
+            )
+        });
+        for &i in ex.iter().take(2) {
+            let p = pos[i];
+            o.push_str(&format!(
+                "\n{} to move:\n{}",
+                p.stm.name(),
+                telo_diagram(&p)
+            ));
+            for (c, m) in &kids[i] {
+                let wins: Vec<String> = kids[*c]
+                    .iter()
+                    .filter(|(gc, _)| matches!(val[*gc], Value::Loss(0)) && pos[*gc].stm == p.stm)
+                    .map(|(_, w)| w.path(g))
+                    .collect();
+                o.push_str(&format!(
+                    "    {} loses to {}\n",
+                    m.path(g),
+                    wins.join(" or ")
+                ));
+            }
+        }
+    }
+    o
 }

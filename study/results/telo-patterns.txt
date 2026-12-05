@@ -1,0 +1,135 @@
+# How Fanoron-telo is won: every pattern
+
+Start: empty board, stones placed first. Rules: a line wins only when all three stones have moved; blocked player loses. 149150 reachable positions; start value Draw.
+
+Positions where the side to move has a win at once only by leaving the opponent no legal move (no line available): 2144. Blocked positions straight after the six stones are placed: 8.
+
+## Positions where the side to move loses at once
+
+5880 positions. By pattern:
+
+positions	pattern
+4088	threat: no stone can reach the point
+608	forced exit from the Laka (b2), opponent takes the point
+512	blockade: no legal move
+448	threat: double threat
+112	forced exit from a corner, opponent takes the point
+112	forced exit from an edge midpoint, opponent takes the point
+
+## Where best play ends, from every lost position
+
+For each position that is lost (the loser resisting as long as possible, the winner taking the quickest win), the pattern of the final position. Columns: how many plies the loss is away.
+
+pattern	lost in 2	in 4	in 6-8	in 10+
+forced exit from a corner, opponent takes the point	112	87	0	0
+forced exit from an edge midpoint, opponent takes the point	112	100	0	0
+forced exit from the Laka (b2), opponent takes the point	608	0	0	0
+threat: double threat	448	254	740	108
+threat: no stone can reach the point	4088	3087	2396	300
+
+## Examples
+
+Capital letters: stones that have moved; small letters: stones not yet moved.
+
+### threat: no stone can reach the point (4088 positions)
+
+white to move:
+    3  . . .
+    2  W B B
+    1  W W B
+       a b c
+    a2-a3 loses to b2-c3
+
+white to move:
+    3  . B .
+    2  W . B
+    1  W W B
+       a b c
+    a1-b2 loses to b3-c3
+    b1-b2 loses to b3-c3
+    a2-b2 loses to b3-c3
+    a2-a3 loses to b3-c3
+
+### forced exit from the Laka (b2), opponent takes the point (608 positions)
+
+white to move:
+    3  . . .
+    2  B W B
+    1  W W B
+       a b c
+    b2-a3 loses to c1-b2
+    b2-b3 loses to c1-b2
+    b2-c3 loses to c1-b2
+
+white to move:
+    3  B . .
+    2  B W .
+    1  W W B
+       a b c
+    b2-c2 loses to a2-b2
+    b2-b3 loses to a2-b2
+    b2-c3 loses to a2-b2
+
+### blockade: no legal move (512 positions)
+
+white to move:
+    3  b . .
+    2  W B .
+    1  W W B
+       a b c
+
+white to move:
+    3  B . .
+    2  W B .
+    1  W W b
+       a b c
+
+### threat: double threat (448 positions)
+
+black to move:
+    3  . B .
+    2  W W .
+    1  B B W
+       a b c
+    b3-a3 loses to c1-c2
+    b3-c3 loses to c1-c2 or a2-a3
+
+black to move:
+    3  . . B
+    2  W W .
+    1  B B W
+       a b c
+    c3-c2 loses to a2-a3
+    c3-b3 loses to c1-c2 or a2-a3
+
+### forced exit from a corner, opponent takes the point (112 positions)
+
+white to move:
+    3  B . .
+    2  W B .
+    1  W b W
+       a b c
+    c1-c2 loses to b1-c1
+
+black to move:
+    3  B . .
+    2  w W .
+    1  B B W
+       a b c
+    a3-b3 loses to a2-a3
+
+### forced exit from an edge midpoint, opponent takes the point (112 positions)
+
+white to move:
+    3  . . .
+    2  W B B
+    1  b W W
+       a b c
+    a2-a3 loses to a1-a2
+
+black to move:
+    3  . . .
+    2  W W B
+    1  B B w
+       a b c
+    c2-c3 loses to c1-c2
