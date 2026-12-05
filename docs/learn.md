@@ -13,8 +13,8 @@ Boards are drawn from White's side: `W` is a white stone, `B` a black stone, `.`
   - [Board, Laka and notation](#board): Points, lines, strong points, the Laka, and how moves are written.
 - **Fanoron-telo**
   - [Rules of Fanoron-telo](#telo-rules): Place three stones, then move them to make three in a row.
-  - [The Laka and the forced exit](#telo-laka): How telo games are really won: the forced Laka exit.
-  - [How far ahead to look](#telo-lookahead): Four moves of care and the Laka rule: you cannot lose.
+  - [Six ways to win](#telo-patterns): Every way a telo game is lost: two threats, three forced exits, and the blockade.
+  - [How far ahead to look](#telo-lookahead): Four moves of care and the Laka check: you cannot lose, on either start.
   - [A whole game, explained](#telo-game): Heritiana against level 3, with the mistakes marked.
 - **Fanoron-dimy and Fanoron-tsivy**
   - [Moving and capturing](#capture-rules): Approach, withdrawal, and why you must capture.
@@ -120,7 +120,7 @@ Each player has three stones. The board starts empty.
 
 *White's stones stand on the a1-b2-c3 diagonal, but none has moved yet (a dashed ring marks a stone that has not moved), so it is not a win. White must now move a stone, and the line breaks.*
 
-A player who cannot move loses. This can happen when all three stones are hemmed in. (A rule option in New game makes it a draw instead.) A position that comes back three times is a draw.
+A player who cannot move loses. This can happen when all three stones are hemmed in. (Rule options in New game can make it a draw, or a loss for the player who blocked.) A position that comes back three times is a draw, and so is a game where each player has made 30 moves without a line.
 
 **Your move** (White to play): White to move: make three in a row.
 
@@ -141,16 +141,64 @@ Answer: **c2-c3**. Right: a1-b2-c3, three moved stones on the diagonal.
 
 > **Tip.** Variant: in the **back-row start** (rule option in New game), White begins on a1-b1-c1 and Black on a3-b3-c3, with no placing. The starting rows do not count as lines until the stones have moved.
 
-<a id="telo-laka"></a>
+<a id="telo-patterns"></a>
 
-### The Laka and the forced exit
+### Six ways to win
 
-Fanoron-telo is solved: with best play on both sides it is a **draw**, from the first placement on. So games are won by mistakes. The computer found every position where all moves lose and sorted them; two patterns stand out:
+Fanoron-telo is solved: with best play on both sides it is a **draw**, from the first placement on. So games are won by mistakes. The study took every position in which the player to move is already lost (whatever they play, the opponent finishes next turn) and sorted them by how they are lost. There are exactly **six patterns**, in three families, and every lost game ends in one of them:
 
-- **A threat you cannot reach in time.** The opponent threatens a line, and none of your stones can get to the empty point first.
-- **The forced Laka exit.** Your stone on the Laka has to move, because every other move is impossible or loses, and the opponent steps into the Laka to finish a line through the centre.
+*Positions where the player to move loses at once, by pattern.*
 
-Four of the eight lines run through the Laka, so the player who holds it usually wins: in games where the loser resists to the end, the winner holds the Laka in about two thirds of the final positions.
+| Pattern | Lost positions, empty board | Back-row start |
+| --- | --- | --- |
+| **Threat out of reach**: one line is threatened, and none of your stones can get to the empty point | 4,088 | 846 |
+| **Double threat**: two lines are threatened at once | 448 | 152 |
+| **Forced exit from the Laka**: only your stone on b2 can move, and the opponent steps in behind it | 608 | 116 |
+| **Forced exit from an edge point** (a2, b1, c2 or b3) | 112 | 12 |
+| **Forced exit from a corner** | 112 | 4 |
+| **Blockade**: you have no legal move at all | 512 | 24 |
+
+The puzzles below show each pattern from the winner's side: play the move that sets it up.
+
+**1. Threat out of reach.** The simplest win: threaten a line where the empty point is out of the opponent's reach. A stone can only block by stepping onto the empty point, so check which enemy stones are next to it.
+
+**Your move** (White to play): White to move: make a threat that Black cannot stop.
+
+```
+3  . W B
+2  . W W
+1  . B B
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Look at the row a2-b2-c2. Which black stones could reach a2?
+
+Answer: **b3-a3**. Now a2 completes a2-b2-c2, and no black stone stands next to a2. Black cannot block it.
+
+</details>
+
+**2. Double threat.** Threaten two lines at once: the opponent can block only one. The Laka is on four of the eight lines, so a stone moving into it often makes two threats.
+
+**Your move** (White to play): White to move: threaten two lines at once.
+
+```
+3  B . W
+2  B . B
+1  . W W
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Which empty point lies on two lines that already hold a white stone?
+
+Answer: **c1-b2**. Into the Laka: White now threatens a1 (diagonal a1-b2-c3) and b3 (column b1-b2-b3). Black can stop only one.
+
+</details>
+
+**3. Forced exit.** No threat is needed. If only **one** of the opponent's stones can move, it must leave its point, and you step into the point it left to complete a line. It works on three kinds of point, the Laka, an edge point and a corner, and it often uses a stone of yours that has not moved yet: stepping in is what makes it count.
 
 ```
 3  W B .
@@ -159,11 +207,11 @@ Four of the eight lines run through the Laka, so the player who holds it usually
    a b c
 ```
 
-*From Heritiana's game: Black has just played 15...c3-b3. Step through.*
+*Forced exit from the Laka, from Heritiana's game after 15...c3-b3. Step through.*
 
 **16. c2-c3 b2-b1 17. a3-b2**
 
-- 16. c2-c3: White closes c3. Now Black's only moves are with the Laka stone: a2 and b3 are boxed in.
+- 16. c2-c3: White closes c3. Black's stones on a2 and b3 are boxed in, so only the Laka stone can move.
 - 16...b2-b1: Black must leave the Laka.
 - 17. a3-b2: White steps in: a1-b2-c3, three in a row.
 
@@ -193,6 +241,61 @@ Answer: **c2-c3**. Exactly. After c2-c3 every Black move takes the stone off b2,
 
 </details>
 
+**Your move** (White to play): White to move: leave Black only one movable stone, on the edge, and win.
+
+```
+3  . . W
+2  B . W
+1  w B B
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Count the empty points next to each black stone after your move.
+
+Answer: **c3-b2**. After c3-b2 Black's stones on b1 and c1 cannot move, so a2 must go to a3. Then White's unmoved a1 stone steps up to a2: a2-b2-c2, and a1 now counts as moved. The game goes on 14...a2-a3 15. a1-a2. The edge exit: Black left a2, White stepped in.
+
+</details>
+
+**Your move** (White to play): White to move: leave Black only one movable stone, in a corner, and win.
+
+```
+3  . . W
+2  W . B
+1  B w B
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Into the Laka. Which black stone still has an empty neighbour after that?
+
+Answer: **a2-b2**. After a2-b2 only Black's a1 stone can move, to a2. Then White's unmoved b1 stone steps into the corner: a1-b2-c3. The game goes on 14...a1-a2 15. b1-a1. The corner exit: Black left a1, White stepped in.
+
+</details>
+
+**4. Blockade.** If the opponent has no legal move at all, they lose (under the default rule; the rule options in New game can make a blockade a draw, or a loss for the player who blocked).
+
+**Your move** (White to play): White to move: leave Black with no legal move.
+
+```
+3  w . .
+2  B W W
+1  B B .
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's stones need empty neighbours to move. Which one empty point do they share?
+
+Answer: **c2-c1**. Black's three stones are hemmed in: every neighbouring point is taken.
+
+</details>
+
+> **Tip.** Before each move, ask two questions. **Can my opponent threaten a line I cannot reach, or two lines at once?** **After my move, will only one of my stones be able to move?** If so, that stone will have to leave its point, and the opponent may step in.
+
 **Your move** (Black to play): Black to move. Two of the four moves lose quickly. Find a safe one.
 
 ```
@@ -204,9 +307,9 @@ Answer: **c2-c3**. Exactly. After c2-c3 every Black move takes the stone off b2,
 
 <details><summary>Hint and answer</summary>
 
-Hint: After c3-b3 or b2-b3, ask what happens if White plays c2-c3 or takes the point you left.
+Hint: After c3-b3 or b2-b3, how many of your stones can still move? What happens after c2-c3?
 
-Answer: **b2-b1** or **b2-c1**. Safe. Leaving the Laka of your own free will is fine here; being forced off it later is what loses. In the game Black played c3-b3 and lost.
+Answer: **b2-b1** or **b2-c1**. Safe. Leaving the Laka of your own free will is fine here; being forced off it later is what loses. In the game Black played c3-b3 and lost to the forced Laka exit.
 
 </details>
 
@@ -214,18 +317,50 @@ Answer: **b2-b1** or **b2-c1**. Safe. Leaving the Laka of your own free will is 
 
 ### How far ahead to look
 
-How much must you calculate to never lose at Fanoron-telo? The study checked every game a careful player can reach, against any opponent. The player looks N moves ahead and refuses any move after which the opponent can force a line within that horizon. With the **Laka rule** the player also refuses any move that lets the opponent force a position where every move takes its stone off the Laka.
+How much must you calculate to never lose? The study checked every game a careful player can reach, against any opponent. The player looks N moves ahead (a move is one turn each) and refuses any move after which the opponent can force a line within that horizon. Some players also know the forced exits: either only the **Laka exit** (never let the Laka stone become your only movable stone) or **every exit** (never be left with only one movable stone).
 
-| Looks ahead | Can it lose? | Loses against perfect play (White / Black) |
+*In brackets: how often White / Black loses against perfect play, choosing at random among the moves it accepts.*
+
+| Looks ahead | Empty board: can it lose? | Back-row start: can it lose? |
 | --- | --- | --- |
-| 2 moves | yes | 22.7% / 25.6% |
-| 2 moves + Laka rule | yes | 7.2% / 11.6% |
-| 3 moves | yes | 7.2% / 8.6% |
-| 3 moves + Laka rule | yes | 2.3% / 2.3% |
-| 4 moves | yes | 2.2% / 3.6% |
-| **4 moves + Laka rule** | **never** | **0% / 0%** |
+| 2 moves | yes (22% / 27%) | yes (70% / 71%) |
+| 2 moves + Laka exit | yes (8% / 12%) | yes (50% / 53%) |
+| 2 moves + every exit | yes (4% / 6%) | yes (27% / 45%) |
+| 3 moves | yes (6% / 8%) | yes (58% / 52%) |
+| 3 moves + Laka exit | yes (2.4% / 2.5%) | yes (0% / 1.4%) |
+| 3 moves + every exit | yes (0.2% / 0.8%) | only in rare lines (0% in 10,000 games) |
+| 4 moves | yes (2% / 4%) | yes (24% / 40%) |
+| **4 moves + Laka exit** | **never** | **never** |
 
-The Laka rule is worth about one extra move of lookahead. Two or three moves of care avoid most losses; four moves plus the Laka rule is a guarantee, whether a blocked player loses or draws.
+**Four moves of lookahead plus the Laka check is a guarantee**, on both starts and under every blockade rule.
+
+**On the back-row start, is two or three moves plus the patterns enough?** Two moves is not: even knowing every exit, the player still loses a quarter to almost half of its games. Three moves plus avoiding every forced exit comes very close: it lost none of 10,000 random games. But it is not a guarantee, because a few deep traps exist. The shortest one:
+
+```
+3  b b b
+2  . . .
+1  w w w
+   a b c
+```
+
+*Back-row start: a trap deeper than three moves.*
+
+**1. a1-a2 a3-b2 2. b1-a1 b2-c2 3. c1-b1 c2-c1 4. a1-b2 b3-a3 5. b2-a1 c3-b2**
+
+- 1...a3-b2: Black takes the Laka.
+- 3. c1-b1: The mistake. It looks safe for three moves, but Black now wins by force 11 plies later.
+- 5...c3-b2: Black completes a3-b2-c1.
+
+Final position:
+
+```
+3  B . .
+2  W B .
+1  W W B
+   a b c
+```
+
+On the back-row start, lookahead matters even more than on the empty board: a player who looks only two moves ahead loses most games against perfect play.
 
 > **Tip.** Before every move: can my opponent make a line in their next moves? Can they trap my Laka stone so that it must leave? If either answer is yes, choose another move.
 
@@ -240,9 +375,9 @@ The Laka rule is worth about one extra move of lookahead. Two or three moves of 
 
 <details><summary>Hint and answer</summary>
 
-Hint: Find a move that leaves White only one legal move. Black's c1 stone has not moved yet, so it must move into the line.
+Hint: Find a move that leaves White only one movable stone. Black's c1 stone has not moved yet, so it must move into the line.
 
-Answer: **a3-a2**. Yes. a3-a2 boxes in White's stones on a1 and b1, so White's only move is c2-c3, and that empties c2: c1-c2 completes a2-b2-c2.
+Answer: **a3-a2**. Yes. a3-a2 boxes in White's stones on a1 and b1, so White's only move is c2-c3, and that empties c2: c1-c2 completes a2-b2-c2. A forced exit from an edge point.
 
 </details>
 
@@ -271,7 +406,7 @@ An empty board. White places first. **1. @b1 @a2 2. @b3 @b2 3. @c3 @c1 4. c3-c2 
 - 7...b2-c3: Black misses the win. a3-a2 would box in White's a1 and b1 stones, leaving c2-c3 as the only move, and then c1-c2 completes a2-b2-c2.
 - 10...a3-b2: Black takes the Laka again.
 - 14...b1-b2: Black holds the Laka, but its stones are getting crowded.
-- 15...c3-b3: The losing move. It looks safe, but White now wins in two moves.
+- 15...c3-b3: The losing move. It looks safe, but White now wins in two moves with a forced Laka exit.
 - 16. c2-c3: Every Black move now takes the stone off the Laka: the forced Laka exit.
 - 16...b2-b1: Black has to leave the centre.
 - 17. a3-b2: White takes the Laka: a1-b2-c3 is three in a row of moved stones. White wins.
