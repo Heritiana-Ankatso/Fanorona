@@ -1,10 +1,13 @@
 import './style.css';
 import {
   applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, loadRecord, mustCapture, other, parseFen, parseLegal,
-  positionKey, RecordError, squareName, startFen, toFen, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
+  positionKey, RecordError, squareName, startFen, toFen, toStored, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
 import { LEVEL_NAMES, levelName } from './levels';
+import { LANGS, lang, setLang, t, tn, translateDom, type Lang } from './i18n';
+/** Same as t, for functions with a local variable named t. */
+const tr = t;
 import { cancelSearch, requestMove, startAnalysis } from './engine-client';
 import {
   accuracy, completeScores, judge, JUDGEMENT_TEXT, scoreSentence, scoreText, whiteBar,
@@ -12,6 +15,10 @@ import {
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
+import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
+import {
+  clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
+} from './history';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -35,6 +42,10 @@ interface Saved {
   fen?: string;
   /** Player names from an imported record. */
   names?: Partial<Record<Color, string>>;
+  /** Id of the game in the saved games, and when it started. */
+  id?: string;
+  started?: string;
+  imported?: boolean;
 }
 
 const STORAGE_KEY = 'fanorona.v1';
@@ -74,6 +85,10 @@ let gameEndedManually: GameResult | null = null;
 let kbdCell = -1;
 /** Player names from an imported record (two-player mode). */
 let names: Partial<Record<Color, string>> = {};
+/** The current game's id in the saved games, when it started, and whether it was imported. */
+let gameId = newGameId();
+let gameStarted = new Date().toISOString();
+let gameImported = false;
 
 /** Engine analysis of the game: one entry per position, for the moves it was run on. */
 interface AnalysisState {
@@ -88,6 +103,8 @@ interface AnalysisState {
 let analysis: AnalysisState | null = null;
 /** The analysis panel, eval bar and best-move arrow are shown. */
 let showAnalysis = false;
+/** The opening explorer is shown (remembered on the device). */
+let showExplorer = localStorage.getItem('fanorona.explorer') === '1';
 
 // ---------------------------------------------------------------- persistence
 
@@ -99,6 +116,9 @@ function save(): void {
       moves: game.history.map((m) => m.stored),
       ended: gameEndedManually,
       names,
+      id: gameId,
+      started: gameStarted,
+      imported: gameImported,
     };
     const fen = toFen(game.start);
     if (fen !== startFen(game.start.variant, settings.options)) data.fen = fen;
@@ -114,35 +134,73 @@ function load(): void {
     if (!raw) return;
     const data = JSON.parse(raw) as Saved;
     settings = { ...settings, ...data.settings, options: withDefaults(data.settings.options) };
-    game = data.fen
-      ? new Game({ variant: settings.variant, options: settings.options, fen: data.fen })
-      : new Game({ variant: settings.variant, options: settings.options, vela: data.vela || undefined });
+    game = gameFromSaved({ variant: settings.variant, options: settings.options, fen: data.fen, vela: data.vela, moves: data.moves, ended: data.ended });
     names = data.names ?? {};
-    for (const t of data.moves) {
-      const m = parseLegal(game.position, game.options, t);
-      if (!m) break;
-      game.play(m);
-    }
-    if (data.ended) {
-      gameEndedManually = data.ended;
-      game.finish(data.ended);
-    }
+    if (data.id) gameId = data.id;
+    if (data.started) gameStarted = data.started;
+    gameImported = !!data.imported;
+    if (data.ended) gameEndedManually = data.ended;
   } catch {
     game = new Game({ variant: settings.variant, options: settings.options });
   }
+}
+
+/** Keeps the current game in the saved games (only games with at least one move). */
+function archive(): void {
+  if (!game.history.length) return;
+  const fen = toFen(game.start);
+  upsertGame({
+    id: gameId,
+    started: gameStarted,
+    saved: new Date().toISOString(),
+    variant: game.start.variant,
+    mode: settings.mode,
+    level: settings.level,
+    humanColor: settings.humanColor,
+    options: game.options,
+    vela: game.start.vela,
+    ...(fen !== startFen(game.start.variant, game.options) ? { fen } : {}),
+    names,
+    moves: game.history.map((m) => m.stored),
+    result: game.result,
+    ended: gameEndedManually,
+    imported: gameImported || undefined,
+  });
+}
+
+/** Rebuilds a saved game; stops at the first move that no longer replays. */
+function gameFromSaved(g: { variant: Variant; options: RuleOptions; fen?: string; vela: Color | 0; moves: string[]; ended?: GameResult | null }): Game {
+  const options = withDefaults(g.options);
+  const out = g.fen
+    ? new Game({ variant: g.variant, options, fen: g.fen })
+    : new Game({ variant: g.variant, options, vela: g.vela || undefined });
+  for (const t of g.moves) {
+    const m = parseLegal(out.position, out.options, t);
+    if (!m) break;
+    out.play(m);
+  }
+  if (g.ended && !out.result) out.finish(g.ended);
+  return out;
+}
+
+/** Starts a fresh entry in the saved games for the game now on the board. */
+function freshId(imported = false): void {
+  gameId = newGameId();
+  gameStarted = new Date().toISOString();
+  gameImported = imported;
 }
 
 // ---------------------------------------------------------------- helpers
 
 const apply = (m: Move) => applyMove(game.position, m, game.options);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const colorName = (c: Color) => (c === WHITE ? 'White' : 'Black');
+const colorName = (c: Color) => (c === WHITE ? t('White') : t('Black'));
 const isComputer = (c: Color) => settings.mode === 'computer' && c !== settings.humanColor;
 
 /** Short name of the side: "You", "Computer", or the colour with two players. */
 function who(c: Color): string {
   if (settings.mode === 'local') return names[c] || colorName(c);
-  return c === settings.humanColor ? 'You' : 'Computer';
+  return c === settings.humanColor ? t('You') : t('Computer');
 }
 
 function humanToMove(): boolean {
@@ -253,6 +311,7 @@ function endMove(): void {
 function afterMove(): void {
   render();
   if (game.result) {
+    archive();
     showResult();
     return;
   }
@@ -328,8 +387,8 @@ function onPointClick(cell: number): void {
       feedback(prefs, 0);
       commit(m);
       afterMove();
-    } else if (pos.board[cell]) toast('Place your stone on an empty point.');
-    else toast('The first stone may not go on the centre point.');
+    } else if (pos.board[cell]) toast(t('Place your stone on an empty point.'));
+    else toast(t('The first stone may not go on the centre point.'));
     return;
   }
 
@@ -361,7 +420,7 @@ function onPointClick(cell: number): void {
       return;
     }
     if (inChain) {
-      if (!pos.board[cell]) toast(nextSteps().canStop ? 'This stone cannot capture that way. Keep capturing or end your move.' : 'This stone cannot capture that way.');
+      if (!pos.board[cell]) toast(t(nextSteps().canStop ? 'This stone cannot capture that way. Keep capturing or end your move.' : 'This stone cannot capture that way.'));
       render();
       return;
     }
@@ -377,9 +436,9 @@ function onPointClick(cell: number): void {
     pendingDir = null;
   } else {
     if (pos.board[cell] === pos.turn) {
-      toast(mustCapture(pos, game.options) ? 'A capture is available, and this stone cannot capture.' : 'This stone cannot move.');
+      toast(t(mustCapture(pos, game.options) ? 'A capture is available, and this stone cannot capture.' : 'This stone cannot move.'));
     } else if (partial && !pos.board[cell]) {
-      toast(mustCapture(pos, game.options) ? 'You must capture, and that step does not.' : 'The stone cannot go there.');
+      toast(t(mustCapture(pos, game.options) ? 'You must capture, and that step does not.' : 'The stone cannot go there.'));
     }
     partial = null;
   }
@@ -397,6 +456,7 @@ function render(): void {
   renderPlayers();
   renderPanel();
   renderAnalysis();
+  renderExplorer();
   ensureAnalysis();
 }
 
@@ -589,7 +649,7 @@ function renderBoard(): void {
   if (bp) {
     if (bp.length > 1) parts.push(`<polyline class="best-path" points="${bp.map((c) => xy(c).join(',')).join(' ')}"/>`);
     const [x, y] = xy(bp[bp.length - 1]);
-    parts.push(`<circle class="best-end" cx="${x}" cy="${y}" r="${R * 0.55}"><title>Engine's best move</title></circle>`);
+    parts.push(`<circle class="best-end" cx="${x}" cy="${y}" r="${R * 0.55}"><title>${t("Engine's best move")}</title></circle>`);
   }
 
   // Keyboard cursor.
@@ -633,9 +693,9 @@ function isFresh(pos: Position, c: number): boolean {
 function pointLabel(c: number): string {
   const pos = game.position;
   const v = pos.board[c];
-  let s = `${squareName(pos.geo, c)}${v ? `, ${v === WHITE ? 'white' : 'black'} stone${isFresh(pos, c) ? ' not yet moved' : ''}` : ', empty'}`;
-  if (partial && c === currentPoint()) s += ', selected';
-  else if (humanToMove() && prefs.hints && nextSteps().steps.some((n) => n.to === c)) s += ', possible move';
+  let s = squareName(pos.geo, c) + ', ' + (v ? t(v === WHITE ? (isFresh(pos, c) ? 'white stone not yet moved' : 'white stone') : isFresh(pos, c) ? 'black stone not yet moved' : 'black stone') : t('empty'));
+  if (partial && c === currentPoint()) s += ', ' + t('selected');
+  else if (humanToMove() && prefs.hints && nextSteps().steps.some((n) => n.to === c)) s += ', ' + t('possible move');
   return s;
 }
 
@@ -650,26 +710,26 @@ function renderPlayer(el: HTMLElement, c: Color): void {
   const r = game.result;
   const active = !r && viewPly === null && pos.turn === c;
   const meta: string[] = [];
-  if (isComputer(c)) meta.push(`Level ${settings.level} · ${levelName(settings.level)}`);
-  if (settings.mode === 'local') meta.push(names[c] ? colorName(c) : c === WHITE ? 'Player 1 · moves first' : 'Player 2');
+  if (isComputer(c)) meta.push(`${t('Level {n}', { n: settings.level })} · ${t(levelName(settings.level))}`);
+  if (settings.mode === 'local') meta.push(names[c] ? colorName(c) : c === WHITE ? t('Player 1 · moves first') : t('Player 2'));
   else meta.push(colorName(c));
-  if (game.start.vela === c) meta.push('gives the vela');
+  if (game.start.vela === c) meta.push(t('gives the vela'));
   let turn = '';
-  if (r && r.winner === c) turn = 'Winner';
-  else if (active) turn = (thinking || animPos) && isComputer(c) ? 'Thinking <span class="dots"><i></i><i></i><i></i></span>' : 'To move';
+  if (r && r.winner === c) turn = t('Winner');
+  else if (active) turn = (thinking || animPos) && isComputer(c) ? t('Thinking') + ' <span class="dots"><i></i><i></i><i></i></span>' : t('To move');
   const stones = countStones(pos, c);
   const took = countStones(game.start, other(c)) - countStones(pos, other(c));
   const telo = isTeloRow(pos, game.options);
-  const count = telo ? `${stones}<small>of 3</small>` : `${stones}<small>${stones === 1 ? 'stone' : 'stones'}</small>`;
+  const count = telo ? `${stones}<small>${t('of 3')}</small>` : `${stones}<small>${tn(stones, 'stone', 'stones')}</small>`;
   const tray = !telo && took
-    ? `<span class="tray" title="Took ${took}">${`<i class="disc ${c === WHITE ? 'black' : 'white'}"></i>`.repeat(Math.min(took, 12))}${took > 12 ? `<b>+${took - 12}</b>` : ''}</span>`
+    ? `<span class="tray" title="${t('Took {n}', { n: took })}">${`<i class="disc ${c === WHITE ? 'black' : 'white'}"></i>`.repeat(Math.min(took, 12))}${took > 12 ? `<b>+${took - 12}</b>` : ''}</span>`
     : '';
   el.classList.toggle('active', active || (!!r && r.winner === c));
   el.innerHTML =
     `<span class="disc ${c === WHITE ? 'white' : 'black'}"></span>` +
     `<span class="who"><span class="name">${who(c)}${tray}</span><span class="meta">${meta.join(' · ')}</span></span>` +
     `<span class="turn">${turn}</span>` +
-    `<span class="count" aria-label="${stones} stones">${count}</span>`;
+    `<span class="count" aria-label="${tn(stones, '{n} stone', '{n} stones')}">${count}</span>`;
   (el.querySelector('.turn') as HTMLElement).style.display = turn ? 'inline-flex' : 'none';
 }
 
@@ -678,34 +738,34 @@ function statusText(): string {
   if (r) return resultText(r);
   const pos = game.position;
   const name = who(pos.turn);
-  if (thinking || animPos) return settings.mode === 'computer' ? 'The computer is thinking…' : '';
-  if (pendingDir !== null) return 'Both captures are possible. Choose one:';
+  if (thinking || animPos) return settings.mode === 'computer' ? t('The computer is thinking…') : '';
+  if (pendingDir !== null) return t('Both captures are possible. Choose one:');
   if (partial && partial.steps.length) {
     const { steps, canStop } = nextSteps();
-    if (steps.length && canStop) return 'Keep capturing, or end your move.';
-    if (steps.length) return 'Keep capturing with this stone.';
+    if (steps.length && canStop) return t('Keep capturing, or end your move.');
+    if (steps.length) return t('Keep capturing with this stone.');
   }
   const legal = game.legalMoves();
   if (legal.some((m) => m.type === 'drop')) {
     const left = 3 - countStones(pos, pos.turn);
-    return `${name === 'You' ? 'Place a stone' : `${name}: place a stone`} (${left} left).`;
+    return name === t('You') ? t('Place a stone ({n} left).', { n: left }) : t('{name}: place a stone ({n} left).', { name, n: left });
   }
   if (isTeloRow(pos, game.options) && game.options.teloLineNeedsMoved && pos.unmoved && game.history.length <= 8) {
-    return `${name === 'You' ? 'Your move' : `${name} to move`}. A line counts once all three stones have moved.`;
+    return (name === t('You') ? t('Your move.') : t('{name} to move.', { name })) + ' ' + t('A line counts once all three stones have moved.');
   }
   if (velaPhase1(pos, game.options)) {
     const n = velaThreshold(pos, game.options);
     if (game.options.velaStyle === 'smith') {
-      return pos.turn === pos.vela ? 'Vela: no capturing, and leave the opponent a capture.' : 'Vela: one stone per capture.';
+      return t(pos.turn === pos.vela ? 'Vela: no capturing, and leave the opponent a capture.' : 'Vela: one stone per capture.');
     }
     if (pos.turn === pos.vela) {
-      const leave = game.options.velaMustLeaveCapture ? ' Leave the opponent a capture.' : '';
-      return `Vela: no capturing until down to ${n} stones.${leave}`;
+      const leave = game.options.velaMustLeaveCapture ? ' ' + t('Leave the opponent a capture.') : '';
+      return t('Vela: no capturing until down to {n} stones.', { n }) + leave;
     }
   }
   const must = mustCapture(pos, game.options);
-  if (name === 'You') return must ? 'Your move. You must capture.' : 'Your move.';
-  return must ? `${name} to move, and must capture.` : `${name} to move.`;
+  if (name === t('You')) return t(must ? 'Your move. You must capture.' : 'Your move.');
+  return t(must ? '{name} to move, and must capture.' : '{name} to move.', { name });
 }
 
 const REASONS: Record<GameResult['reason'], string> = {
@@ -721,23 +781,26 @@ const REASONS: Record<GameResult['reason'], string> = {
 };
 
 function resultHeadline(r: GameResult): string {
-  if (r.winner === 0) return 'Draw';
-  if (settings.mode === 'computer') return r.winner === settings.humanColor ? 'You win!' : 'The computer wins';
-  return `${colorName(r.winner)} wins`;
+  if (r.winner === 0) return t('Draw');
+  if (settings.mode === 'computer') return r.winner === settings.humanColor ? t('You win!') : t('The computer wins');
+  return t('{name} wins', { name: colorName(r.winner) });
 }
 
 function resultText(r: GameResult): string {
-  if (r.winner === 0) return `Draw ${REASONS[r.reason]}.`;
-  return `${resultHeadline(r).replace('!', '')} ${REASONS[r.reason]}.`;
+  if (r.winner === 0) return t('Draw {how}.', { how: t(REASONS[r.reason]) });
+  if (settings.mode === 'computer') {
+    return t(r.winner === settings.humanColor ? 'You win {how}.' : 'The computer wins {how}.', { how: t(REASONS[r.reason]) });
+  }
+  return t('{name} wins {how}.', { name: colorName(r.winner), how: t(REASONS[r.reason]) });
 }
 
 function renderPanel(): void {
   $('#game-title').textContent = `${VARIANT_NAMES[game.start.variant]}${game.start.vela ? ' · vela' : ''}`;
-  const opp = settings.mode === 'computer' ? `vs computer, level ${settings.level}` : 'two players';
+  const opp = settings.mode === 'computer' ? t('vs computer, level {n}', { n: settings.level }) : t('two players');
   $('#game-sub').textContent = `${VARIANT_SIZES[game.start.variant]} · ${opp}`;
   const status = $('#status');
   const n = game.history.length;
-  status.textContent = viewPly !== null ? `Looking at ${viewPly ? `move ${viewPly} of ${n}` : 'the start'}.` : statusText();
+  status.textContent = viewPly !== null ? (viewPly ? t('Looking at move {i} of {n}.', { i: viewPly, n }) : t('Looking at the start.')) : statusText();
   ($('#btn-live') as HTMLButtonElement).hidden = viewPly === null;
   status.classList.toggle('win', !!game.result && settings.mode === 'computer' && game.result.winner === settings.humanColor);
 
@@ -747,8 +810,8 @@ function renderPanel(): void {
   choose.hidden = pendingDir === null;
   if (pendingDir !== null) {
     const n = (k: 'A' | 'W') => capturedIf({ dir: pendingDir!, cap: k }).length;
-    $('#btn-approach').textContent = `Approach (takes ${n('A')})`;
-    $('#btn-withdraw').textContent = `Withdrawal (takes ${n('W')})`;
+    $('#btn-approach').textContent = t('Approach (takes {n})', { n: n('A') });
+    $('#btn-withdraw').textContent = t('Withdrawal (takes {n})', { n: n('W') });
   }
   ($('#btn-end') as HTMLButtonElement).hidden = !(partial && partial.steps.length && canStop);
   ($('#btn-undo') as HTMLButtonElement).disabled = !game.history.length && !(partial && partial.steps.length);
@@ -772,11 +835,11 @@ function renderPanel(): void {
     const v = verdicts[i];
     const mark = v && v.judgement !== 'best' ? JUDGEMENT_TEXT[v.judgement].mark : '';
     const tags = `${pm.captured.length ? ` <small>×${pm.captured.length}</small>` : ''}${mark ? `<i class="j-${v!.judgement}">${mark}</i>` : ''}`;
-    const title = `Stored as ${pm.stored}${v ? ` · ${JUDGEMENT_TEXT[v.judgement].name}` : ''}`;
+    const title = `${t('Stored as {m}', { m: pm.stored })}${v ? ` · ${t(JUDGEMENT_TEXT[v.judgement].name)}` : ''}`;
     row += `<button type="button" class="mv${current ? ' last' : ''}" data-ply="${i + 1}" title="${title}"${current ? ' aria-current="step"' : ''}>${pm.pointPath}${tags}</button>`;
   });
   if (row) rows.push(row + '</li>');
-  list.innerHTML = rows.join('') || '<li class="empty">No moves yet. White moves first.</li>';
+  list.innerHTML = rows.join('') || `<li class="empty">${t('No moves yet. White moves first.')}</li>`;
   const cur = list.querySelector<HTMLElement>('.mv.last');
   if (cur && viewPly !== null) {
     // Scroll the list only (scrollIntoView would also scroll the page).
@@ -891,8 +954,8 @@ function shownMove(pos: Position, stored: string | null): string {
 }
 
 function judgementName(v: MoveVerdict, view: AnalysisView): string {
-  if (v.judgement === 'blunder' && view.exact) return 'Losing move';
-  return JUDGEMENT_TEXT[v.judgement].name;
+  if (v.judgement === 'blunder' && view.exact) return t('Losing move');
+  return t(JUDGEMENT_TEXT[v.judgement].name);
 }
 
 function renderAnalysis(): void {
@@ -920,8 +983,8 @@ function renderAnalysis(): void {
   const done = view.evals.filter(Boolean).length;
   const prog = $('#an-progress');
   if (analysis?.error) prog.textContent = analysis.error;
-  else if (analysis?.running) prog.textContent = `Analysing… ${done} of ${n + 1}`;
-  else prog.textContent = view.exact ? 'Exact, from the solved game' : 'Engine level 10';
+  else if (analysis?.running) prog.textContent = t('Analysing… {i} of {n}', { i: done, n: n + 1 });
+  else prog.textContent = t(view.exact ? 'Exact, from the solved game' : 'Engine level 10');
 
   renderGraph(view, at);
 
@@ -934,7 +997,7 @@ function renderAnalysis(): void {
     if (v) {
       const mark = JUDGEMENT_TEXT[v.judgement].mark;
       let t = `<b>${label}${mark && v.judgement !== 'best' ? ' ' + mark : ''}</b> <span class="j-${v.judgement}">${judgementName(v, view)}</span>`;
-      if (v.best && v.best !== pm.stored && v.judgement !== 'only' && v.judgement !== 'best') t += `. Best was <b>${shownMove(pm.before, v.best)}</b>`;
+      if (v.best && v.best !== pm.stored && v.judgement !== 'only' && v.judgement !== 'best') t += '. ' + tr('Best was {m}', { m: `<b>${shownMove(pm.before, v.best)}</b>` });
       lines.push(t + '.');
     } else lines.push(`<b>${label}</b>`);
   }
@@ -942,11 +1005,11 @@ function renderAnalysis(): void {
   if (e?.over === undefined && score) {
     let t = scoreSentence(score, shownTurn, view.exact);
     const pos = at === 0 ? game.start : game.history[at - 1].after;
-    if (e?.best) t += ` Best move: <b>${shownMove(pos, e.best)}</b>.`;
+    if (e?.best) t += ' ' + tr('Best move: {m}.', { m: `<b>${shownMove(pos, e.best)}</b>` });
     lines.push(t);
   } else if (e?.over !== undefined) {
-    lines.push(e.over === 0 ? 'The game is drawn.' : `${colorName(e.over as Color)} has won.`);
-  } else if (analysis?.running) lines.push('Waiting for the engine…');
+    lines.push(e.over === 0 ? tr('The game is drawn.') : tr('{name} has won.', { name: colorName(e.over as Color) }));
+  } else if (analysis?.running) lines.push(tr('Waiting for the engine…'));
   $('#an-move').innerHTML = lines.map((l) => `<span>${l}</span>`).join('');
 
   // Summary for each side.
@@ -959,7 +1022,7 @@ function renderAnalysis(): void {
       `<td class="j-inaccuracy">${count('inaccuracy')}</td><td class="j-mistake">${count('mistake', 'missed-win')}</td><td class="j-blunder">${count('blunder')}</td></tr>`;
   });
   $('#an-summary').innerHTML =
-    `<table><thead><tr><th></th><th title="Accuracy">Acc.</th><th title="Inaccuracies">?!</th><th title="Mistakes and missed wins">?</th><th title="${view.exact ? 'Losing moves' : 'Blunders'}">??</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    `<table><thead><tr><th></th><th title="${tr('Accuracy')}">${tr('Acc.')}</th><th title="${tr('Inaccuracies')}">?!</th><th title="${tr('Mistakes and missed wins')}">?</th><th title="${tr(view.exact ? 'Losing moves' : 'Blunders')}">??</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
 function renderGraph(view: AnalysisView, at: number): void {
@@ -1015,6 +1078,99 @@ function bestPath(pos: Position): number[] | null {
   return m.type === 'drop' ? [m.to] : applyMove(pos, m, game.options).path;
 }
 
+// ---------------------------------------------------------------- opening explorer
+
+function toggleExplorer(): void {
+  showExplorer = !showExplorer;
+  try {
+    localStorage.setItem('fanorona.explorer', showExplorer ? '1' : '0');
+  } catch {
+    /* not remembered */
+  }
+  render();
+}
+
+/** Position the explorer describes: the one browsed to, or the live one (not a move half made). */
+function explorerPosition(): Position {
+  if (viewPly !== null) return viewPly === 0 ? game.start : game.history[viewPly - 1].after;
+  return game.position;
+}
+
+const pct = (n: number, t: number) => Math.round((100 * n) / t);
+
+function renderExplorer(): void {
+  const btn = $('#btn-explore') as HTMLButtonElement;
+  btn.classList.toggle('on', showExplorer);
+  btn.setAttribute('aria-pressed', String(showExplorer));
+  const sec = $('#explorer');
+  sec.hidden = !showExplorer;
+  if (!showExplorer) return;
+  const body = $('#ex-body');
+  const variant = game.start.variant;
+  if (variant === 'telo') {
+    $('#ex-source').textContent = '';
+    body.innerHTML = `<p class="ex-empty">${t('Fanoron-telo is solved: every position has an exact result. Turn on Analyse to see whether each move wins, draws or loses.')}</p>`;
+    return;
+  }
+  if (!explorerLoaded()) {
+    body.innerHTML = `<p class="ex-empty muted">${t('Loading the opening games…')}</p>`;
+    loadExplorer().then((d) => {
+      if (d) render();
+      else body.innerHTML = `<p class="ex-empty">${t('The opening games could not be loaded. Check the connection and try again.')}</p>`;
+    });
+    return;
+  }
+  const total = explorerGames(variant);
+  $('#ex-source').textContent = t('{n} engine games', { n: total.toLocaleString(lang) });
+  const pos = explorerPosition();
+  const rows = explorerRows(pos, game.options);
+  const at = viewPly ?? game.history.length;
+  const next = game.history[at]?.stored;
+  if (!rows.length) {
+    const why = game.start.vela
+      ? 'The opening games are normal games, not vela games.'
+      : at === 0 ? 'No games start from this position.' : 'No games reached this position, or it is past the opening.';
+    body.innerHTML = `<p class="ex-empty">${t(why)}</p>`;
+    return;
+  }
+  const seg = (cls: string, n: number, total: number, label: string) => {
+    const p = pct(n, total);
+    return p ? `<span class="${cls}" style="width:${(100 * n) / total}%" title="${t(label)} ${p}%">${p >= 14 ? p + '%' : ''}</span>` : '';
+  };
+  body.innerHTML =
+    `<table class="ex-table"><thead><tr><th>${t('Move')}</th><th class="n">${t('Games')}</th><th>${t('White · draw · Black')}</th></tr></thead><tbody>` +
+    rows.map((r) => {
+      const stored = toStored(pos, r.move);
+      const played = stored === next;
+      return `<tr data-ex="${stored}"${played ? ` class="played" title="${t('Played in this game')}"` : ''}>` +
+        `<td class="mvt">${r.text}</td><td class="n">${r.games.toLocaleString(lang)}</td>` +
+        `<td><div class="ex-bar" role="img" aria-label="${t('White wins {w}%, draws {d}%, Black wins {b}%', { w: pct(r.white, r.games), d: pct(r.draws, r.games), b: pct(r.black, r.games) })}">` +
+        seg('w', r.white, r.games, 'White wins') + seg('d', r.draws, r.games, 'Draws') + seg('b', r.black, r.games, 'Black wins') +
+        '</div></td></tr>';
+    }).join('') +
+    `</tbody></table><p class="ex-note">${t('From engine self-play at depth 4, not human games. The first move of each game was chosen at random.')}</p>`;
+}
+
+/** A move chosen in the explorer: follow the game if it is the next move, else play it when allowed. */
+function onExplorerMove(stored: string): void {
+  const at = viewPly ?? game.history.length;
+  if (game.history[at]?.stored === stored) {
+    goTo(at + 1 >= game.history.length ? null : at + 1);
+    return;
+  }
+  if (viewPly !== null) {
+    toast(t('Go to the current position to play this move.'));
+    return;
+  }
+  if (game.result) return;
+  if (!humanToMove()) return;
+  const m = parseLegal(game.position, game.options, stored);
+  if (!m) return;
+  feedback(prefs, m.type === 'move' ? apply(m).captured.length : 0);
+  commit(m);
+  afterMove();
+}
+
 // ---------------------------------------------------------------- game records
 
 function recordTags(): Record<string, string> {
@@ -1038,11 +1194,13 @@ function importRecord(text: string): boolean {
     loaded = loadRecord(text, settings.options);
   } catch (e) {
     const msg = e instanceof RecordError || e instanceof Error ? e.message : String(e);
-    err.textContent = `${msg} The game was checked with the rule options of your games (New game → Rule options).`;
+    err.textContent = `${msg} ${t('The game was checked with the rule options of your games (New game → Rule options).')}`;
     return false;
   }
   stopSearch();
   stopAnalysis();
+  archive();
+  freshId(true);
   game = loaded.game;
   settings.variant = loaded.variant;
   settings.mode = 'local';
@@ -1060,10 +1218,136 @@ function importRecord(text: string): boolean {
   kbdCell = -1;
   showAnalysis = true;
   save();
+  archive();
   render();
   const moves = Math.ceil(game.history.length / 2);
-  toast(`Game imported: ${VARIANT_NAMES[loaded.variant]}, ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
+  toast(tn(moves, 'Game imported: {v}, {n} move.', 'Game imported: {v}, {n} moves.', { v: VARIANT_NAMES[loaded.variant] }));
   return true;
+}
+
+// ---------------------------------------------------------------- saved games
+
+const OUTCOME_MARK = { win: 'W', loss: 'L', draw: '½', unfinished: '…' } as const;
+const OUTCOME_NAME = { win: 'Won', loss: 'Lost', draw: 'Draw', unfinished: 'Unfinished' } as const;
+const SHORT_REASON: Record<GameResult['reason'], string> = {
+  'all-captured': 'all stones taken',
+  blockade: 'blockade',
+  vela: 'vela',
+  'move-limit': 'move limit',
+  'three-in-a-row': 'three in a row',
+  repetition: 'repetition',
+  'no-capture-limit': 'no captures',
+  agreement: 'agreed',
+  resignation: 'resignation',
+};
+
+function savedTitle(g: SavedGame): string {
+  if (g.mode === 'computer') {
+    return t('vs computer, level {n}', { n: g.level });
+  }
+  return t('{a} vs {b}', { a: g.names?.[WHITE] || t('Player 1'), b: g.names?.[BLACK] || t('Player 2') });
+}
+
+function savedWhen(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' }) +
+    ', ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+}
+
+function savedTags(g: SavedGame): Record<string, string> {
+  const opp = g.mode === 'computer' ? `Computer level ${g.level}` : '';
+  const white = g.mode === 'computer' ? (g.humanColor === WHITE ? 'You' : opp) : g.names?.[WHITE] || 'Player 1';
+  const black = g.mode === 'computer' ? (g.humanColor === BLACK ? 'You' : opp) : g.names?.[BLACK] || 'Player 2';
+  return { Date: g.started.slice(0, 10).replace(/-/g, '.'), White: white, Black: black };
+}
+
+function gamesFilter(): string {
+  return ((($('#games-dialog form') as HTMLFormElement).elements.namedItem('gv') as RadioNodeList).value) || 'all';
+}
+
+function renderGames(): void {
+  const all = loadHistory();
+  const v = gamesFilter();
+  const list = v === 'all' ? all : all.filter((g) => g.variant === v);
+  // Results against the computer, per level: the closest thing to a rating for now.
+  const stats = $('#games-stats');
+  if (v === 'all') {
+    const n = (o: string) => all.filter((g) => outcomeOf(g) === o).length;
+    stats.innerHTML = all.length
+      ? `<span>${tn(all.length, '<b>{n}</b> game', '<b>{n}</b> games')}</span><span>${t('<b>{n}</b> won', { n: n('win') })}</span><span>${t('<b>{n}</b> drawn', { n: n('draw') })}</span><span>${t('<b>{n}</b> lost', { n: n('loss') })}</span>`
+      : '';
+  } else {
+    const rec = recordVsComputer(all, v as Variant);
+    stats.innerHTML = rec.length
+      ? `<span>${t('Against the computer:')}</span>` + rec.map((r) =>
+        `<span class="lv" title="${t(levelName(r.level))}">${t('Level {n}', { n: r.level })} <b>+${r.win} =${r.draw} −${r.loss}</b></span>`).join('')
+      : '';
+  }
+  $('#games-list').innerHTML = list.length
+    ? list.map((g) => {
+      const o = outcomeOf(g);
+      const moves = Math.ceil(g.moves.length / 2);
+      const how = g.result ? ` · ${t(SHORT_REASON[g.result.reason])}` : '';
+      const side = g.mode === 'computer' ? ` · ${colorName(g.humanColor)}` : '';
+      const now = g.id === gameId ? `<span class="now">${t('On the board')}</span>` : '';
+      return `<li><button type="button" class="open" data-open="${g.id}"><span class="oc ${o}" title="${t(OUTCOME_NAME[o])}">${OUTCOME_MARK[o]}</span>` +
+        `<span class="gi"><b>${escapeHtml(savedTitle(g))}${now}</b><small>${VARIANT_NAMES[g.variant]}${g.vela ? ' · vela' : ''}${side} · ${tn(moves, '{n} move', '{n} moves')}${how}</small>` +
+        `<small>${savedWhen(g.started)}${g.imported ? ' · ' + t('imported') : ''}</small></span></button>` +
+        `<button type="button" class="del" data-del="${g.id}" aria-label="${t('Delete this game')}" title="${t('Delete')}"><svg aria-hidden="true"><use href="#i-trash" /></svg></button></li>`;
+    }).join('')
+    : `<li class="empty">${t(all.length ? 'No games of this kind yet.' : 'Your games will appear here as you play them.')}</li>`;
+  ($('#btn-games-export') as HTMLButtonElement).disabled = !list.length;
+  ($('#btn-games-clear') as HTMLButtonElement).hidden = !all.length;
+}
+
+function escapeHtml(t: string): string {
+  return t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+function openGames(): void {
+  archive();
+  renderGames();
+  ($('#games-dialog') as HTMLDialogElement).showModal();
+}
+
+/** Puts a saved game on the board: finished games to review, unfinished ones to play on. */
+function openSaved(id: string): void {
+  const g = loadHistory().find((x) => x.id === id);
+  if (!g) return;
+  ($('#games-dialog') as HTMLDialogElement).close();
+  if (g.id === gameId) return;
+  stopSearch();
+  stopAnalysis();
+  archive();
+  game = gameFromSaved(g);
+  settings = { ...settings, variant: g.variant, mode: g.mode, level: g.level, humanColor: g.humanColor, options: withDefaults(g.options) };
+  settings.flipped = g.mode === 'computer' && g.humanColor === BLACK;
+  names = g.names ?? {};
+  gameId = g.id;
+  gameStarted = g.started;
+  gameImported = !!g.imported;
+  gameEndedManually = g.ended ?? null;
+  partial = null;
+  pendingDir = null;
+  lastMove = game.history[game.history.length - 1] ?? null;
+  viewPly = null;
+  kbdCell = -1;
+  save();
+  render();
+  toast(t(game.result ? 'Game opened. Use Analyse to review it.' : 'Game opened. Play on from here.'));
+  maybeComputerMove();
+}
+
+function exportGames(): void {
+  const v = gamesFilter();
+  const list = loadHistory().filter((g) => v === 'all' || g.variant === v);
+  const text = list.slice().reverse().map((g) => gameFromSaved(g).toRecord(savedTags(g))).join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `fanorona-games-${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -1110,14 +1394,14 @@ function showResult(): void {
   if (!r) return;
   const dlg = $('#result-dialog') as HTMLDialogElement;
   $('#result-head').textContent = resultHeadline(r);
-  const reason = REASONS[r.reason];
+  const reason = t(REASONS[r.reason]);
   $('#result-text').textContent = reason[0].toUpperCase() + reason.slice(1) + '.';
   $('#result-art').innerHTML = resultArt(r);
   const pos = game.position;
   const moves = Math.ceil(game.history.length / 2);
   $('#result-stats').innerHTML = isTeloRow(pos, game.options)
-    ? `<span>${moves}<small>moves</small></span>`
-    : `<span>${moves}<small>moves</small></span><span>${countStones(pos, WHITE)}<small>white left</small></span><span>${countStones(pos, BLACK)}<small>black left</small></span>`;
+    ? `<span>${moves}<small>${tn(moves, 'move', 'moves')}</small></span>`
+    : `<span>${moves}<small>${tn(moves, 'move', 'moves')}</small></span><span>${countStones(pos, WHITE)}<small>${t('white left')}</small></span><span>${countStones(pos, BLACK)}<small>${t('black left')}</small></span>`;
   // Vela: offered after a decisive game of Fanoron-tsivy or Fanoron-dimy (spec section 9).
   const vela = $('#btn-vela') as HTMLButtonElement;
   vela.hidden = !(r.winner && game.start.variant !== 'telo' && !game.start.vela);
@@ -1142,6 +1426,8 @@ function stopSearch(): void {
 }
 
 function newGame(vela?: Color): void {
+  archive();
+  freshId();
   viewPly = null;
   stopSearch();
   partial = null;
@@ -1189,6 +1475,7 @@ function endManually(result: GameResult): void {
   partial = null;
   pendingDir = null;
   save();
+  archive();
   render();
   showResult();
 }
@@ -1234,7 +1521,7 @@ function syncForm(): void {
   $('#computer-opts').hidden = mode !== 'computer';
   const changed = optionsFromForm(f);
   const differs = (Object.keys(DEFAULT_OPTIONS) as (keyof RuleOptions)[]).some((k) => changed[k] !== DEFAULT_OPTIONS[k]);
-  $('#rules-badge').textContent = differs ? 'changed' : 'agreed rules';
+  $('#rules-badge').textContent = t(differs ? 'changed' : 'agreed rules');
 }
 
 function blockadeRule(v: string): RuleOptions['blockade'] {
@@ -1366,8 +1653,18 @@ function onBoardKey(e: KeyboardEvent): void {
 
 function init(): void {
   applyTheme(prefs);
+  translateDom();
+  const langSel = $('#lang-select') as HTMLSelectElement;
+  langSel.innerHTML = LANGS.map((l) => `<option value="${l.code}">${l.name}</option>`).join('');
+  langSel.value = lang;
+  langSel.addEventListener('change', (e) => {
+    e.stopPropagation();
+    setLang(langSel.value as Lang);
+    save();
+    location.reload();
+  });
   const levelSel = $('#new-form').querySelector('select[name=level]') as HTMLSelectElement;
-  levelSel.innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i + 1}">${i + 1}. ${n}</option>`).join('');
+  levelSel.innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i + 1}">${i + 1}. ${t(n)}</option>`).join('');
 
   load();
   if (game.history.length) lastMove = game.history[game.history.length - 1];
@@ -1412,6 +1709,27 @@ function init(): void {
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-new').addEventListener('click', openNewGameDialog);
   $('#btn-settings').addEventListener('click', openSettings);
+  $('#btn-games').addEventListener('click', openGames);
+  $('#games-dialog form').addEventListener('change', renderGames);
+  $('#games-list').addEventListener('click', async (e) => {
+    const t = e.target as Element;
+    const open = t.closest<HTMLElement>('[data-open]');
+    if (open) return openSaved(open.dataset.open!);
+    const del = t.closest<HTMLElement>('[data-del]');
+    if (del) {
+      deleteGame(del.dataset.del!);
+      if (del.dataset.del === gameId) freshId(gameImported);
+      renderGames();
+    }
+  });
+  $('#btn-games-export').addEventListener('click', exportGames);
+  $('#btn-games-clear').addEventListener('click', async () => {
+    if (await confirmDialog(t('Delete all games?'), t('Every saved game on this device is deleted. Save them as a file first to keep them.'), t('Delete all'))) {
+      clearHistory();
+      freshId(gameImported);
+      renderGames();
+    }
+  });
   $('#btn-flip').addEventListener('click', () => {
     settings.flipped = !settings.flipped;
     save();
@@ -1419,14 +1737,19 @@ function init(): void {
   });
   $('#btn-record').addEventListener('click', openRecord);
   $('#btn-analyse').addEventListener('click', toggleAnalysis);
+  $('#btn-explore').addEventListener('click', toggleExplorer);
+  $('#ex-body').addEventListener('click', (e) => {
+    const r = (e.target as Element).closest<HTMLElement>('[data-ex]');
+    if (r) onExplorerMove(r.dataset.ex!);
+  });
   const recText = $('#record-text') as HTMLTextAreaElement;
   $('#btn-record-copy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(recText.value);
-      toast('Game record copied.');
+      toast(t('Game record copied.'));
     } catch {
       recText.select();
-      toast('Could not copy. Your browser blocked the clipboard.');
+      toast(t('Could not copy. Your browser blocked the clipboard.'));
     }
   });
   $('#btn-record-save').addEventListener('click', () => {
@@ -1443,7 +1766,7 @@ function init(): void {
       $('#record-error').textContent = '';
     } catch {
       recText.focus();
-      toast('Paste with the keyboard or a long press: your browser blocked the clipboard.');
+      toast(t('Paste with the keyboard or a long press: your browser blocked the clipboard.'));
     }
   });
   ($('#record-file') as HTMLInputElement).addEventListener('change', async (e) => {
@@ -1459,12 +1782,12 @@ function init(): void {
   $('#btn-resign').addEventListener('click', async () => {
     if (game.result) return;
     const loser = settings.mode === 'computer' ? settings.humanColor : game.position.turn;
-    const text = settings.mode === 'computer' ? 'The computer wins the game.' : `${colorName(loser)} resigns and ${colorName(other(loser))} wins.`;
-    if (await confirmDialog('Resign?', text, 'Resign')) endManually({ winner: other(loser), reason: 'resignation' });
+    const text = settings.mode === 'computer' ? t('The computer wins the game.') : t('{a} resigns and {b} wins.', { a: colorName(loser), b: colorName(other(loser)) });
+    if (await confirmDialog(t('Resign?'), text, t('Resign'))) endManually({ winner: other(loser), reason: 'resignation' });
   });
   $('#btn-draw').addEventListener('click', async () => {
     if (game.result) return;
-    if (await confirmDialog('Agree a draw?', 'The game ends as a draw by agreement.', 'Agree draw')) {
+    if (await confirmDialog(t('Agree a draw?'), t('The game ends as a draw by agreement.'), t('Agree draw'))) {
       endManually({ winner: 0, reason: 'agreement' });
     }
   });

@@ -6,6 +6,7 @@
  * answers from its solved table, so a score there is exact: win, draw or loss.
  * Pure code (no DOM, no worker) so it can be tested with the engine in Node.
  */
+import { t, tn } from './i18n';
 
 /** Engine score from the side to move: a material estimate in hundredths of a stone, or a forced result in plies. */
 export type Score = { kind: 'cp'; n: number } | { kind: 'win'; n: number } | { kind: 'loss'; n: number };
@@ -204,14 +205,17 @@ export function scoreSentence(s: Score | null, turn: 1 | 2, exact: boolean): str
   if (!s) return '';
   const w = turn === 1 ? s : negate(s);
   if (w.kind !== 'cp') {
-    const side = w.kind === 'win' ? 'White' : 'Black';
+    const white = w.kind === 'win';
     const moves = Math.ceil(w.n / 2);
-    return moves ? `${side} wins with best play, in ${moves} ${moves === 1 ? 'move' : 'moves'}.` : `${side} has won.`;
+    if (!moves) return t(white ? 'White has won.' : 'Black has won.');
+    return tn(moves, white ? 'White wins with best play, in {n} move.' : 'Black wins with best play, in {n} move.',
+      white ? 'White wins with best play, in {n} moves.' : 'Black wins with best play, in {n} moves.');
   }
-  if (exact) return 'Draw with best play.';
+  if (exact) return t('Draw with best play.');
   const v = Math.abs(w.n / 100);
-  if (v < 0.2) return 'About level.';
-  return `${w.n > 0 ? 'White' : 'Black'} is ahead by about ${v.toFixed(1)} ${v === 1 ? 'stone' : 'stones'}.`;
+  if (v < 0.2) return t('About level.');
+  return tn(v, w.n > 0 ? 'White is ahead by about {n} stone.' : 'Black is ahead by about {n} stone.',
+    w.n > 0 ? 'White is ahead by about {n} stones.' : 'Black is ahead by about {n} stones.', { n: v.toFixed(1) });
 }
 
 export const JUDGEMENT_TEXT: Record<Judgement, { mark: string; name: string }> = {
