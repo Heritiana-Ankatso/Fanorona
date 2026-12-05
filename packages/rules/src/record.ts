@@ -135,7 +135,7 @@ export function loadRecord(text: string, options?: Partial<RuleOptions>): Loaded
   if (!rec.moves.length && !rec.tags.FEN && !rec.variant) throw new RecordError('No moves found in the record.');
   // [Setup "rows"]: Fanoron-telo with each side's stones starting on its back row (option teloStart).
   const setup = rec.tags.Setup?.trim().toLowerCase();
-  const opts = withDefaults({ ...options, teloStart: setup === 'rows' ? 'rows' : 'empty' } as Partial<RuleOptions>);
+  const opts = withDefaults({ ...options, teloStart: setup === 'rows' ? 'rows' : 'empty' });
   const tries = rec.variant ? [rec.variant] : guessVariant(rec.moves);
   let game: Game | null = null;
   let variant: Variant = tries[0];

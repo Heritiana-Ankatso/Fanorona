@@ -64,3 +64,17 @@ describe('game records', () => {
     expect(() => loadRecord('[Variant "telo"] 1. @b1 xyz')).toThrow(RecordError);
   });
 });
+
+describe('telo back-row start', () => {
+  it('reads [Setup "rows"] and writes it back', () => {
+    const g = new Game({ variant: 'telo', options: { teloStart: 'rows' } });
+    g.play(g.legalMoves()[0]);
+    g.play(g.legalMoves()[0]);
+    const text = g.toRecord();
+    expect(text).toContain('[Setup "rows"]');
+    const r = loadRecord(text);
+    expect(r.game.options.teloStart).toBe('rows');
+    expect(toFen(r.game.position)).toBe(toFen(g.position));
+    expect(loadRecord('[Variant "telo"] 1. @b1 *').game.options.teloStart).toBe('empty');
+  });
+});
