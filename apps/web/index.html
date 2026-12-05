@@ -24,6 +24,9 @@
         <a id="btn-learn" class="button learn-link" href="./learn.html" title="Rules, puzzles and strategy">
           <svg aria-hidden="true"><use href="#i-book" /></svg><span>Learn</span>
         </a>
+        <button id="btn-games" class="icon" aria-label="My games" title="My games">
+          <svg aria-hidden="true"><use href="#i-list" /></svg>
+        </button>
         <button id="btn-settings" class="icon" aria-label="Settings" title="Settings">
           <svg aria-hidden="true"><use href="#i-gear" /></svg>
         </button>
@@ -217,6 +220,29 @@
       </form>
     </dialog>
 
+    <dialog id="history-dialog" class="history" aria-labelledby="history-head">
+      <form method="dialog">
+        <h2 id="history-head">My games</h2>
+        <p id="history-sub" class="muted small"></p>
+        <div id="history-filter" class="segmented" role="group" aria-label="Show games of">
+          <button type="button" data-f="all">All</button>
+          <button type="button" data-f="telo">Telo</button>
+          <button type="button" data-f="dimy">Dimy</button>
+          <button type="button" data-f="tsivy">Sivy</button>
+        </div>
+        <ul id="history-list" class="history-list"></ul>
+        <p class="muted small">Your finished games stay on this device. Nothing is sent anywhere. Export them to keep a copy or to move them to another device.</p>
+        <div class="record-actions">
+          <button type="button" id="btn-history-export">Export all</button>
+          <label class="button">Import file<input type="file" id="history-file" accept=".txt,.pgn,.fgn,text/plain" hidden /></label>
+          <button type="button" id="btn-history-clear" class="danger-text">Delete all</button>
+        </div>
+        <div class="dialog-actions">
+          <button value="close" class="primary">Done</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="record-dialog" aria-labelledby="record-head">
       <form method="dialog">
         <h2 id="record-head">Game record</h2>
@@ -251,6 +277,7 @@
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-flip" viewBox="0 0 24 24"><path d="M7 4v15m0 0-3-3m3 3 3-3M17 20V5m0 0-3 3m3-3 3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></g></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none" /><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none" /></g></symbol>
       <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></g></symbol>
       <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16" /><path d="m7 15 4-5 3 3 5-6" /></g></symbol>
       <symbol id="i-draw" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14" /></g></symbol>

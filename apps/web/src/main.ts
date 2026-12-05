@@ -11,6 +11,9 @@ import {
   type MoveVerdict, type PositionEval, type Score,
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
+import {
+  archiveGame, clearGames, deleteGame, exportGames, importGames, listGames, newGameId, type ArchivedGame,
+} from './history';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 
 // ---------------------------------------------------------------- settings and state
@@ -35,6 +38,8 @@ interface Saved {
   fen?: string;
   /** Player names from an imported record. */
   names?: Partial<Record<Color, string>>;
+  /** Id of this game in the game history; '' for an imported game, which is not added to it. */
+  gameId?: string;
 }
 
 const STORAGE_KEY = 'fanorona.v1';
@@ -74,6 +79,8 @@ let gameEndedManually: GameResult | null = null;
 let kbdCell = -1;
 /** Player names from an imported record (two-player mode). */
 let names: Partial<Record<Color, string>> = {};
+/** Id of the game in the player's game history ('' = imported, not kept there). */
+let gameId = newGameId();
 
 /** Engine analysis of the game: one entry per position, for the moves it was run on. */
 interface AnalysisState {
@@ -99,6 +106,7 @@ function save(): void {
       moves: game.history.map((m) => m.stored),
       ended: gameEndedManually,
       names,
+      gameId,
     };
     const fen = toFen(game.start);
     if (fen !== startFen(game.start.variant, settings.options)) data.fen = fen;
@@ -118,6 +126,7 @@ function load(): void {
       ? new Game({ variant: settings.variant, options: settings.options, fen: data.fen })
       : new Game({ variant: settings.variant, options: settings.options, vela: data.vela || undefined });
     names = data.names ?? {};
+    gameId = data.gameId ?? newGameId();
     for (const t of data.moves) {
       const m = parseLegal(game.position, game.options, t);
       if (!m) break;
@@ -253,6 +262,7 @@ function endMove(): void {
 function afterMove(): void {
   render();
   if (game.result) {
+    archiveCurrent();
     showResult();
     return;
   }
@@ -1031,7 +1041,7 @@ function openRecord(): void {
   ($('#record-dialog') as HTMLDialogElement).showModal();
 }
 
-function importRecord(text: string): boolean {
+function importRecord(text: string, message?: string): boolean {
   const err = $('#record-error');
   let loaded;
   try {
@@ -1044,6 +1054,7 @@ function importRecord(text: string): boolean {
   stopSearch();
   stopAnalysis();
   game = loaded.game;
+  gameId = '';
   settings.variant = loaded.variant;
   settings.mode = 'local';
   settings.flipped = false;
@@ -1062,8 +1073,150 @@ function importRecord(text: string): boolean {
   save();
   render();
   const moves = Math.ceil(game.history.length / 2);
-  toast(`Game imported: ${VARIANT_NAMES[loaded.variant]}, ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
+  toast(message ?? `Game imported: ${VARIANT_NAMES[loaded.variant]}, ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
   return true;
+}
+
+// ---------------------------------------------------------------- game history
+
+/** Keep a finished game in the player's history (on this device only). */
+function archiveCurrent(): void {
+  const r = game.result;
+  if (!r || !gameId || !game.history.length) return;
+  const ok = archiveGame({
+    id: gameId,
+    ended: new Date().toISOString(),
+    variant: game.start.variant,
+    mode: settings.mode === 'computer' ? 'computer' : 'local',
+    ...(settings.mode === 'computer' ? { level: settings.level, human: settings.humanColor as 1 | 2 } : {}),
+    result: r.winner === 0 ? '1/2-1/2' : r.winner === WHITE ? '1-0' : '0-1',
+    reason: r.reason,
+    plies: game.history.length,
+    record: game.toRecord({ ...recordTags(), Termination: r.reason }),
+  });
+  if (!ok) toast('This game could not be kept in My games: the device storage is full.');
+}
+
+function historyOutcome(g: ArchivedGame): { word: string; cls: string } {
+  if (g.result === '1/2-1/2') return { word: 'Draw', cls: 'draw' };
+  const white = g.result === '1-0';
+  if (g.mode === 'computer') return (g.human === 1) === white ? { word: 'Won', cls: 'won' } : { word: 'Lost', cls: 'lost' };
+  if (g.result === '*') return { word: 'Unfinished', cls: 'draw' };
+  return { word: white ? 'White won' : 'Black won', cls: 'neutral' };
+}
+
+const HISTORY_FILTERS = ['all', 'telo', 'dimy', 'tsivy'] as const;
+let historyFilter: (typeof HISTORY_FILTERS)[number] = 'all';
+
+function renderHistory(): void {
+  const all = listGames();
+  const list = all.filter((g) => historyFilter === 'all' || g.variant === historyFilter).reverse();
+  // Score against the computer, for the games shown.
+  const vs = list.filter((g) => g.mode === 'computer');
+  const score = { won: 0, draw: 0, lost: 0 };
+  for (const g of vs) {
+    const o = historyOutcome(g).cls as keyof typeof score;
+    if (o in score) score[o]++;
+  }
+  $('#history-sub').textContent = all.length
+    ? `${all.length} ${all.length === 1 ? 'game' : 'games'} kept on this device.` +
+      (vs.length ? ` Against the computer: ${score.won} won, ${score.draw} drawn, ${score.lost} lost.` : '')
+    : '';
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#history-filter button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.f === historyFilter));
+  }
+  const ul = $('#history-list');
+  if (!list.length) {
+    ul.innerHTML = `<li class="history-empty">${all.length ? 'No games of this kind yet.' : 'Finished games appear here. Play a game to the end, or import a file of games.'}</li>`;
+  } else {
+    const fmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    ul.innerHTML = list
+      .map((g) => {
+        const o = historyOutcome(g);
+        const opp = g.mode === 'computer' ? `vs computer, level ${g.level}` : g.mode === 'local' ? 'Two players' : 'Imported';
+        const moves = Math.ceil(g.plies / 2);
+        const short = g.variant === 'tsivy' ? 'Sivy' : g.variant === 'dimy' ? 'Dimy' : 'Telo';
+        return `<li><button type="button" class="history-open" data-id="${g.id}">
+            <span class="history-variant v-${g.variant}">${short}</span>
+            <span class="history-main"><b class="${o.cls}">${o.word}</b> <span>${opp}</span>
+              <small>${fmt.format(new Date(g.ended))} · ${moves} ${moves === 1 ? 'move' : 'moves'}</small></span>
+          </button>
+          <button type="button" class="icon history-del" data-del="${g.id}" aria-label="Delete this game" title="Delete">×</button></li>`;
+      })
+      .join('');
+  }
+  ($('#btn-history-export') as HTMLButtonElement).disabled = !all.length;
+  ($('#btn-history-clear') as HTMLButtonElement).disabled = !all.length;
+}
+
+function openHistory(): void {
+  renderHistory();
+  ($('#history-dialog') as HTMLDialogElement).showModal();
+}
+
+function downloadText(text: string, name: string): void {
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function initHistory(): void {
+  const dlg = $('#history-dialog') as HTMLDialogElement;
+  $('#btn-games').addEventListener('click', openHistory);
+  $('#history-filter').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-f]');
+    if (!b) return;
+    historyFilter = b.dataset.f as typeof historyFilter;
+    renderHistory();
+  });
+  $('#history-list').addEventListener('click', async (e) => {
+    const t = e.target as Element;
+    const del = t.closest<HTMLElement>('[data-del]');
+    if (del) {
+      deleteGame(del.dataset.del!);
+      renderHistory();
+      return;
+    }
+    const open = t.closest<HTMLElement>('[data-id]');
+    if (!open) return;
+    const g = listGames().find((x) => x.id === open.dataset.id);
+    if (!g) return;
+    if (game.history.length && !game.result && gameId) {
+      dlg.close();
+      const ok = await confirmDialog('Leave this game?', 'The game in progress is not finished and will not be kept in My games.', 'Open the old game');
+      if (!ok) return dlg.showModal();
+    }
+    dlg.close();
+    importRecord(g.record, 'Replaying the game. Analyse shows where it was won or lost.');
+  });
+  $('#btn-history-export').addEventListener('click', () => {
+    downloadText(exportGames(listGames()), `fanorona-games-${new Date().toISOString().slice(0, 10)}.txt`);
+  });
+  ($('#history-file') as HTMLInputElement).addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    const { added, failed, skipped } = importGames(await f.text(), settings.options);
+    renderHistory();
+    const parts = [`${added} ${added === 1 ? 'game' : 'games'} added`];
+    if (skipped) parts.push(`${skipped} already there`);
+    if (failed) parts.push(`${failed} could not be read with your rule options`);
+    toast(parts.join(', ') + '.');
+  });
+  $('#btn-history-clear').addEventListener('click', async () => {
+    dlg.close();
+    const n = listGames().length;
+    if (await confirmDialog('Delete all games?', `All ${n} games in My games are deleted from this device. Export them first to keep a copy.`, 'Delete all')) {
+      clearGames();
+      toast('My games is empty.');
+    }
+    renderHistory();
+    dlg.showModal();
+  });
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -1149,6 +1302,7 @@ function newGame(vela?: Color): void {
   lastMove = null;
   gameEndedManually = null;
   names = {};
+  gameId = newGameId();
   stopAnalysis();
   game = new Game({ variant: settings.variant, options: settings.options, vela });
   settings.flipped = settings.mode === 'computer' && settings.humanColor === BLACK;
@@ -1185,6 +1339,7 @@ function endManually(result: GameResult): void {
   if (game.result) return;
   gameEndedManually = result;
   game.finish(result);
+  archiveCurrent();
   stopSearch();
   partial = null;
   pendingDir = null;
@@ -1430,12 +1585,7 @@ function init(): void {
     }
   });
   $('#btn-record-save').addEventListener('click', () => {
-    const blob = new Blob([recText.value], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `fanorona-${game.start.variant === 'tsivy' ? 'sivy' : game.start.variant}-${new Date().toISOString().slice(0, 10)}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    downloadText(recText.value, `fanorona-${game.start.variant === 'tsivy' ? 'sivy' : game.start.variant}-${new Date().toISOString().slice(0, 10)}.txt`);
   });
   $('#btn-record-paste').addEventListener('click', async () => {
     try {
@@ -1481,6 +1631,7 @@ function init(): void {
     settings.options = tmp;
   });
   $('#settings-form').addEventListener('change', readSettings);
+  initHistory();
 
   const result = $('#result-dialog') as HTMLDialogElement;
   $('#btn-vela').addEventListener('click', () => {

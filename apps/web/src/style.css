@@ -427,3 +427,36 @@ a.learn-link {
 a.learn-link svg { width: 20px; height: 20px; }
 a.learn-link:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); }
 @media (max-width: 520px) { a.learn-link span { display: none; } a.learn-link { padding: 9px 12px; } }
+
+/* My games */
+.segmented { display: flex; gap: 4px; padding: 3px; background: var(--surface-2); border-radius: 12px; margin-bottom: 10px; }
+.segmented button { flex: 1; min-height: 36px; padding: 4px 8px; border: 0; background: transparent; font-weight: 550; color: var(--muted); }
+.segmented button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+.history-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: min(46dvh, 420px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.history-list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.history-list li:last-child { border-bottom: 0; }
+.history-empty { padding: 18px 14px; color: var(--muted); font-size: .9rem; }
+.history-open {
+  flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; text-align: left;
+  border: 0; border-radius: 0; background: transparent; padding: 8px 12px; min-height: 56px;
+}
+.history-open:hover { background: var(--surface-2); }
+.history-main { display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
+.history-main small { flex-basis: 100%; color: var(--muted); font-size: .8rem; }
+.history-main .won { color: #2f7d32; }
+.history-main .lost { color: var(--danger); }
+.history-variant {
+  flex: none; width: 46px; text-align: center; font-size: .72rem; font-weight: 650; padding: 4px 0; border-radius: 8px;
+  background: var(--surface-2); color: var(--muted);
+}
+.history-del { color: var(--muted); font-size: 1.3rem; }
+button.danger-text { color: var(--danger); }
+:root[data-theme='dark'] .history-main .won { color: #7fd48a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .history-main .won { color: #7fd48a; } }
+@media (max-width: 420px) {
+  .top-actions { gap: 2px; }
+  .top-actions button.icon { width: 40px; }
+  a.learn-link { padding: 9px 10px; }
+  .brand { gap: 8px; }
+  .brand-game { font-size: 1.05rem; }
+}
