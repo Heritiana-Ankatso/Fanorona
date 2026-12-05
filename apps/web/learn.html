@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4ede2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14100c" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Learn Fanorona, the Malagasy strategy game: rules, interactive boards, puzzles and strategy for Fanoron-telo, Fanoron-dimy and Fanoron-tsivy." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>Learn Fanorona</title>
+  </head>
+  <body class="learn-page">
+    <header class="top">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><use href="#logo" /></svg>
+        <div class="brand-text">
+          <span class="brand-name">Fanorona</span>
+          <h1 class="brand-game">Learn</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-contents" class="icon learn-menu" aria-label="Contents" aria-expanded="false" aria-controls="learn-nav">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+        <a class="button primary" href="./index.html">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor" /></svg><span>Play</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="learn">
+      <nav id="learn-nav" class="learn-nav" aria-label="Lessons"></nav>
+      <article id="lesson" class="lesson" tabindex="-1"></article>
+    </main>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style="stop-color:var(--board-1)" /><stop offset="1" style="stop-color:var(--board-2)" /></linearGradient>
+        <radialGradient id="g-white" cx=".38" cy=".32" r=".75">
+          <stop offset="0" style="stop-color:var(--stone-w1)" /><stop offset=".55" style="stop-color:var(--stone-w2)" /><stop offset="1" style="stop-color:var(--stone-w3)" /></radialGradient>
+        <radialGradient id="g-black" cx=".38" cy=".3" r=".8">
+          <stop offset="0" style="stop-color:var(--stone-b1)" /><stop offset=".5" style="stop-color:var(--stone-b2)" /><stop offset="1" style="stop-color:var(--stone-b3)" /></radialGradient>
+        <radialGradient id="g-shadow"><stop offset=".55" stop-color="#000" stop-opacity=".38" /><stop offset="1" stop-color="#000" stop-opacity="0" /></radialGradient>
+      </defs>
+      <symbol id="logo" viewBox="0 0 32 32">
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="#7a4a22" />
+        <path d="M8 8h16v16H8zM8 8l16 16M24 8 8 24M16 8v16M8 16h16" stroke="#f3d9a8" stroke-width="1.6" fill="none" />
+        <circle cx="8" cy="24" r="3.6" fill="#fbf6ec" /><circle cx="24" cy="8" r="3.6" fill="#231d19" stroke="#f3d9a8" stroke-width=".8" />
+      </symbol>
+    </svg>
+    <script type="module" src="./src/learn/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,538 @@
+# Learn Fanorona
+
+<!-- Generated from apps/web/src/learn/content.ts by apps/web/test/learn.test.ts (UPDATE_LEARN=1 npm test). Edit the content file, not this one. -->
+
+A guide to the three Fanorona games, from the first rules to strategy. The same lessons, with boards you can step through and puzzles you can play, are in the app under **Learn**: <https://heritiana-ankatso.github.io/Fanorona/learn.html>.
+
+Boards are drawn from White's side: `W` is a white stone, `B` a black stone, `.` an empty point. In Fanoron-telo a lowercase `w` or `b` is a stone that has not moved since it was placed.
+
+## Contents
+
+- **Start here**
+  - [The three games](#welcome): What Fanorona is and how this guide works.
+  - [Board, Laka and notation](#board): Points, lines, strong points, the Laka, and how moves are written.
+- **Fanoron-telo**
+  - [Rules of Fanoron-telo](#telo-rules): Place three stones, then move them to make three in a row.
+  - [The Laka and the forced exit](#telo-laka): How telo games are really won: the forced Laka exit.
+  - [How far ahead to look](#telo-lookahead): Four moves of care and the Laka rule: you cannot lose.
+  - [A whole game, explained](#telo-game): Heritiana against level 3, with the mistakes marked.
+- **Fanoron-dimy and Fanoron-tsivy**
+  - [Moving and capturing](#capture-rules): Approach, withdrawal, and why you must capture.
+  - [Capture chains](#chains): Keep capturing with the same stone, with two limits.
+  - [How a game ends, and vela](#game-end): Winning, draws, and the vela handicap game.
+  - [Fanoron-dimy openings](#dimy-start): Only one first move holds for White.
+  - [Fanoron-tsivy openings](#sivy-start): Two balanced first moves.
+- **Strategy**
+  - [Middlegame principles](#middlegame): Edges, strong points and hanging stones.
+  - [Endings](#endings): One extra stone usually wins.
+  - [How to improve](#practice): A practice plan with the app.
+
+## Start here
+
+<a id="welcome"></a>
+
+### The three games
+
+Fanorona is the board game of Madagascar. It is played on a board of lines: stones stand on the points where the lines meet and move along the lines. There are three games, all played on the same kind of board in three sizes:
+
+- **Fanoron-telo** (three): a 3 × 3 board with three stones each. Like noughts and crosses, but the stones then move. The first game children learn.
+- **Fanoron-dimy** (five): a 5 × 5 board with 12 stones each, and the same capturing rules as the big game.
+- **Fanoron-tsivy** (nine), *Sivy* for short: the 9 × 5 board with 22 stones each. This is the main game.
+
+```
+3  . . .
+2  . . .
+1  . . .
+   a b c
+```
+
+*Fanoron-telo: an empty 3 × 3 board.*
+
+```
+5  B B B B B
+4  B B B B B
+3  B W . B W
+2  W W W W W
+1  W W W W W
+   a b c d e
+```
+
+*Fanoron-dimy at the start.*
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W B W . B W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+*Fanoron-tsivy at the start.*
+
+The guide goes from the first rules to strategy. Boards with arrows below them can be stepped through. Boards marked **Your move** are puzzles: play the move on the board. Strategy advice comes from the project's strategy study, where every claim is checked by computer: the telo game is solved completely, and the endings of the larger games are solved up to 5 or 7 stones.
+
+> **Tip.** Start with Fanoron-telo if you are new. It teaches the board and the idea of looking ahead in a few minutes.
+
+<a id="board"></a>
+
+### Board, Laka and notation
+
+Every point is joined to its neighbours across and up and down. Every second point also has **diagonal lines**: these are the *strong points*, because a stone there can move in eight directions instead of four. On every board the corners and the centre are strong points.
+
+```
+5  B . . . .
+4  . . . . .
+3  . B . . .
+2  . . . W .
+1  . . . . .
+   a b c d e
+```
+
+*White's stone on d2 is on a strong point: it can step in eight directions. Black's stone on b3 is on a weak point: only four.* (Points marked: d2, b3.)
+
+The centre point is called the **Laka**: `b2` in Fanoron-telo, `c3` in Fanoron-dimy and `e3` in Fanoron-tsivy. In the capturing games it is the only empty point at the start, so the first move is always into the Laka.
+
+**Names of points.** Files are lettered from the left (a, b, c, ...) and ranks numbered from White's side (1 at the bottom). White plays from the bottom and always moves first.
+
+**Writing moves.** A move is written as the points the stone passes through: `f2-e3`. A capture adds **A** for approach or **W** for withdrawal: `f2-e3A`. A capture chain lists every point: `c1-c2A-d2A`. In Fanoron-telo a placed stone is written with @: `@b2`.
+
+**Counting moves.** As in chess, a *move* is one turn by each player: move 15 is White's 15th turn and Black's reply. `15. b3-a3 c3-b3` means White played b3-a3 and Black answered c3-b3; `15...c3-b3` is Black's half of move 15 alone.
+
+## Fanoron-telo
+
+<a id="telo-rules"></a>
+
+### Rules of Fanoron-telo
+
+Each player has three stones. The board starts empty.
+
+1. **Placing.** White places a stone on any empty point, then Black, until all six stones are on the board.
+2. **Moving.** Then players take turns moving one of their stones one step along a line to an empty neighbouring point. Diagonal steps are only possible along the drawn diagonals (through the corners and the Laka).
+3. **Winning.** Make three in a row on any line: a row, a column or one of the two diagonals. All three stones must have **moved** since they were placed: a line of freshly placed stones does not count.
+
+```
+3  . . w
+2  b w b
+1  w . b
+   a b c
+```
+
+*White's stones stand on the a1-b2-c3 diagonal, but none has moved yet (a dashed ring marks a stone that has not moved), so it is not a win. White must now move a stone, and the line breaks.*
+
+A player who cannot move loses. This can happen when all three stones are hemmed in. (A rule option in New game makes it a draw instead.) A position that comes back three times is a draw.
+
+**Your move** (White to play): White to move: make three in a row.
+
+```
+3  . B .
+2  B W W
+1  W . B
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Look at the diagonal through the Laka.
+
+Answer: **c2-c3**. Right: a1-b2-c3, three moved stones on the diagonal.
+
+</details>
+
+> **Tip.** Variant: in the **back-row start** (rule option in New game), White begins on a1-b1-c1 and Black on a3-b3-c3, with no placing. The starting rows do not count as lines until the stones have moved.
+
+<a id="telo-laka"></a>
+
+### The Laka and the forced exit
+
+Fanoron-telo is solved: with best play on both sides it is a **draw**, from the first placement on. So games are won by mistakes. The computer found every position where all moves lose and sorted them; two patterns stand out:
+
+- **A threat you cannot reach in time.** The opponent threatens a line, and none of your stones can get to the empty point first.
+- **The forced Laka exit.** Your stone on the Laka has to move, because every other move is impossible or loses, and the opponent steps into the Laka to finish a line through the centre.
+
+Four of the eight lines run through the Laka, so the player who holds it usually wins: in games where the loser resists to the end, the winner holds the Laka in about two thirds of the final positions.
+
+```
+3  W B .
+2  B B W
+1  W . .
+   a b c
+```
+
+*From Heritiana's game: Black has just played 15...c3-b3. Step through.*
+
+**16. c2-c3 b2-b1 17. a3-b2**
+
+- 16. c2-c3: White closes c3. Now Black's only moves are with the Laka stone: a2 and b3 are boxed in.
+- 16...b2-b1: Black must leave the Laka.
+- 17. a3-b2: White steps in: a1-b2-c3, three in a row.
+
+Final position:
+
+```
+3  . B W
+2  B W .
+1  W B .
+   a b c
+```
+
+**Your move** (White to play): White to move: force Black's stone off the Laka and win.
+
+```
+3  W B .
+2  B B W
+1  W . .
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's stones on a2 and b3 can only move to points White can take away. Which empty point would Black's other stones use?
+
+Answer: **c2-c3**. Exactly. After c2-c3 every Black move takes the stone off b2, and White steps in next move. The game goes on 16...b2-b1 17. a3-b2. Black had to leave the Laka, and a1-b2-c3 completes the line.
+
+</details>
+
+**Your move** (Black to play): Black to move. Two of the four moves lose quickly. Find a safe one.
+
+```
+3  W . B
+2  B B W
+1  W . .
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: After c3-b3 or b2-b3, ask what happens if White plays c2-c3 or takes the point you left.
+
+Answer: **b2-b1** or **b2-c1**. Safe. Leaving the Laka of your own free will is fine here; being forced off it later is what loses. In the game Black played c3-b3 and lost.
+
+</details>
+
+<a id="telo-lookahead"></a>
+
+### How far ahead to look
+
+How much must you calculate to never lose at Fanoron-telo? The study checked every game a careful player can reach, against any opponent. The player looks N moves ahead and refuses any move after which the opponent can force a line within that horizon. With the **Laka rule** the player also refuses any move that lets the opponent force a position where every move takes its stone off the Laka.
+
+| Looks ahead | Can it lose? | Loses against perfect play (White / Black) |
+| --- | --- | --- |
+| 2 moves | yes | 22.7% / 25.6% |
+| 2 moves + Laka rule | yes | 7.2% / 11.6% |
+| 3 moves | yes | 7.2% / 8.6% |
+| 3 moves + Laka rule | yes | 2.3% / 2.3% |
+| 4 moves | yes | 2.2% / 3.6% |
+| **4 moves + Laka rule** | **never** | **0% / 0%** |
+
+The Laka rule is worth about one extra move of lookahead. Two or three moves of care avoid most losses; four moves plus the Laka rule is a guarantee, whether a blocked player loses or draws.
+
+> **Tip.** Before every move: can my opponent make a line in their next moves? Can they trap my Laka stone so that it must leave? If either answer is yes, choose another move.
+
+**Your move** (Black to play): Black to move and win in two moves (from Heritiana's game, after 7.a2-a1).
+
+```
+3  B . .
+2  . B W
+1  W w b
+   a b c
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Find a move that leaves White only one legal move. Black's c1 stone has not moved yet, so it must move into the line.
+
+Answer: **a3-a2**. Yes. a3-a2 boxes in White's stones on a1 and b1, so White's only move is c2-c3, and that empties c2: c1-c2 completes a2-b2-c2.
+
+</details>
+
+<a id="telo-game"></a>
+
+### A whole game, explained
+
+Heritiana (White) against the computer at level 3. Both sides make a mistake around move 7; the game is decided at move 15 by a forced Laka exit.
+
+```
+3  . . .
+2  . . .
+1  . . .
+   a b c
+```
+
+*Heritiana against level 3. 1-0.*
+
+An empty board. White places first. **1. @b1 @a2 2. @b3 @b2 3. @c3 @c1 4. c3-c2 b2-a3 5. b3-b2 a2-a1 6. b2-a2 a1-b2 7. a2-a1 b2-c3 8. b1-b2 a3-a2 9. b2-b3 a2-a3 10. a1-b1 a3-b2 11. b3-a3 b2-a1 12. a3-b2 a1-a2 13. b1-a1 c1-b1 14. b2-b3 b1-b2 15. b3-a3 c3-b3 16. c2-c3 b2-b1 17. a3-b2**
+
+- 1. @b1: White places the first stone.
+- 2...@b2: Black takes the Laka.
+- 3...@c1: Each side has three stones. From now on stones move.
+- 4. c3-c2: The first stone moves. A line counts only when all three of its stones have moved.
+- 7. a2-a1: A mistake: after this, Black can win in two moves with a3-a2.
+- 7...b2-c3: Black misses the win. a3-a2 would box in White's a1 and b1 stones, leaving c2-c3 as the only move, and then c1-c2 completes a2-b2-c2.
+- 10...a3-b2: Black takes the Laka again.
+- 14...b1-b2: Black holds the Laka, but its stones are getting crowded.
+- 15...c3-b3: The losing move. It looks safe, but White now wins in two moves.
+- 16. c2-c3: Every Black move now takes the stone off the Laka: the forced Laka exit.
+- 16...b2-b1: Black has to leave the centre.
+- 17. a3-b2: White takes the Laka: a1-b2-c3 is three in a row of moved stones. White wins.
+
+Final position:
+
+```
+3  . B W
+2  B W .
+1  W B .
+   a b c
+```
+
+Black's losing move, 15...c3-b3, lost to a threat only two moves deep. Any player who looks two moves ahead would have avoided it.
+
+## Fanoron-dimy and Fanoron-tsivy
+
+<a id="capture-rules"></a>
+
+### Moving and capturing
+
+Fanoron-dimy and Fanoron-tsivy share the same rules; only the board differs. White moves first. A stone moves one step along a line to an empty neighbouring point. There are two kinds of move:
+
+- **Capture by approach (A).** Step towards an enemy stone so that it stands on the very next point in the same direction. It is captured, and so is every enemy stone directly behind it on that line, up to the first empty point or friendly stone.
+- **Capture by withdrawal (W).** Step directly away from an enemy stone that stands next to you. It is captured, with the enemy stones behind it on that line.
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W B W . B W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+*Approach: d3-e3A takes f3. The stone behind f3 is White, so the line stops there.*
+
+**1. d3-e3A**
+
+After the move:
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W B . W . W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W B W . B W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+*Withdrawal: the same step d3-e3 can instead take c3, the stone it moves away from.*
+
+**1. d3-e3W**
+
+After the move:
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W . . W B W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+When one step could capture both ways, you choose one. **Capturing is compulsory**: if any capture is possible, you must make one (but you may choose which). A move without a capture, called a *paika*, is only allowed when no capture exists.
+
+**Your move** (White to play): White to move. Approach or withdrawal? Take as many stones as you can.
+
+```
+5  . . B . .
+4  . . B . B
+3  . . . . .
+2  . . W . .
+1  . . B . .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Both captures start with the same step. Count the stones in each line.
+
+Answer: **c2-c3A**. Approach takes c4 and c5; withdrawal would only take c1.
+
+</details>
+
+<a id="chains"></a>
+
+### Capture chains
+
+After a capture, the same stone may capture again, and again: a **chain**. Each new step must itself be a capture, and two limits apply:
+
+- The stone may not step **in the same direction** twice in a row.
+- The stone may not return to a point it has **already visited** in this turn.
+
+You may stop a chain whenever you like, even when another capture is available. Only the stone that started the chain may continue it.
+
+```
+5  B . . . .
+4  . . B B .
+3  . . B . .
+2  . . . . B
+1  . . W . .
+   a b c d e
+```
+
+*One stone takes four: up, right, up again (not the same direction twice in a row).*
+
+**1. c1-c2A-d2A-d3A**
+
+After the move:
+
+```
+5  B . . . .
+4  . . . . .
+3  . . . W .
+2  . . . . .
+1  . . . . .
+   a b c d e
+```
+
+**Your move** (White to play): White to move: capture all three black stones in one turn.
+
+```
+5  . . . . B
+4  . . B . .
+3  . . . . .
+2  . . W . .
+1  . . B . .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Taking c4 by approach at once looks natural, but then the chain stops at two. Start with a withdrawal.
+
+Answer: **c2-c3W-d4A-e4W**. Withdrawal first keeps c4 on the board as a target for the last step: c2-c3W takes c1, d4A takes e5, e4W takes c4.
+
+</details>
+
+<a id="game-end"></a>
+
+### How a game ends, and vela
+
+- **Win** by capturing all the opponent's stones.
+- A player who **cannot move** loses. (Rule option: a draw instead.)
+- **Draw** by agreement, when the same position comes back three times, or after 50 moves each without a capture.
+
+**Vela.** In the traditional return game, the loser of the previous game plays White and moves first. The previous winner, the *vela side*, may not capture until it is down to a few stones (7 in Fanoron-tsivy and 5 in Fanoron-dimy in the app; you can change these). While it is restricted, the vela side must leave the opponent a capture on every move, or it loses. After a game ends, the app offers to play the vela game.
+
+> **Tip.** Several rules vary from village to village. The app keeps them as options under Rule options in New game: what happens to a blocked player, the vela counts, and a first move limited to one capture.
+
+<a id="dimy-start"></a>
+
+### Fanoron-dimy openings
+
+White has five first moves in Fanoron-dimy, all into the Laka. Deep engine searches proved three of them **lose**: Black forces a win after b3-c3W, c2-c3A and d2-c3A. b3-c3A leaves Black three stones ahead. Only **b2-c3A** holds the balance.
+
+**Your move** (White to play): White's first move in Fanoron-dimy. Which one does not lose?
+
+```
+5  B B B B B
+4  B B B B B
+3  B W . B W
+2  W W W W W
+1  W W W W W
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: It is a diagonal step into the Laka.
+
+Answer: **b2-c3A**. Right: b2-c3A is the only first move that holds. It also scores best in computer self-play.
+
+</details>
+
+<a id="sivy-start"></a>
+
+### Fanoron-tsivy openings
+
+Fanoron-tsivy has been solved by computer (Schadd and others, 2008): with perfect play it is a draw. White's five first moves are not equal. Deep searches in this project agree with the published solution:
+
+| First move | Verdict |
+| --- | --- |
+| d3-e3A | balanced, best in self-play |
+| f2-e3A | balanced |
+| d2-e3A | Black about two thirds of a stone better |
+| d3-e3W | Black about two thirds of a stone better |
+| e2-e3A | Black about two thirds of a stone better; probably lost |
+
+**Your move** (White to play): White's first move in Fanoron-tsivy: play one of the two balanced moves.
+
+```
+5  B B B B B B B B B
+4  B B B B B B B B B
+3  B W B W . B W B W
+2  W W W W W W W W W
+1  W W W W W W W W W
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: One is the approach capture from the side, the other a diagonal approach from the second row.
+
+Answer: **d3-e3A** or **f2-e3A**. Good: d3-e3A and f2-e3A keep the game balanced.
+
+</details>
+
+## Strategy
+
+<a id="middlegame"></a>
+
+### Middlegame principles
+
+The strategy study played 2.4 million games between engines and tested each idea in matches: one engine using the idea against one without it. In order of strength:
+
+1. **Keep stones off the edge.** The single most valuable idea found. An engine that avoids edge stones beats the standard engine by about 110 to 130 Elo on the 9 × 5 board and 35 to 45 Elo on 5 × 5. A stone on the edge has fewer directions to move, capture and escape in.
+2. **Hold strong points.** Points with diagonals give a stone eight directions to move and capture. Removing the engine's small bonus for them costs 45 to 60 Elo.
+3. **Count hanging stones.** After material, the best predictor of the result is how many of your stones the opponent could capture next move. Before each move, check what you leave hanging, and count what the opponent leaves.
+
+> **Tip.** A quick check before every move: (1) What do I take? (2) What can the opponent take back? (3) Is my stone going to the edge?
+
+<a id="endings"></a>
+
+### Endings
+
+The study solved every Fanoron-dimy position with up to 7 stones and every Fanoron-tsivy position with up to 5. In **calm** positions, where neither side can capture at once, with the side to move first:
+
+*Percent of calm positions.*
+
+| Stones | Fanoron-dimy win / draw / loss | Fanoron-tsivy win / draw / loss |
+| --- | --- | --- |
+| 2 v 1 | 98.0 / 1.7 / 0.2 | 97.4 / 2.5 / 0.0 |
+| 2 v 2 | 40.1 / 48.8 / 11.2 | 29.4 / 61.5 / 9.2 |
+| 3 v 2 | 89.4 / 9.9 / 0.7 | 75.8 / 23.9 / 0.2 |
+| 2 v 3 | 6.5 / 32.3 / 61.2 | 1.8 / 49.5 / 48.7 |
+| 3 v 3 | 55.6 / 25.3 / 19.2 |  |
+| 4 v 3 | 86.4 / 11.3 / 2.3 |  |
+
+- **One extra stone usually wins** a small ending, more surely on the small board. The old rule of thumb that you need more than three extra stones is wrong.
+- **Having the move is worth a lot.** With 2 v 2 in Fanoron-tsivy, the side to move wins 29% and loses only 9%.
+- **Defend from strong points.** In calm Fanoron-tsivy 3 v 2, the attacker wins 83 to 88% when the defender has no stone on a strong point, but only 56 to 67% when both defending stones stand on strong points.
+- **A lone stone belongs in the middle.** In 1 v 1 Fanoron-tsivy, the side to move wins 64% with its stone on e3 and 16% from a corner.
+
+<a id="practice"></a>
+
+### How to improve
+
+1. Play Fanoron-telo against levels 3 to 5 until you never lose. Use the four-move check and the Laka rule.
+2. Play Fanoron-dimy against the computer, starting with b2-c3A as White. The small board teaches captures and chains fast.
+3. Move up to Fanoron-tsivy. Open with d3-e3A or f2-e3A.
+4. After each game, press **Analyse**: the engine marks mistakes and shows the best move. Look at the move where the evaluation jumped.
+5. Save your games with **Record** and import games played on a real board, so you can analyse them too.
