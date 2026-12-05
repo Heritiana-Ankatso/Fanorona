@@ -96,9 +96,29 @@ pub struct Rules {
     /// back row (White a1-b1-c1, Black a3-b3-c3) and no placement phase (Heritiana, 2026-12-05).
     /// The starting rows never count as a line. Default off (empty board, placement first).
     pub telo_rows_start: bool,
+    /// Fanoron-telo (three in a row): draw when a position occurs this many times (0 = off).
+    /// Default 3; Heritiana wants threefold and fivefold available (2026-12-05).
+    pub telo_repetition_count: u32,
+    /// Fanoron-telo (three in a row): draw once each player has made this many moves (placements
+    /// count) without a winner (0 = off). Default 30: a won position is won within 6 moves.
+    pub telo_move_limit: u32,
 }
 
 impl Rules {
+    /// Repetition count for a draw in this position's game (telo has its own setting).
+    pub fn repetition_for(&self, pos: &crate::position::Position) -> u32 {
+        if pos.is_telo_row() {
+            self.telo_repetition_count
+        } else {
+            self.repetition_count
+        }
+    }
+
+    /// Fanoron-telo move limit reached: each player has made `telo_move_limit` moves.
+    pub fn telo_move_limit_reached(&self, pos: &crate::position::Position) -> bool {
+        pos.is_telo_row() && self.telo_move_limit > 0 && pos.fullmove > self.telo_move_limit
+    }
+
     pub fn vela_threshold(&self, v: crate::geometry::Variant) -> u32 {
         match v {
             crate::geometry::Variant::Sivy => self.vela_threshold_sivy,
@@ -125,6 +145,8 @@ impl Default for Rules {
             telo_line_needs_moved: true,
             telo_blockade: Blockade::Lose,
             telo_rows_start: false,
+            telo_repetition_count: 3,
+            telo_move_limit: 30,
         }
     }
 }

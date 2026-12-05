@@ -734,6 +734,7 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
             })
             .collect();
     let mut unfinished = 0u64;
+    let mut longest: (u16, Option<Position>) = (0, None);
     let mut differ = vec![0u64; others.len()];
     let g = Variant::Telo.geometry();
     let val = |v: Value, stm: Color| match v {
@@ -781,6 +782,11 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
         }
         let mv = buf.clone();
         unfinished += 1;
+        if let Value::Win(n) | Value::Loss(n) = s.value(&p) {
+            if n > longest.0 {
+                longest = (n, Some(p));
+            }
+        }
         let kind = |v: Value| match v {
             Value::Win(_) => 1,
             Value::Loss(_) => -1,
@@ -816,6 +822,12 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
             }
         }
     }
+    out.push_str(&format!(
+        "\n# Longest forced win\nFrom any reachable position, a won game is won within {} plies ({} full moves) with best play{}.\n",
+        longest.0,
+        longest.0.div_ceil(2),
+        longest.1.map(|p| format!(", for example from {}", p.to_fen())).unwrap_or_default()
+    ));
     out.push_str("\n# The other blockade rules\n");
     for (k, (b, o)) in others.iter().enumerate() {
         out.push_str(&format!(

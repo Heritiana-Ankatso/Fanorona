@@ -122,10 +122,12 @@ impl Game {
         if o != Outcome::Ongoing {
             return o;
         }
-        if self.rules.repetition_count > 0
-            && self.repetitions() >= self.rules.repetition_count as usize
-        {
+        let rep = self.rules.repetition_for(&self.pos);
+        if rep > 0 && self.repetitions() >= rep as usize {
             return Outcome::Draw("repetition");
+        }
+        if self.rules.telo_move_limit_reached(&self.pos) {
+            return Outcome::Draw("move-limit");
         }
         if self.rules.no_capture_limit > 0
             && !self.pos.is_telo_row()

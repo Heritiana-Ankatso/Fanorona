@@ -18,6 +18,9 @@ c1-c2	a3-b2	white wins in 9 plies
 c1-c2	b3-b2	white wins in 7 plies
 c1-c2	c3-b2	white wins in 9 plies
 
+# Longest forced win
+From any reachable position, a won game is won within 11 plies (6 full moves) with best play, for example from bB1/1B1/Www w 4 3 -.
+
 # The other blockade rules
 If a blocked player draws instead: start position draw; 4 of 16082 reachable unfinished positions change result (win, draw or loss).
 If a blocked player wins (the last mover loses) instead: start position draw; 4 of 16082 reachable unfinished positions change result (win, draw or loss).
@@ -84,27 +87,27 @@ k	preference	player	can_lose	first_losing_choice
 # k-lookahead player (random among surviving moves) against a perfect opponent, 20000 games each
 k	player	lost%	of_which_by_blockade%
 1	white	98.9	0
-1	black	99.0	0
-3	white	70.4	0
+1	black	98.9	0
+3	white	70.3	0
 		(any pattern) winner holds the Laka at the end: 62% of losses
 		double threat (two lines threatened): 1% of losses
 		single threat: no stone can reach the point in time: 98% of losses
 		zugzwang without the Laka (every move opens a line): 2% of losses
-3	black	71.8	0
-		(any pattern) winner holds the Laka at the end: 79% of losses
-		double threat (two lines threatened): 26% of losses
-		single threat: no stone can reach the point in time: 73% of losses
+3	black	71.0	0
+		(any pattern) winner holds the Laka at the end: 80% of losses
+		double threat (two lines threatened): 27% of losses
+		single threat: no stone can reach the point in time: 72% of losses
 		zugzwang without the Laka (every move opens a line): 1% of losses
-5	white	56.9	0
+5	white	57.1	0
 		(any pattern) winner holds the Laka at the end: 62% of losses
 		double threat (two lines threatened): 1% of losses
 		single threat: no stone can reach the point in time: 99% of losses
-5	black	52.6	0
-		(any pattern) winner holds the Laka at the end: 91% of losses
+5	black	51.9	0
+		(any pattern) winner holds the Laka at the end: 90% of losses
 		double threat (two lines threatened): 31% of losses
 		single threat: no stone can reach the point in time: 69% of losses
-7	white	23.6	0
-7	black	39.3	0
+7	white	23.2	0
+7	black	39.0	0
 9	white	0.0	0
 9	black	0.0	0
 11	white	0.0	0

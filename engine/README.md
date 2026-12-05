@@ -51,7 +51,7 @@ One command per line, modelled on chess's UCI. Type `help` for the full list.
 | `go [level L] [depth D] [movetime MS] [nodes N]` | `info …` lines, then `bestmove <move>` or `bestmove none` + `status …` |
 | `legal` | `legal <n>`, then `move <stored>\tpath <point path>\tcaptures <k>` per move |
 | `convert <move>` | both notations of a legal move |
-| `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line\|vela>` / `status draw <repetition\|no-capture-limit\|blockade>` |
+| `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line\|vela>` / `status draw <repetition\|no-capture-limit\|move-limit\|blockade>` |
 | `fen`, `d` | current position |
 | `perft <D>`, `divide <D>` | move-generator counts |
 
@@ -91,6 +91,8 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 | `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
 | `teloBlockade` | `lose` | the same for telo. `teloBlockadeLoses true/false` still works |
+| `teloRepetitionDraw` | 3 | telo: draw when a position occurs this many times (5 = fivefold, 0 = off); `repetitionDraw` covers the other games |
+| `teloMoveLimit` | 30 | telo: draw once each player has made this many moves, placements included (0 = off); `status draw move-limit` |
 | `teloStart` | `empty` | telo: `rows` starts with each side's stones on its own back row (`bbb/3/www w 0 1 -`), no placement; the untouched rows never count as a line |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 | `edgePenalty` | 10 | evaluation: hundredths of a stone per own stone on the board's edge (0 = the v0.3 evaluation) |

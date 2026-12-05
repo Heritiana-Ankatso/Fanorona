@@ -712,8 +712,9 @@ const REASONS: Record<GameResult['reason'], string> = {
   'all-captured': 'by capturing every enemy stone',
   blockade: 'by blockade: one side cannot move',
   vela: 'in the vela game: the vela side could not leave a capture',
+  'move-limit': 'after the move limit',
   'three-in-a-row': 'with three in a row',
-  repetition: 'by threefold repetition',
+  repetition: 'by repetition',
   'no-capture-limit': 'after 50 moves each without a capture',
   agreement: 'by agreement',
   resignation: 'by resignation',
@@ -1221,6 +1222,8 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('teloLineNeedsMoved') as HTMLInputElement).checked = o.teloLineNeedsMoved;
   (f.elements.namedItem('teloBlockade') as HTMLSelectElement).value = o.teloBlockade;
   (f.elements.namedItem('teloStart') as HTMLSelectElement).value = o.teloStart;
+  (f.elements.namedItem('teloRepetition') as HTMLSelectElement).value = String(o.teloRepetitionDraw);
+  (f.elements.namedItem('teloMoveLimit') as HTMLInputElement).value = String(o.teloMoveLimit);
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -1260,6 +1263,8 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     teloLineNeedsMoved: checked('teloLineNeedsMoved'),
     teloBlockade: blockadeRule(val('teloBlockade')),
     teloStart: val('teloStart') === 'rows' ? 'rows' : 'empty',
+    teloRepetitionDraw: count('teloRepetition', DEFAULT_OPTIONS.teloRepetitionDraw),
+    teloMoveLimit: count('teloMoveLimit', DEFAULT_OPTIONS.teloMoveLimit),
   });
 }
 

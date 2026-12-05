@@ -176,6 +176,20 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     for (const t of ['a1-a2', 'c3-c2', 'a2-a1']) any.play(parseLegal(any.position, any.options, t)!);
     expect(any.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
   });
+  it('has its own repetition setting and a move limit', () => {
+    const cycle = ['a1-a2', 'c3-c2', 'a2-a1', 'c2-c3'];
+    const play = (options: Partial<ReturnType<typeof withDefaults>>) => {
+      const g = new Game({ variant: 'telo', options: { teloStart: 'rows', ...options } });
+      let ply = 0;
+      while (!g.result && ply < 200) g.play(parseLegal(g.position, g.options, cycle[ply++ % 4])!);
+      return [g.result?.reason, ply];
+    };
+    expect(play({})).toEqual(['repetition', 10]);
+    expect(play({ repetitionDraw: 0 })).toEqual(['repetition', 10]);
+    expect(play({ teloRepetitionDraw: 5 })).toEqual(['repetition', 18]);
+    expect(play({ teloRepetitionDraw: 0, teloMoveLimit: 4 })).toEqual(['move-limit', 8]);
+    expect(play({ teloRepetitionDraw: 0 })).toEqual(['move-limit', 60]);
+  });
   it('can forbid the first stone on b2', () => {
     const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
     expect(g.legalMoves().length).toBe(8);

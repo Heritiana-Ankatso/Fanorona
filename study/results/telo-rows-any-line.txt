@@ -18,6 +18,9 @@ c1-c2	a3-b2	white wins in 1 plies
 c1-c2	b3-b2	white wins in 1 plies
 c1-c2	c3-b2	white wins in 1 plies
 
+# Longest forced win
+From any reachable position, a won game is won within 10 plies (5 full moves) with best play, for example from B1b/B1W/1ww w 4 3 -.
+
 # The other blockade rules
 If a blocked player draws instead: start position white wins in 3 plies; 0 of 14012 reachable unfinished positions change result (win, draw or loss).
 If a blocked player wins (the last mover loses) instead: start position white wins in 3 plies; 0 of 14012 reachable unfinished positions change result (win, draw or loss).
@@ -81,17 +84,17 @@ k	player	lost%	of_which_by_blockade%
 1	white	32.7	0
 1	black	100.0	0
 3	white	0.7	0
-		(any pattern) winner holds the Laka at the end: 90% of losses
+		(any pattern) winner holds the Laka at the end: 86% of losses
 		double threat (two lines threatened): 1% of losses
 		single threat: no stone can reach the point in time: 99% of losses
 3	black	100.0	0
 		single threat: no stone can reach the point in time: 100% of losses
 5	white	0.1	0
-		(any pattern) winner holds the Laka at the end: 58% of losses
+		(any pattern) winner holds the Laka at the end: 64% of losses
 		single threat: no stone can reach the point in time: 100% of losses
 5	black	100.0	0
 		single threat: no stone can reach the point in time: 100% of losses
-7	white	0.1	0
+7	white	0.0	0
 7	black	100.0	0
 9	white	0.0	0
 9	black	100.0	0

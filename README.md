@@ -46,6 +46,7 @@ turns moving one stone along a line to an empty neighbouring point. Three in a r
 lines wins, but only once all three stones have moved since they were placed: a row made while placing
 does not count. The app marks stones that have not moved yet with a dashed ring. A player who cannot move loses
 (options make it a draw, or a win for the blocked player; the game is a draw with perfect play under all three).
+A telo game is drawn when a position occurs three times (an option makes it five, or never) or after 30 moves each.
 
 **Notation.** The app lists moves as point paths: `f2-e3A` is a stone moving from f2 to e3 capturing by
 approach (`W` for withdrawal), `b2-c2A-c3A` a two-step chain, `@b2` a telo placement. Game records

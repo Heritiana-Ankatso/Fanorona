@@ -187,3 +187,49 @@ fn rows_start() {
     assert_eq!(Game::new(start, any).outcome(), Outcome::Ongoing);
     assert_eq!(solve_with(any).value(&start), Value::Win(3));
 }
+
+/// Telo has its own repetition setting (threefold by default, fivefold or off) and a move limit.
+#[test]
+fn repetition_and_move_limit() {
+    // Shuffle a corner stone of each side back and forth; returns the outcome and plies played.
+    let cycle = ["a1-a2", "c3-c2", "a2-a1", "c2-c3"];
+    let play = |rules: Rules| {
+        let mut g = Game::new(Position::start(Variant::Telo, &rules), rules);
+        for ply in 0..200 {
+            if g.outcome() != Outcome::Ongoing {
+                return (g.outcome(), ply);
+            }
+            g.play_str(cycle[ply % 4]).unwrap();
+        }
+        (g.outcome(), 200)
+    };
+    let three = Rules {
+        telo_rows_start: true,
+        ..Rules::default()
+    };
+    // After the first two plies the position after ply 2 (a2, c2 moved) recurs every 4 plies.
+    assert_eq!(play(three), (Outcome::Draw("repetition"), 10));
+    let five = Rules {
+        telo_repetition_count: 5,
+        ..three
+    };
+    assert_eq!(play(five), (Outcome::Draw("repetition"), 18));
+    let limited = Rules {
+        telo_repetition_count: 0,
+        telo_move_limit: 4,
+        ..three
+    };
+    assert_eq!(play(limited), (Outcome::Draw("move-limit"), 8));
+    // The general repetition setting does not apply to telo.
+    let general_off = Rules {
+        repetition_count: 0,
+        ..three
+    };
+    assert_eq!(play(general_off), (Outcome::Draw("repetition"), 10));
+    // Default limit: 30 moves each.
+    let default_limit = Rules {
+        telo_repetition_count: 0,
+        ..three
+    };
+    assert_eq!(play(default_limit), (Outcome::Draw("move-limit"), 60));
+}

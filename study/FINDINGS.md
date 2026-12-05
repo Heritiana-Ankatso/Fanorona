@@ -52,6 +52,13 @@ positions change result from one rule to another
 under all three: four moves plus the Laka rule never loses, three moves plus the Laka rule can.
 *Proven.*
 
+**How long can a won telo game take?** With best play, a player who is winning completes a
+line within 11 plies (6 of their own moves) from any reachable position. This is the same
+under every blockade rule and with either start ([telo.txt](results/telo.txt), "Longest
+forced win"). The default move limit of 30 moves each (option `teloMoveLimit`) is therefore
+generous: it never stops a game in which someone has a forced win and has the time to use it.
+*Proven.*
+
 **Stones starting on the back rows** (option `teloStart` = rows: White a1-b1-c1, Black a3-b3-c3,
 no placement). With the moved-stones rule this is also a **draw**, under all three blockade rules
 ([telo-rows.txt](results/telo-rows.txt)); only 4 of its 16,082 reachable unfinished positions

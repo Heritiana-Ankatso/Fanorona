@@ -60,6 +60,10 @@ export interface RuleOptions {
    * no placement (Heritiana, 2026-12-05). The untouched starting rows never count as a line.
    */
   teloStart: 'empty' | 'rows';
+  /** Fanoron-telo (three in a row): draw when the same position occurs this many times. 0 = off. Default 3 (5 = fivefold). */
+  teloRepetitionDraw: number;
+  /** Fanoron-telo (three in a row): draw once each player has made this many moves, placements included. 0 = off. Default 30. */
+  teloMoveLimit: number;
 }
 
 export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
@@ -79,6 +83,8 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   teloLineNeedsMoved: true,
   teloBlockade: 'lose',
   teloStart: 'empty',
+  teloRepetitionDraw: 3,
+  teloMoveLimit: 30,
 });
 
 /** Settings saved before 5 December 2026 used booleans: blockadeLoses / teloBlockadeLoses (false = draw). */
