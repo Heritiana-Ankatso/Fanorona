@@ -1,161 +1,122 @@
 /**
- * The player's own game history: every finished game is kept on this device as a
- * game record, so players can look back at their games, export them, and (later,
- * and only if they agree) share them anonymously for the strategy study.
- *
- * Nothing here leaves the device. Sharing is a separate, opt-in step.
+ * Saved games: every game played in the app, kept on the device (localStorage) so it can be
+ * reviewed, analysed, continued or exported later, as chess apps keep a game archive.
+ * A game is saved under its id when it ends, and when another game replaces it unfinished.
  */
-import { loadRecord, parseRecord, splitRecords, type RuleOptions, type Variant } from '@fanorona/rules';
-
-export interface ArchivedGame {
-  /** Random id, fixed for one game so a game finished twice (after an undo) is stored once. */
-  readonly id: string;
-  /** When the game ended (ISO time). */
-  readonly ended: string;
-  readonly variant: Variant;
-  /** 'computer': against the computer; 'local': two players on one device; 'import': from a file. */
-  readonly mode: 'computer' | 'local' | 'import';
-  /** Computer level, in games against the computer. */
-  readonly level?: number;
-  /** The human's colour in games against the computer (1 White, 2 Black). */
-  readonly human?: 1 | 2;
-  /** '1-0', '0-1' or '1/2-1/2'. */
-  readonly result: string;
-  /** How the game ended (GameResult reason). */
-  readonly reason: string;
-  /** Number of plies. */
-  readonly plies: number;
-  /** The game record, as shown in the Record dialog. */
-  readonly record: string;
-}
+import type { Color, GameResult, RuleOptions, Variant } from '@fanorona/rules';
 
 export const HISTORY_KEY = 'fanorona.games.v1';
-/** Oldest games are dropped past this many (about 1 KB each). */
-export const HISTORY_MAX = 2000;
+/** Oldest games are dropped past this many, to stay well inside the storage quota. */
+export const HISTORY_MAX = 300;
 
-export function newGameId(): string {
-  const a = new Uint8Array(8);
-  crypto.getRandomValues(a);
-  return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+export interface SavedGame {
+  id: string;
+  /** When the game started (ISO time). */
+  started: string;
+  /** When it was last saved (ISO time). */
+  saved: string;
+  variant: Variant;
+  mode: 'local' | 'computer';
+  level: number;
+  humanColor: Color;
+  options: RuleOptions;
+  vela: Color | 0;
+  /** Start position when it is not the usual one (imported records). */
+  fen?: string;
+  names?: Partial<Record<Color, string>>;
+  /** Moves in stored (direction) notation. */
+  moves: string[];
+  /** Result, or null for a game left unfinished. */
+  result: GameResult | null;
+  /** Resignation or agreement: has to be replayed with finish(). */
+  ended?: GameResult | null;
+  imported?: boolean;
 }
 
-export function listGames(storage: Storage = localStorage): ArchivedGame[] {
+export function newGameId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+export function loadHistory(): SavedGame[] {
   try {
-    const raw = storage.getItem(HISTORY_KEY);
-    const list = raw ? (JSON.parse(raw) as ArchivedGame[]) : [];
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const list = raw ? (JSON.parse(raw) as SavedGame[]) : [];
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
 }
 
-function write(list: ArchivedGame[], storage: Storage): boolean {
-  let keep = list.slice(-HISTORY_MAX);
-  for (;;) {
+function store(list: SavedGame[]): void {
+  // On a full quota, drop the oldest games until it fits.
+  for (let keep = Math.min(list.length, HISTORY_MAX); keep >= 0; keep = Math.floor(keep * 0.8)) {
     try {
-      storage.setItem(HISTORY_KEY, JSON.stringify(keep));
-      return true;
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, keep)));
+      return;
     } catch {
-      // Storage full: drop the oldest tenth and try again.
-      if (keep.length < 10) return false;
-      keep = keep.slice(Math.ceil(keep.length / 10));
+      if (keep === 0) return;
     }
   }
 }
 
-/** Add a game, or replace the one with the same id. Newest last. */
-export function archiveGame(g: ArchivedGame, storage: Storage = localStorage): boolean {
-  const list = listGames(storage).filter((x) => x.id !== g.id);
-  list.push(g);
-  return write(list, storage);
+/** Saves a game, newest first, replacing an earlier save of the same game. */
+export function upsertGame(g: SavedGame): void {
+  const list = loadHistory().filter((x) => x.id !== g.id);
+  list.unshift(g);
+  list.sort((a, b) => (a.started < b.started ? 1 : a.started > b.started ? -1 : 0));
+  store(list);
 }
 
-export function deleteGame(id: string, storage: Storage = localStorage): void {
-  write(listGames(storage).filter((x) => x.id !== id), storage);
+export function deleteGame(id: string): void {
+  store(loadHistory().filter((x) => x.id !== id));
 }
 
-export function clearGames(storage: Storage = localStorage): void {
-  storage.removeItem(HISTORY_KEY);
+export function clearHistory(): void {
+  store([]);
 }
 
-/** All games in one text file, oldest first, separated by blank lines (PGN style). */
-export function exportGames(list: readonly ArchivedGame[]): string {
-  return list.map((g) => g.record.trim() + '\n').join('\n');
+export type Outcome = 'win' | 'loss' | 'draw' | 'unfinished';
+
+/** The game's outcome for the person using the app (White's view in two-player games). */
+export function outcomeOf(g: SavedGame): Outcome {
+  if (!g.result) return 'unfinished';
+  if (g.result.winner === 0) return 'draw';
+  const me = g.mode === 'computer' ? g.humanColor : 1;
+  return g.result.winner === me ? 'win' : 'loss';
+}
+
+export interface LevelRecord {
+  level: number;
+  win: number;
+  draw: number;
+  loss: number;
+}
+
+/** Results against the computer, per game and level (finished games only). */
+export function recordVsComputer(list: SavedGame[], variant: Variant): LevelRecord[] {
+  const by = new Map<number, LevelRecord>();
+  for (const g of list) {
+    if (g.mode !== 'computer' || g.variant !== variant || !g.result || g.imported) continue;
+    let r = by.get(g.level);
+    if (!r) by.set(g.level, (r = { level: g.level, win: 0, draw: 0, loss: 0 }));
+    r[outcomeOf(g) as 'win' | 'draw' | 'loss']++;
+  }
+  return [...by.values()].sort((a, b) => a.level - b.level);
 }
 
 /**
- * Read a file of records (one or many games) into archive entries. Games that do not
- * replay with the given rules are counted as failed, not thrown.
+ * Tags for the anonymous form of a game, for the planned opt-in sharing (not switched on):
+ * the opponent type, the month and how the game ended. With Game.toRecord(), which adds only
+ * the rule tags (Variant, Vela, Setup, FEN) and the result, nothing about the people is written:
+ * no names, exact date or time, comments, account or device id.
  */
-export function importGames(
-  text: string,
-  options: Partial<RuleOptions>,
-  storage: Storage = localStorage,
-): { added: number; failed: number; skipped: number } {
-  const have = new Set(listGames(storage).map((g) => g.record.trim()));
-  let added = 0, failed = 0, skipped = 0;
-  const list = listGames(storage);
-  for (const rec of splitRecords(text)) {
-    if (have.has(rec.trim())) {
-      skipped++;
-      continue;
-    }
-    try {
-      const { game, variant, result } = loadRecord(rec, options);
-      const r = game.result;
-      list.push({
-        id: newGameId(),
-        ended: dateFromTag(parseRecord(rec).tags.Date),
-        variant,
-        mode: 'import',
-        result: r ? (r.winner === 0 ? '1/2-1/2' : r.winner === 1 ? '1-0' : '0-1') : result,
-        reason: r?.reason ?? 'unfinished',
-        plies: game.history.length,
-        record: rec,
-      });
-      have.add(rec.trim());
-      added++;
-    } catch {
-      failed++;
-    }
-  }
-  if (added) write(list, storage);
-  return { added, failed, skipped };
-}
-
-function dateFromTag(d: string | undefined): string {
-  const m = d?.match(/^(\d{4})[.-](\d\d)[.-](\d\d)/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z` : new Date().toISOString();
-}
-
-/** Tags kept when a game is shared: the rules and the result, nothing about the people. */
-const SHARED_TAGS = ['Variant', 'Vela', 'Setup', 'FEN', 'Result'];
-
-/**
- * The anonymous form of a game, for the opt-in sharing: rule tags, the opponent type
- * (human or computer level), the month, and the moves. Names, exact date and time are dropped.
- */
-export function anonymousRecord(g: ArchivedGame): string {
-  const rec = parseRecord(g.record);
-  const tags: Record<string, string> = {};
-  for (const k of SHARED_TAGS) if (rec.tags[k] !== undefined) tags[k] = rec.tags[k];
-  const comp = `Computer level ${g.level ?? '?'}`;
-  if (g.mode === 'computer') {
-    tags.White = g.human === 1 ? 'Human' : comp;
-    tags.Black = g.human === 2 ? 'Human' : comp;
-  } else {
-    tags.White = 'Human';
-    tags.Black = 'Human';
-  }
-  tags.Month = g.ended.slice(0, 7);
-  tags.Termination = g.reason;
-  const head = Object.entries(tags).map(([k, v]) => `[${k} "${v}"]`).join('\n');
-  // Rebuild the move text from the parsed moves: drops any comments players wrote.
-  let body = '';
-  // Move numbers only from the usual start (a FEN may give Black the first move); they are optional.
-  rec.moves.forEach((m, i) => {
-    if (i % 2 === 0 && !tags.FEN) body += `${i / 2 + 1}. `;
-    body += m + ' ';
-  });
-  return `${head}\n\n${body}${rec.result}\n`;
+export function anonymousTags(g: SavedGame): Record<string, string> {
+  const comp = `Computer level ${g.level}`;
+  const human = (c: Color) => (g.mode !== 'computer' || g.humanColor === c ? 'Human' : comp);
+  return {
+    White: human(1 as Color),
+    Black: human(2 as Color),
+    Month: g.started.slice(0, 7),
+    Termination: g.result?.reason ?? 'unfinished',
+  };
 }

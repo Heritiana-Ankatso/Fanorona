@@ -4,35 +4,31 @@ Today the study's database is engine self-play only. Human games show how people
 actually play: the openings they choose, the mistakes they make, the traps that work.
 This page describes how the project gathers them.
 
-## 1. My games (done, in the app)
+## 1. Your games (done, in the app)
 
-Every game played to the end in the app is kept **on the device** in *My games*
-(list icon in the header):
+Every game played in the app is kept **on the device** in *Your games* (header button):
+finished and unfinished games, with opponent, result, how it ended and the date
+(`apps/web/src/history.ts`, `localStorage['fanorona.games.v1']`, at most 300 games).
+The list filters by Telo / Dimy / Sivy, shows results against the computer per level,
+reopens a game to review or continue it, and deletes games.
 
-- the full record (same text as the Record dialog), with `[Termination "..."]` saying how it ended;
-- variant, opponent (computer level, or two players on one device), result, number of moves, date;
-- filter by Telo / Dimy / Sivy, and the score against the computer;
-- tap a game to replay it with Analyse;
-- **Export all** writes one text file with every game, one record after another (PGN style);
-- **Import file** reads such a file (one or many games) back, for example on another device,
-  or games typed in from a real board. Games that do not replay with the current rule options are counted, not added.
+- **Save all as a file** writes one text file with every game, one record after another (PGN style).
+- **Add games from a file** reads such a file back (one or many games), for example on another
+  device, or games typed in from a real board. They are marked *imported* and left out of the
+  player's own score. Games already saved are skipped; games that do not replay with the current
+  rule options are counted, not added. `splitRecords()` in `packages/rules/src/record.ts` splits the file.
 
-Storage: `localStorage['fanorona.games.v1']`, newest last, at most 2000 games (about 1 KB each);
-when the device storage is full the oldest are dropped first. Imported records opened from the
-Record dialog are not added (they were not played here). Nothing is sent anywhere.
+Nothing is sent anywhere.
 
-Code: `apps/web/src/history.ts` (tested in `apps/web/test/history.test.ts`);
-`splitRecords()` in `packages/rules/src/record.ts` splits a multi-game file.
-
-Games from a real board can already be collected the same way: play both sides in
-*Two players* mode while the game is played, or type the record and import it.
+Games from a real board can be collected the same way: play both sides in *Two players* mode
+while the game is played, or type the record and add the file.
 
 ## 2. Anonymous sharing (designed, not switched on)
 
 Opt-in only, off by default, asked once after the player's third finished game, and
 switchable in Settings at any time.
 
-What is sent for each finished game (`anonymousRecord()` in `history.ts`):
+What is sent for each finished game (`game.toRecord(anonymousTags(g))`, `anonymousTags()` in `history.ts`):
 
 ```
 [Variant "dimy"]
