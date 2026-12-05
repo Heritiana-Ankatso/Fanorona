@@ -17,8 +17,9 @@ import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
 import {
-  clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
+  anonymousTags, clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
 } from './history';
+import { flushShared, setShareChoice, shareBody, shareGame, shareState, sharingAvailable, shouldAskToShare } from './share';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -312,10 +313,27 @@ function afterMove(): void {
   render();
   if (game.result) {
     archive();
+    shareFinished();
     showResult();
     return;
   }
   maybeComputerMove();
+}
+
+// ---------------------------------------------------------------- sharing (opt-in)
+
+/** Sends the finished game, anonymously, if the player agreed to share (share.ts). */
+function shareFinished(): void {
+  if (!game.result || gameImported || !game.history.length) return;
+  const g = loadHistory().find((x) => x.id === gameId);
+  if (!g) return;
+  void shareGame(gameId, shareBody(game.toRecord(anonymousTags(g)), game.options));
+}
+
+/** Asks once, after a few finished games of the player's own, whether to share games. */
+function maybeAskToShare(): void {
+  const own = loadHistory().filter((g) => g.result && !g.imported).length;
+  if (shouldAskToShare(own)) ($('#share-dialog') as HTMLDialogElement).showModal();
 }
 
 async function maybeComputerMove(): Promise<void> {
@@ -1530,6 +1548,7 @@ function endManually(result: GameResult): void {
   pendingDir = null;
   save();
   archive();
+  shareFinished();
   render();
   showResult();
 }
@@ -1628,6 +1647,8 @@ function openSettings(): void {
   }
   (f.elements.namedItem('anim') as HTMLSelectElement).value = prefs.anim;
   (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
+  ($('#share-switch') as HTMLElement).hidden = !sharingAvailable();
+  (f.elements.namedItem('share') as HTMLInputElement).checked = shareState().choice === 'yes';
   ($('#settings-dialog') as HTMLDialogElement).showModal();
 }
 
@@ -1644,6 +1665,13 @@ function readSettings(): void {
     theme: (f.elements.namedItem('theme') as HTMLSelectElement).value as Prefs['theme'],
   };
   savePrefs(prefs);
+  if (sharingAvailable()) {
+    const share = on('share');
+    if (share !== (shareState().choice === 'yes')) {
+      setShareChoice(share ? 'yes' : 'no');
+      if (share) void flushShared();
+    }
+  }
   applyTheme(prefs);
   if (prefs.sound) unlockAudio(prefs);
   render();
@@ -1866,6 +1894,17 @@ function init(): void {
   $('#settings-form').addEventListener('change', readSettings);
 
   const result = $('#result-dialog') as HTMLDialogElement;
+  // After a game, ask once about sharing games for the study (only when a receiver is set up).
+  result.addEventListener('close', () => setTimeout(maybeAskToShare, 300));
+  const shareDlg = $('#share-dialog') as HTMLDialogElement;
+  shareDlg.addEventListener('close', () => {
+    if (shareDlg.returnValue !== 'yes' && shareDlg.returnValue !== 'no') return;
+    setShareChoice(shareDlg.returnValue);
+    if (shareDlg.returnValue === 'yes') {
+      shareFinished();
+      toast(t('Thank you. Your finished games will be shared anonymously.'));
+    }
+  });
   $('#btn-vela').addEventListener('click', () => {
     result.close();
     startVela();
@@ -1892,6 +1931,8 @@ function init(): void {
   });
 
   maybeComputerMove();
+
+  void flushShared();
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});

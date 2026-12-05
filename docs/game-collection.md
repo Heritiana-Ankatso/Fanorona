@@ -23,30 +23,31 @@ Nothing is sent anywhere.
 Games from a real board can be collected the same way: play both sides in *Two players* mode
 while the game is played, or type the record and add the file.
 
-## 2. Anonymous sharing (designed, not switched on)
+## 2. Anonymous sharing (built, switched off until the receiver is deployed)
 
-Opt-in only, off by default, asked once after the player's third finished game, and
-switchable in Settings at any time.
+Backend chosen by Heritiana (2026-12-05): a **Google Apps Script web app bound to a private
+Google Sheet** in the project owner's Drive.
 
-What is sent for each finished game (`game.toRecord(anonymousTags(g))`, `anonymousTags()` in `history.ts`):
+- App side: `apps/web/src/share.ts`. Nothing is offered while `SHARE_URL` is empty.
+  Once it is set, the app asks once, after the player's third finished game of their own
+  (imported games do not count), and the choice can be changed in Settings
+  ("Share games for the study"). "No, thanks" is never asked again.
+- Only finished games played in the app are sent, each once, right after it ends; games
+  played before the player said yes are not sent. Offline games wait and are sent on the next start.
+- Receiver: `backend/share-receiver/Code.gs`. It accepts only the anonymous tags, move tokens,
+  at most 8 KB per game and 120 games a minute, drops duplicates, and appends one row per game.
+  It cannot be read through the web app, and Apps Script does not see the sender's IP address.
+
+What is sent for each game (`shareBody()`, record from `game.toRecord(anonymousTags(g))`):
 
 ```
-[Variant "dimy"]
-[Vela "no"]
-[Result "0-1"]
-[White "Human"]
-[Black "Computer level 3"]
-[Month "2026-12"]
-[Termination "resignation"]
-
-1. b2 9A a3 3A 2. e3 7A a4 2A ... 0-1
+{"v":1,"app":"0.4.0","options":{ rule options that differ from the defaults },
+ "record":"[Variant \"dimy\"]\n[Vela \"no\"]\n[White \"Human\"]\n[Black \"Computer level 3\"]\n[Month \"2026-12\"]\n[Termination \"resignation\"]\n[Result \"0-1\"]\n\n1. b2 9A a3 3A ... 0-1"}
 ```
 
-Not sent: names, the exact date or time, comments, any account, device id or IP-based
-location stored by us. The app version and the rule options that differ from the defaults
-would be added so games can be replayed exactly.
+Not sent: names, the exact date or time, comments, any account or device id.
 
-### Draft consent text
+### Consent text (in the app, English, French and Malagasy)
 
 > **Help the Fanorona study?**
 > Share your finished games, anonymously, to help us learn how people play and to make
@@ -55,19 +56,18 @@ would be added so games can be replayed exactly.
 > No name, no account, nothing that identifies you or your device.
 > You can stop at any time in Settings. Games already sent cannot be traced back to you,
 > so they cannot be removed one by one.
-> [Share my games]  [Not now]
+> [No, thanks]  [Share my games]
 
-### Backend options (free and simple)
+### Setting up the receiver (once)
 
-| Option | Cost | Setup | Notes |
-|---|---|---|---|
-| **Google Apps Script web app + a private Google Sheet** in the project owner's Drive | Free | Paste one script, deploy once | No new account; data stays in the owner's Drive; fine for thousands of games a day. |
-| Cloudflare Worker + D1 (SQLite) | Free tier: 100k requests/day, 5 GB | Cloudflare account, `wrangler deploy` | Can replay each game with the rules package and reject bad data; rate limiting built in. |
-| Supabase (Postgres, insert-only table with row-level security) | Free tier | Supabase account | Free projects pause after a week without traffic. |
+1. In Google Drive, create a Google Sheet, for example *Fanorona study: shared games*. Keep it private.
+2. In the Sheet: Extensions → Apps Script. Replace the code with `backend/share-receiver/Code.gs`. Save.
+3. Deploy → New deployment → type *Web app*; Execute as *Me*; Who has access *Anyone*. Deploy, and allow
+   the access it asks for (to this spreadsheet only).
+4. Copy the web app URL (`https://script.google.com/macros/s/.../exec`) into `SHARE_URL` in
+   `apps/web/src/share.ts`, and release the app.
 
-Whatever the backend: insert-only from the app (nobody can read the store through the app's key),
-records up to 8 KB, only the tags above accepted, and every game is replayed with the rules
-package before it enters the study database.
+To pause collection, archive the deployment (Deploy → Manage deployments); the app keeps games queued.
 
 ## 3. Published game records
 
