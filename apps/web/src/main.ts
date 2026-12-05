@@ -1219,6 +1219,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('teloNoCenterOpening') as HTMLInputElement).checked = o.teloNoCenterOpening;
   (f.elements.namedItem('teloLineNeedsMoved') as HTMLInputElement).checked = o.teloLineNeedsMoved;
   (f.elements.namedItem('teloBlockade') as HTMLSelectElement).value = o.teloBlockadeLoses ? 'loses' : 'draw';
+  (f.elements.namedItem('teloStart') as HTMLSelectElement).value = o.teloStart;
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
 }
@@ -1253,6 +1254,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     teloNoCenterOpening: checked('teloNoCenterOpening'),
     teloLineNeedsMoved: checked('teloLineNeedsMoved'),
     teloBlockadeLoses: val('teloBlockade') === 'loses',
+    teloStart: val('teloStart') === 'rows' ? 'rows' : 'empty',
   });
 }
 

@@ -17,7 +17,8 @@ fn check(rules: Rules) {
     let sol = solve_with(rules);
     let mut s = Searcher::new(1);
     let mut seen = HashSet::new();
-    let mut stack = vec![Position::startpos(Variant::Telo, capture)];
+    let _ = capture;
+    let mut stack = vec![Position::start(Variant::Telo, &rules)];
     let mut checked = 0;
     while let Some(p) = stack.pop() {
         if !seen.insert(p.hash) {
@@ -135,4 +136,32 @@ fn blockade_outcome_follows_the_option() {
     assert_eq!(Game::new(p, draws).outcome(), Outcome::Draw("blockade"));
     assert_eq!(solve_with(loses).value(&p), Value::Loss(0));
     assert_eq!(solve_with(draws).value(&p), Value::Draw);
+}
+
+/// Stones start on the back rows (no placement): a draw under either blockade rule,
+/// and the starting rows are not a line.
+#[test]
+fn rows_start() {
+    for blockade_loses in [true, false] {
+        let r = Rules {
+            telo_rows_start: true,
+            telo_blockade_loses: blockade_loses,
+            ..Rules::default()
+        };
+        let start = Position::start(Variant::Telo, &r);
+        assert_eq!(start.to_fen(), "bbb/3/www w 0 1 -");
+        assert_eq!(Game::new(start, r).outcome(), Outcome::Ongoing);
+        assert_eq!(solve_with(r).value(&start), Value::Draw);
+        check(r);
+    }
+    // Without the moved-stones rule the untouched rows still do not count, but a stone that
+    // steps out and back makes a line: White then wins at once (out, reply, back).
+    let any = Rules {
+        telo_rows_start: true,
+        telo_line_needs_moved: false,
+        ..Rules::default()
+    };
+    let start = Position::start(Variant::Telo, &any);
+    assert_eq!(Game::new(start, any).outcome(), Outcome::Ongoing);
+    assert_eq!(solve_with(any).value(&start), Value::Win(3));
 }

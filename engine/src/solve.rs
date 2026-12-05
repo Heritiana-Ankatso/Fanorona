@@ -61,7 +61,8 @@ pub fn solve(capture: bool) -> Solution {
 /// Solve every position reachable from the start position under `rules`.
 pub fn solve_with(rules: Rules) -> Solution {
     let capture = rules.telo == TeloRules::Capture;
-    solve_from(Position::startpos(Variant::Telo, capture), rules)
+    let _ = capture;
+    solve_from(Position::start(Variant::Telo, &rules), rules)
 }
 
 /// Retrograde analysis of the graph of positions reachable from `root`.

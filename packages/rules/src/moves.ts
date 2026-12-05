@@ -64,9 +64,13 @@ export function isTeloRow(pos: Position, opts: RuleOptions): boolean {
 export function hasThreeInRow(pos: Position, color: Color, opts: RuleOptions = DEFAULT_OPTIONS): boolean {
   const b = pos.board;
   const fresh = opts.teloLineNeedsMoved ? pos.unmoved : 0;
-  return TELO_LINES.some(
-    ([x, y, z]) => b[x] === color && b[y] === color && b[z] === color && !(fresh & ((1 << x) | (1 << y) | (1 << z))),
-  );
+  return TELO_LINES.some(([x, y, z]) => {
+    if (b[x] !== color || b[y] !== color || b[z] !== color) return false;
+    const m = (1 << x) | (1 << y) | (1 << z);
+    // With teloLineNeedsMoved every stone must have moved; with the rows start, the untouched starting row never counts.
+    if (fresh & m) return false;
+    return !(opts.teloStart === 'rows' && (pos.unmoved & m) === m);
+  });
 }
 
 export function velaThreshold(pos: Position, opts: RuleOptions): number {
