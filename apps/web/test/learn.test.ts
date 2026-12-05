@@ -14,6 +14,19 @@ function wins(p: Position, o: RuleOptions, me: Color, d: number): boolean {
   return ms.every((m) => wins(applyMove(p, m, o).position, o, me, d - 1));
 }
 
+/** Net material (my stones minus theirs) after `d` more plies of best play by both sides. */
+function material(p: Position, o: RuleOptions, me: Color, d: number): number {
+  const r = positionResult(p, o);
+  if (r) return r.winner === me ? 100 : r.winner ? -100 : count(p, me) - count(p, (3 - me) as Color);
+  if (d === 0) return count(p, me) - count(p, (3 - me) as Color);
+  const vals = legalMoves(p, o).map((m) => material(applyMove(p, m, o).position, o, me, d - 1));
+  return p.turn === me ? Math.max(...vals) : Math.min(...vals);
+}
+
+function count(p: Position, c: Color): number {
+  return p.board.filter((x) => x === c).length;
+}
+
 function expected(pz: Puzzle): string[] | null {
   const o = withDefaults(pz.options);
   const pos = parseFen(pz.fen);
@@ -32,6 +45,11 @@ function expected(pz: Puzzle): string[] | null {
     case 'safe': {
       const d = pz.check.plies;
       return all.filter((x) => !wins(x.after.position, o, them, d)).map((x) => x.text);
+    }
+    case 'gain': {
+      const now = count(pos, me) - count(pos, them);
+      const { plies: d, stones: n } = pz.check;
+      return all.filter((x) => material(x.after.position, o, me, d) >= now + n).map((x) => x.text);
     }
     case 'given':
       return null;

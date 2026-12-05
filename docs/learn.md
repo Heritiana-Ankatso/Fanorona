@@ -22,6 +22,11 @@ Boards are drawn from White's side: `W` is a white stone, `B` a black stone, `.`
   - [How a game ends, and vela](#game-end): Winning, draws, and the vela handicap game.
   - [Fanoron-dimy openings](#dimy-start): Only one first move holds for White.
   - [Fanoron-tsivy openings](#sivy-start): Two balanced first moves.
+- **Patterns to watch**
+  - [Patterns that swing the game](#patterns): The few shapes behind most big wins and losses of stones.
+  - [The bait: sacrifice to lure](#pattern-bait): Offer a stone; the forced capture walks into your chain.
+  - [Stepping into a chain](#pattern-step-in): The most common way to lose three stones at once.
+  - [The greedy capture](#pattern-greedy): The biggest capture is often not the best one.
 - **Strategy**
   - [Middlegame principles](#middlegame): Edges, Laka kely and hanging stones.
   - [Endings](#endings): One extra stone usually wins.
@@ -626,6 +631,368 @@ Fanoron-tsivy has been solved by computer (Schadd and others, 2008): with perfec
 Hint: One is the approach capture from the side, the other a diagonal approach from the second row.
 
 Answer: **d3-e3A** or **f2-e3A**. Good: d3-e3A and f2-e3A keep the game balanced.
+
+</details>
+
+## Patterns to watch
+
+<a id="patterns"></a>
+
+### Patterns that swing the game
+
+Which moves win or lose a lot of stones at once? The strategy study took about 21,000 balanced positions from computer games (Fanoron-dimy and Fanoron-tsivy), scored **every legal move** in each with the engine, and sorted out the moves that win or lose three stones or more. The same few shapes come back again and again:
+
+*Engine depth 10 (Fanoron-dimy, 9,051 positions) and 6 (Fanoron-tsivy, 12,210 positions); material within one stone, at least 6 stones on the board.*
+
+| Pattern | What happens | How often |
+| --- | --- | --- |
+| **Stepping into a chain** | A stone moves next to an enemy stone, is captured where it lands, and the capture goes on as a chain. | 69% of moves that lose 3+ stones in Fanoron-dimy, 78% in Fanoron-tsivy |
+| **The bait** | A stone is offered on purpose. Capturing is compulsory, so the opponent must take it, and the capturing stone ends up where it starts your chain. | A quarter of the single winning moves in Fanoron-dimy; 3% of big losses in Fanoron-tsivy |
+| **The greedy capture** | The biggest capture leaves the capturing stone, or the stones behind it, in line for a bigger capture back. | Loses 3+ stones in 26% of Fanoron-dimy positions where one capture is biggest, 5.5% in Fanoron-tsivy |
+| **The open door** | Moving a stone empties its point, and the opponent's chain runs through the gap. | Part of 15% of big losses on both boards, rarely on its own |
+
+Two rules of Fanorona make these patterns so strong. **Capturing is compulsory**: when a capture is available, the opponent cannot decline it, so you can decide where their stone goes. And **captures chain**: one stone in the wrong place costs not one stone but three, four or more.
+
+> **Tip.** Before every move, look at the point your stone goes to and the point it leaves. Can an enemy stone capture it there and keep going? Is there a capture you are forced to make, and where will it leave your stone?
+
+In Fanoron-telo there are no captures; its six losing patterns are in **Six ways to win**.
+
+<a id="pattern-bait"></a>
+
+### The bait: sacrifice to lure
+
+Capturing is compulsory. So if you leave the opponent a capture, they **must** take it (or take another one), and you know in advance where their capturing stone will stand afterwards. If that point is next to one of your stones, you capture it back and keep going.
+
+In the study, about a quarter of the Fanoron-dimy positions where a single move wins three stones or more were won by a bait, and in 38 of those 39 the stone that made the forced capture was itself taken in the chain.
+
+```
+5  . . . . .
+4  . . . . .
+3  . . . B B
+2  W . . B .
+1  . . . W .
+   a b c d e
+```
+
+*The bait in its simplest form. White offers a stone on b2.*
+
+White has three stones, Black three. No capture is available. **20. a2-b2 d2-c2A 21. d1-d2A-e2W-e1W**
+
+- 20. a2-b2: White steps next to Black's d2 stone. It looks like a mistake.
+- 20...d2-c2A: Black must capture: d2-c2 by approach takes b2. Black's stone now stands on c2, and d2 is empty.
+- 21. d1-d2A-e2W-e1W: White steps d1-d2, taking d3 by approach, then d2-e2 withdraws from c2 (taking the stone that just captured) and e2-e1 withdraws from e3. Three stones for one, and Black has none left.
+
+Final position:
+
+```
+5  . . . . .
+4  . . . . .
+3  . . . . .
+2  . . . . .
+1  . . . . W
+   a b c d e
+```
+
+The bait does not have to be the stone you move. Moving a stone can also **uncover** another one, as here: White steps a2 away so that Black must capture a1, and the capturing stone lands on a2, where it is lost.
+
+```
+5  . . B . .
+4  . . B . .
+3  B . . . .
+2  W . . . .
+1  W . . . W
+   a b c d e
+```
+
+*Uncovering a stone as bait.*
+
+**20. a2-b2 a3-a2A 21. b2-c2W-c3A**
+
+- 20. a2-b2: White moves away from a2, leaving a1 open to capture.
+- 20...a3-a2A: Black must take it: a3-a2 by approach captures a1.
+- 21. b2-c2W-c3A: White withdraws from a2 (capturing the stone that just arrived there) and then approaches up the c-file: three stones.
+
+Final position:
+
+```
+5  . . . . .
+4  . . . . .
+3  . . W . .
+2  . . . . .
+1  . . . . W
+   a b c d e
+```
+
+**Your move** (White to play): White to move: offer a stone and win three.
+
+```
+5  . . . B .
+4  B . . . .
+3  W . . . B
+2  W . . . .
+1  . . . . .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's a4 stone can only capture if your a3 stone moves away. Where should it go so that it can take back whatever lands on a3?
+
+Answer: **a3-b4**. Black must capture a2 with a4-a3. Then b4-c5 withdraws from a3 (taking that stone), d4 approaches e3, and d3 withdraws from d5: all three black stones.
+
+</details>
+
+**Your move** (Black to play): Black to move: lure White into a four-stone chain.
+
+```
+5  . . . . .
+4  B B . . .
+3  B . . W .
+2  W . . . .
+1  . W . . W
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Which of your stones, if it moved, would leave White a capture that ends next to it?
+
+Answer: **a3-b2**. White must take a4 with a2-a3. Then b2-c1 withdraws from a3, d1 withdraws from b1, d2 approaches d3 and c3 withdraws from e1: four stones in one turn.
+
+</details>
+
+**Your move** (White to play): White to move: there is no capture. Find the bait.
+
+```
+5  . B B . .
+4  . B . . B
+3  . . . W .
+2  . . . . .
+1  . W . W W
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Put a stone where Black's e4 stone has to capture it. Where will that black stone stand afterwards?
+
+Answer: **e1-e2**. Black must take e2 with e4-e3. Then d3-c3 withdraws from e3, c4 approaches c5 and d4 withdraws from b4: three for one.
+
+</details>
+
+On the big board the chains get longer. Here Black gives up a stone and gets seven.
+
+```
+5  . . . B . B B B B
+4  . . . . . B B B B
+3  . . . . . B W B W
+2  . W . . W . W W W
+1  . . . W W W . W W
+   a b c d e f g h i
+```
+
+*Fanoron-tsivy: a bait that opens a seven-stone chain.*
+
+**20...f3-f2A 21. g3-f3W f4-g3A-h3W-h2A-g1W-f1A**
+
+- 20...f3-f2A: Black captures f1 by approach and leaves f3 empty.
+- 21. g3-f3W: White's best capture is g3-f3, withdrawing from h3. Its stone now stands on f3 and g3 is empty.
+- 21...f4-g3A-h3W-h2A-g1W-f1A: Black's f4 stone runs through the gap: g3 (taking h2 and i1), h3 (taking f3, the stone that captured), h2 (h1), g1 (i3), f1 (e1 and d1). Seven stones.
+
+Final position:
+
+```
+5  . . . B . B B B B
+4  . . . . . . B B B
+3  . . . . . . . . .
+2  . W . . W B W . W
+1  . . . . . B . . .
+   a b c d e f g h i
+```
+
+**Your move** (White to play): Fanoron-tsivy, White to move: no capture is available. Find the move that wins four stones.
+
+```
+5  B . B . . B . . B
+4  . B . . B . . . B
+3  . . . . B . . W W
+2  . . . . . . . W W
+1  W W . . . W . . .
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's i4 stone can only capture if you give it a reason. Which move both offers a stone and puts another one ready to strike?
+
+Answer: **i3-h4**. Black must capture with i4-i3, taking i2. Then h4-g3 withdraws from i5, and the same stone goes on through f3, f4 and g4, taking e3, f5 and e4.
+
+</details>
+
+> **Tip.** When the opponent has only one capture, you can predict exactly where their stone will land. That is the moment to look for a bait.
+
+<a id="pattern-step-in"></a>
+
+### Stepping into a chain
+
+This is by far the most common big mistake. In the study, 69% of the Fanoron-dimy moves and 78% of the Fanoron-tsivy moves that lose three stones or more are punished at once by a chain that captures the stone that just moved.
+
+```
+5  . . . B B
+4  . . . B .
+3  . . W . .
+2  . . . . .
+1  W . . . W
+   a b c d e
+```
+
+*A natural-looking step that loses three stones.*
+
+**20...d4-e3 21. c3-d4A-c5W-b5W**
+
+- 20...d4-e3: Black steps to e3. The stone is safe from a direct capture... but it empties d4 and stands in line with c3.
+- 21. c3-d4A-c5W-b5W: White approaches d4 (taking e5), withdraws to c5 (taking e3, the stone that just moved), and withdraws to b5 (taking d5). Three stones.
+
+Final position:
+
+```
+5  . W . . .
+4  . . . . .
+3  . . . . .
+2  . . . . .
+1  W . . . W
+   a b c d e
+```
+
+Before you move, ask two questions about the point your stone goes to: **can an enemy stone capture it there**, by approach or by withdrawal? And **where would that capturing stone go next**? The second question is what turns one lost stone into three.
+
+**Your move** (Black to play): Black to move. Only one move keeps all your stones. Find it.
+
+```
+5  . B B . .
+4  B . B . .
+3  . . W . .
+2  . W . . W
+1  . . . . W
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: White's c3 stone is the danger. Which move leaves it nothing to capture?
+
+Answer: **c5-d4**. c5-d4 is safe. Every other move lets White start a chain, for example c4-b4? c3-c4 takes c5 by approach, then d4 withdraws from b4 and a4.
+
+</details>
+
+**Your move** (White to play): White to move. Only one move does not lose stones.
+
+```
+5  . . B B .
+4  . . B . .
+3  . . . B .
+2  W . . W .
+1  . W . W .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's d3 stone is waiting for your d2 stone to move. Move a stone far from it.
+
+Answer: **a2-a3**. Right. For example d2-e3? lets d3-d2 approach d1, then withdraw from e3 and from b1: three stones.
+
+</details>
+
+**Your move** (White to play): Fanoron-tsivy, White to move. Only one move is safe.
+
+```
+5  . . . . . . B B .
+4  . B . . . . . . .
+3  . . . . B . . . .
+2  . . W . . . . B .
+1  W W . W . . . . .
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Look at Black's b4 stone. Which points can it capture from, and which of your moves keeps it from reaching one with a line behind it?
+
+Answer: **a1-a2**. Right. The natural d1-d2? loses three: b4-c3 approaches d2, then b2 approaches a1 and b3 withdraws from b1. Other moves also let a black stone start a chain.
+
+</details>
+
+**Your move** (White to play): White to move. Find a move that loses nothing.
+
+```
+5  . . B . .
+4  . B . B .
+3  . . . . .
+2  . . W . .
+1  . . W W .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Your c-file stones are in line. Do not give Black's b4 stone a point to land on next to them.
+
+Answer: **c1-b1** or **d1-e1**. Safe. The tempting d1-d2 loses three: b4-c3 approaches d2, and c4 withdraws from c2 and c1.
+
+</details>
+
+<a id="pattern-greedy"></a>
+
+### The greedy capture
+
+When you have several captures, the biggest is not always the best. In the study, when one capture was bigger than all the others, it lost three stones or more in 26% of Fanoron-dimy positions and 5.5% of Fanoron-tsivy positions. The reason is always the same: after the capture, look where your stone **stops**, and which of your stones now stand in a line with an empty point next to them.
+
+```
+5  . . B . .
+4  . B . . .
+3  B . . . W
+2  W . . . .
+1  W . . . W
+   a b c d e
+```
+
+*Black takes two and loses everything.*
+
+**20...a3-a4W 21. e3-d4A-c4A**
+
+- 20...a3-a4W: Black withdraws from a2 and takes two stones. The stone now stands on a4, in a row with b4.
+- 21. e3-d4A-c4A: White approaches d4 (taking c5), then turns and approaches c4 (taking b4 and a4). Black has no stones left. Capturing e3 with c5-d4 instead would have won.
+
+Final position:
+
+```
+5  . . . . .
+4  . . W . .
+3  . . . . .
+2  . . . . .
+1  . . . . W
+   a b c d e
+```
+
+You may also **stop a chain early**. A chain that goes one step too far can leave the stone where it is captured back with interest.
+
+**Your move** (Black to play): Black to move. The biggest capture, c3-d4W-d3A, takes three stones. Find a capture that does not lose them all back.
+
+```
+5  . B B . .
+4  . . . . B
+3  . . B . .
+2  . W . W W
+1  W . . . .
+   a b c d e
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Where does the stone stand after the three-stone chain? Which white stone could then approach it?
+
+Answer: **c3-d4W** or **c3-b4W-b3A**. Good. After c3-d4W-d3A, White's e2 stone answers with a chain through e3, d4, d5 and c5 that takes four stones. Stopping on d4, or going the other way, keeps the extra stone.
 
 </details>
 

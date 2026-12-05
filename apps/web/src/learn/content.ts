@@ -29,6 +29,7 @@ export type PuzzleCheck =
   | { type: 'max-capture' } // the moves that take the most stones
   | { type: 'win'; plies: number } // the moves that force a win within `plies` plies after them
   | { type: 'safe'; plies: number } // the moves after which the opponent cannot force a win within `plies` plies
+  | { type: 'gain'; plies: number; stones: number } // the moves that win at least `stones` stones (net) within `plies` plies after them, against any defence
   | { type: 'given' }; // from the strategy study; not re-checked
 
 export interface Puzzle {
@@ -70,7 +71,7 @@ const p = (text: string): Block => ({ kind: 'p', text });
 const tip = (text: string): Block => ({ kind: 'tip', text });
 const list = (items: string[], ordered = false): Block => ({ kind: 'list', items, ordered });
 
-export const PARTS = ['Start here', 'Fanoron-telo', 'Fanoron-dimy and Fanoron-tsivy', 'Strategy'] as const;
+export const PARTS = ['Start here', 'Fanoron-telo', 'Fanoron-dimy and Fanoron-tsivy', 'Patterns to watch', 'Strategy'] as const;
 
 /** The user's real game against level 3 (Fanoron-telo), used as the worked example. */
 const TELO_GAME_MOVES = [
@@ -300,6 +301,95 @@ export const LESSONS: Lesson[] = [
         ['e2-e3A', 'Black about two thirds of a stone better; probably lost'],
       ] },
       { kind: 'puzzle', id: 'sivy-first', fen: 'BBBBBBBBB/BBBBBBBBB/BWBW1BWBW/WWWWWWWWW/WWWWWWWWW w 0 1 -', prompt: 'White\'s first move in Fanoron-tsivy: play one of the two balanced moves.', accept: ['d3-e3A', 'f2-e3A'], check: { type: 'given' }, success: 'Good: d3-e3A and f2-e3A keep the game balanced.', hint: 'One is the approach capture from the side, the other a diagonal approach from the second row.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ patterns
+  {
+    id: 'patterns',
+    part: 'Patterns to watch',
+    game: 'all',
+    title: 'Patterns that swing the game',
+    summary: 'The few shapes behind most big wins and losses of stones.',
+    blocks: [
+      p('Which moves win or lose a lot of stones at once? The strategy study took about 21,000 balanced positions from computer games (Fanoron-dimy and Fanoron-tsivy), scored **every legal move** in each with the engine, and sorted out the moves that win or lose three stones or more. The same few shapes come back again and again:'),
+      { kind: 'table', head: ['Pattern', 'What happens', 'How often'], rows: [
+        ['**Stepping into a chain**', 'A stone moves next to an enemy stone, is captured where it lands, and the capture goes on as a chain.', '69% of moves that lose 3+ stones in Fanoron-dimy, 78% in Fanoron-tsivy'],
+        ['**The bait**', 'A stone is offered on purpose. Capturing is compulsory, so the opponent must take it, and the capturing stone ends up where it starts your chain.', 'A quarter of the single winning moves in Fanoron-dimy; 3% of big losses in Fanoron-tsivy'],
+        ['**The greedy capture**', 'The biggest capture leaves the capturing stone, or the stones behind it, in line for a bigger capture back.', 'Loses 3+ stones in 26% of Fanoron-dimy positions where one capture is biggest, 5.5% in Fanoron-tsivy'],
+        ['**The open door**', 'Moving a stone empties its point, and the opponent\'s chain runs through the gap.', 'Part of 15% of big losses on both boards, rarely on its own'],
+      ], caption: 'Engine depth 10 (Fanoron-dimy, 9,051 positions) and 6 (Fanoron-tsivy, 12,210 positions); material within one stone, at least 6 stones on the board.' },
+      p('Two rules of Fanorona make these patterns so strong. **Capturing is compulsory**: when a capture is available, the opponent cannot decline it, so you can decide where their stone goes. And **captures chain**: one stone in the wrong place costs not one stone but three, four or more.'),
+      tip('Before every move, look at the point your stone goes to and the point it leaves. Can an enemy stone capture it there and keep going? Is there a capture you are forced to make, and where will it leave your stone?'),
+      p('In Fanoron-telo there are no captures; its six losing patterns are in **Six ways to win**.'),
+    ],
+  },
+  {
+    id: 'pattern-bait',
+    part: 'Patterns to watch',
+    game: 'all',
+    title: 'The bait: sacrifice to lure',
+    summary: 'Offer a stone; the forced capture walks into your chain.',
+    blocks: [
+      p('Capturing is compulsory. So if you leave the opponent a capture, they **must** take it (or take another one), and you know in advance where their capturing stone will stand afterwards. If that point is next to one of your stones, you capture it back and keep going.'),
+      p('In the study, about a quarter of the Fanoron-dimy positions where a single move wins three stones or more were won by a bait, and in 38 of those 39 the stone that made the forced capture was itself taken in the chain.'),
+      { kind: 'diagram', fen: '5/5/3BB/W2B1/3W1 w 0 20 -', caption: 'The bait in its simplest form. White offers a stone on b2.', moves: ['a2-b2', 'd2-c2A', 'd1-d2A-e2W-e1W'], startNote: 'White has three stones, Black three. No capture is available.', notes: [
+        'White steps next to Black\'s d2 stone. It looks like a mistake.',
+        'Black must capture: d2-c2 by approach takes b2. Black\'s stone now stands on c2, and d2 is empty.',
+        'White steps d1-d2, taking d3 by approach, then d2-e2 withdraws from c2 (taking the stone that just captured) and e2-e1 withdraws from e3. Three stones for one, and Black has none left.',
+      ] },
+      p('The bait does not have to be the stone you move. Moving a stone can also **uncover** another one, as here: White steps a2 away so that Black must capture a1, and the capturing stone lands on a2, where it is lost.'),
+      { kind: 'diagram', fen: '2B2/2B2/B4/W4/W3W w 0 20 -', caption: 'Uncovering a stone as bait.', moves: ['a2-b2', 'a3-a2A', 'b2-c2W-c3A'], notes: [
+        'White moves away from a2, leaving a1 open to capture.',
+        'Black must take it: a3-a2 by approach captures a1.',
+        'White withdraws from a2 (capturing the stone that just arrived there) and then approaches up the c-file: three stones.',
+      ] },
+      { kind: 'puzzle', id: 'bait-1', fen: '3B1/B4/W3B/W4/5 w 0 20 -', prompt: 'White to move: offer a stone and win three.', accept: ['a3-b4'], check: { type: 'gain', plies: 2, stones: 2 }, success: 'Black must capture a2 with a4-a3. Then b4-c5 withdraws from a3 (taking that stone), d4 approaches e3, and d3 withdraws from d5: all three black stones.', hint: 'Black\'s a4 stone can only capture if your a3 stone moves away. Where should it go so that it can take back whatever lands on a3?' },
+      { kind: 'puzzle', id: 'bait-2', fen: '5/BB3/B2W1/W4/1W2W b 0 20 -', prompt: 'Black to move: lure White into a four-stone chain.', accept: ['a3-b2'], check: { type: 'gain', plies: 2, stones: 2 }, success: 'White must take a4 with a2-a3. Then b2-c1 withdraws from a3, d1 withdraws from b1, d2 approaches d3 and c3 withdraws from e1: four stones in one turn.', hint: 'Which of your stones, if it moved, would leave White a capture that ends next to it?' },
+      { kind: 'puzzle', id: 'bait-3', fen: '1BB2/1B2B/3W1/5/1W1WW w 0 20 -', prompt: 'White to move: there is no capture. Find the bait.', accept: ['e1-e2'], check: { type: 'gain', plies: 2, stones: 2 }, success: 'Black must take e2 with e4-e3. Then d3-c3 withdraws from e3, c4 approaches c5 and d4 withdraws from b4: three for one.', hint: 'Put a stone where Black\'s e4 stone has to capture it. Where will that black stone stand afterwards?' },
+      p('On the big board the chains get longer. Here Black gives up a stone and gets seven.'),
+      { kind: 'diagram', fen: '3B1BBBB/5BBBB/5BWBW/1W2W1WWW/3WWW1WW b 0 20 -', caption: 'Fanoron-tsivy: a bait that opens a seven-stone chain.', moves: ['f3-f2A', 'g3-f3W', 'f4-g3A-h3W-h2A-g1W-f1A'], notes: [
+        'Black captures f1 by approach and leaves f3 empty.',
+        'White\'s best capture is g3-f3, withdrawing from h3. Its stone now stands on f3 and g3 is empty.',
+        'Black\'s f4 stone runs through the gap: g3 (taking h2 and i1), h3 (taking f3, the stone that captured), h2 (h1), g1 (i3), f1 (e1 and d1). Seven stones.',
+      ] },
+      { kind: 'puzzle', id: 'bait-sivy', fen: 'B1B2B2B/1B2B3B/4B2WW/7WW/WW3W3 w 0 20 -', prompt: 'Fanoron-tsivy, White to move: no capture is available. Find the move that wins four stones.', accept: ['i3-h4'], check: { type: 'gain', plies: 2, stones: 2 }, success: 'Black must capture with i4-i3, taking i2. Then h4-g3 withdraws from i5, and the same stone goes on through f3, f4 and g4, taking e3, f5 and e4.', hint: 'Black\'s i4 stone can only capture if you give it a reason. Which move both offers a stone and puts another one ready to strike?' },
+      tip('When the opponent has only one capture, you can predict exactly where their stone will land. That is the moment to look for a bait.'),
+    ],
+  },
+  {
+    id: 'pattern-step-in',
+    part: 'Patterns to watch',
+    game: 'all',
+    title: 'Stepping into a chain',
+    summary: 'The most common way to lose three stones at once.',
+    blocks: [
+      p('This is by far the most common big mistake. In the study, 69% of the Fanoron-dimy moves and 78% of the Fanoron-tsivy moves that lose three stones or more are punished at once by a chain that captures the stone that just moved.'),
+      { kind: 'diagram', fen: '3BB/3B1/2W2/5/W3W b 0 20 -', caption: 'A natural-looking step that loses three stones.', moves: ['d4-e3', 'c3-d4A-c5W-b5W'], notes: [
+        'Black steps to e3. The stone is safe from a direct capture... but it empties d4 and stands in line with c3.',
+        'White approaches d4 (taking e5), withdraws to c5 (taking e3, the stone that just moved), and withdraws to b5 (taking d5). Three stones.',
+      ] },
+      p('Before you move, ask two questions about the point your stone goes to: **can an enemy stone capture it there**, by approach or by withdrawal? And **where would that capturing stone go next**? The second question is what turns one lost stone into three.'),
+      { kind: 'puzzle', id: 'step-1', fen: '1BB2/B1B2/2W2/1W2W/4W b 0 20 -', prompt: 'Black to move. Only one move keeps all your stones. Find it.', accept: ['c5-d4'], check: { type: 'gain', plies: 2, stones: 0 }, success: 'c5-d4 is safe. Every other move lets White start a chain, for example c4-b4? c3-c4 takes c5 by approach, then d4 withdraws from b4 and a4.', hint: 'White\'s c3 stone is the danger. Which move leaves it nothing to capture?' },
+      { kind: 'puzzle', id: 'step-2', fen: '2BB1/2B2/3B1/W2W1/1W1W1 w 0 20 -', prompt: 'White to move. Only one move does not lose stones.', accept: ['a2-a3'], check: { type: 'gain', plies: 2, stones: 0 }, success: 'Right. For example d2-e3? lets d3-d2 approach d1, then withdraw from e3 and from b1: three stones.', hint: 'Black\'s d3 stone is waiting for your d2 stone to move. Move a stone far from it.' },
+      { kind: 'puzzle', id: 'step-sivy', fen: '6BB1/1B7/4B4/2W4B1/WW1W5 w 0 20 -', prompt: 'Fanoron-tsivy, White to move. Only one move is safe.', accept: ['a1-a2'], check: { type: 'gain', plies: 2, stones: 0 }, success: 'Right. The natural d1-d2? loses three: b4-c3 approaches d2, then b2 approaches a1 and b3 withdraws from b1. Other moves also let a black stone start a chain.', hint: 'Look at Black\'s b4 stone. Which points can it capture from, and which of your moves keeps it from reaching one with a line behind it?' },
+      { kind: 'puzzle', id: 'step-3', fen: '2B2/1B1B1/5/2W2/2WW1 w 0 20 -', prompt: 'White to move. Find a move that loses nothing.', accept: ['c1-b1', 'd1-e1'], check: { type: 'gain', plies: 2, stones: 0 }, success: 'Safe. The tempting d1-d2 loses three: b4-c3 approaches d2, and c4 withdraws from c2 and c1.', hint: 'Your c-file stones are in line. Do not give Black\'s b4 stone a point to land on next to them.' },
+    ],
+  },
+  {
+    id: 'pattern-greedy',
+    part: 'Patterns to watch',
+    game: 'dimy',
+    title: 'The greedy capture',
+    summary: 'The biggest capture is often not the best one.',
+    blocks: [
+      p('When you have several captures, the biggest is not always the best. In the study, when one capture was bigger than all the others, it lost three stones or more in 26% of Fanoron-dimy positions and 5.5% of Fanoron-tsivy positions. The reason is always the same: after the capture, look where your stone **stops**, and which of your stones now stand in a line with an empty point next to them.'),
+      { kind: 'diagram', fen: '2B2/1B3/B3W/W4/W3W b 0 20 -', caption: 'Black takes two and loses everything.', moves: ['a3-a4W', 'e3-d4A-c4A'], notes: [
+        'Black withdraws from a2 and takes two stones. The stone now stands on a4, in a row with b4.',
+        'White approaches d4 (taking c5), then turns and approaches c4 (taking b4 and a4). Black has no stones left. Capturing e3 with c5-d4 instead would have won.',
+      ] },
+      p('You may also **stop a chain early**. A chain that goes one step too far can leave the stone where it is captured back with interest.'),
+      { kind: 'puzzle', id: 'greedy-1', fen: '1BB2/4B/2B2/1W1WW/W4 b 0 20 -', prompt: 'Black to move. The biggest capture, c3-d4W-d3A, takes three stones. Find a capture that does not lose them all back.', accept: ['c3-d4W', 'c3-b4W-b3A'], check: { type: 'gain', plies: 2, stones: 0 }, success: 'Good. After c3-d4W-d3A, White\'s e2 stone answers with a chain through e3, d4, d5 and c5 that takes four stones. Stopping on d4, or going the other way, keeps the extra stone.', hint: 'Where does the stone stand after the three-stone chain? Which white stone could then approach it?' },
     ],
   },
 

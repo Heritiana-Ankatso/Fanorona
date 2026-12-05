@@ -295,3 +295,23 @@ self-play while the other first moves lose almost every game. *Proven.*
   with depth. Stronger, longer runs (depth 6 and up) should follow.
 - The value of exposure in the evaluation at equal thinking time, since it costs search speed.
 - Vela games were not studied.
+
+## Patterns that swing the game (Fanoron-dimy and Fanoron-tsivy)
+
+Every legal move of sampled positions from self-play games was scored by the engine
+(`fanorona-engine study shots`: depth 10 on 5×5, depth 6 on 9×5), and the moves that win or lose
+three stones or more were sorted by mechanism with [patterns.py](patterns.py)
+([patterns-dimy-sivy.txt](results/patterns-dimy-sivy.txt)). Balanced positions only: material
+within one stone, at least 6 stones (9,051 dimy, 12,210 Sivy). *Observed.*
+
+| Pattern | Fanoron-dimy | Fanoron-tsivy |
+| --- | --- | --- |
+| **Stepping into a chain**: the moved stone is captured where it lands and the chain goes on (share of moves losing 3+ stones) | 69% | 78% |
+| **Open door**: the refuting chain passes through the point the stone left | 15% | 15% |
+| **Bait** (sacrifice lure) refutes the losing move | 0.7% | 3% |
+| **Bait** among positions with a single winning move (3+ stones) | 25% (38 of 39 take the capturing stone back) | rare at depth 6 |
+| **Greedy capture**: the unique biggest capture loses 3+ stones | 26% | 5.5% |
+
+Taught in the app's Learn section, part "Patterns to watch" (puzzles checked by the rules test
+with a material search). Positions come from the private self-play games; only single positions
+are published, not the games.
