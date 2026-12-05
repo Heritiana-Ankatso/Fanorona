@@ -2269,7 +2269,11 @@ pub fn swings(
                             let mut pv: Vec<Move> = Vec::new();
                             let r = searcher.go(
                                 &game,
-                                Limits { depth: Some(depth), noise: Some(0), ..Default::default() },
+                                Limits {
+                                    depth: Some(depth),
+                                    noise: Some(0),
+                                    ..Default::default()
+                                },
                                 |info| pv = info.pv.clone(),
                             );
                             let pvt: Vec<String> = pv.iter().map(|x| mv_text(x, g)).collect();
@@ -2353,17 +2357,24 @@ pub fn shots(
                                     let mut child = game.clone();
                                     child.play(lm);
                                     let (sc, pvt) = if child.outcome() != Outcome::Ongoing {
-                                        (match child.outcome() {
-                                            Outcome::Win(c, _) if c == game.pos.stm => 99_000,
-                                            Outcome::Win(_, _) => -99_000,
-                                            _ => 0,
-                                        }, String::new())
+                                        (
+                                            match child.outcome() {
+                                                Outcome::Win(c, _) if c == game.pos.stm => 99_000,
+                                                Outcome::Win(_, _) => -99_000,
+                                                _ => 0,
+                                            },
+                                            String::new(),
+                                        )
                                     } else {
                                         searcher.clear();
                                         let mut pv: Vec<Move> = Vec::new();
                                         let r = searcher.go(
                                             &child,
-                                            Limits { depth: Some(depth - 1), noise: Some(0), ..Default::default() },
+                                            Limits {
+                                                depth: Some(depth - 1),
+                                                noise: Some(0),
+                                                ..Default::default()
+                                            },
                                             |info| pv = info.pv.clone(),
                                         );
                                         let sc = if pv.is_empty() && child.legal().len() == 1 {
@@ -2372,19 +2383,44 @@ pub fn shots(
                                             let mut c2 = child.clone();
                                             c2.play(&reply);
                                             let mut pv2: Vec<Move> = Vec::new();
-                                            let r2 = searcher.go(&c2, Limits { depth: Some(depth - 1), noise: Some(0), ..Default::default() }, |info| pv2 = info.pv.clone());
+                                            let r2 = searcher.go(
+                                                &c2,
+                                                Limits {
+                                                    depth: Some(depth - 1),
+                                                    noise: Some(0),
+                                                    ..Default::default()
+                                                },
+                                                |info| pv2 = info.pv.clone(),
+                                            );
                                             pv = std::iter::once(reply).chain(pv2).collect();
-                                            if c2.outcome() != Outcome::Ongoing { 0 } else { r2.score }
+                                            if c2.outcome() != Outcome::Ongoing {
+                                                0
+                                            } else {
+                                                r2.score
+                                            }
                                         } else {
                                             -r.score
                                         };
-                                        (sc, pv.iter().map(|x| mv_text(x, g)).collect::<Vec<_>>().join(" "))
+                                        (
+                                            sc,
+                                            pv.iter()
+                                                .map(|x| mv_text(x, g))
+                                                .collect::<Vec<_>>()
+                                                .join(" "),
+                                        )
                                     };
                                     fields.push((sc, format!("{} {} {}", mv_text(lm, g), sc, pvt)));
                                 }
                                 fields.sort_by(|a, b| b.0.cmp(&a.0));
                                 let fs: Vec<String> = fields.into_iter().map(|x| x.1).collect();
-                                text.push_str(&format!("{}\t{}\t{}\t{}\t{}\n", f[0], ply, game.pos.to_fen(), mv_text(&m, g), fs.join("\t")));
+                                text.push_str(&format!(
+                                    "{}\t{}\t{}\t{}\t{}\n",
+                                    f[0],
+                                    ply,
+                                    game.pos.to_fen(),
+                                    mv_text(&m, g),
+                                    fs.join("\t")
+                                ));
                             }
                             game.play(&m);
                         }
