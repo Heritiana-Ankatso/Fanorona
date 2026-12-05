@@ -427,3 +427,57 @@ a.learn-link {
 a.learn-link svg { width: 20px; height: 20px; }
 a.learn-link:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); }
 @media (max-width: 520px) { a.learn-link span { display: none; } a.learn-link { padding: 9px 12px; } }
+
+/* ------------------------------------------------------------------ saved games */
+.games { width: min(620px, calc(100vw - 24px)); }
+.games form { display: flex; flex-direction: column; max-height: calc(100dvh - 70px); }
+.games-filter { margin-bottom: 10px; }
+.games-filter span { min-height: 36px; padding: 6px 14px; font-size: .9rem; }
+.games-stats { font-size: .86rem; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.games-stats:empty { display: none; }
+.games-stats b { color: var(--ink); font-weight: 650; }
+.games-stats .lv { display: inline-flex; gap: 6px; align-items: baseline; }
+.games-list { list-style: none; margin: 0 0 10px; padding: 0; overflow: auto; min-height: 80px; border-top: 1px solid var(--line); }
+.games-list li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.games-list li.empty { color: var(--muted); padding: 18px 4px; border: 0; }
+.games-list .open {
+  flex: 1; display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: transparent;
+  padding: 10px 4px; justify-content: flex-start; min-width: 0; border-radius: 10px;
+}
+.games-list .open:hover { background: var(--surface-2); }
+.games-list .gi { display: flex; flex-direction: column; min-width: 0; }
+.games-list .gi b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.games-list .gi small { color: var(--muted); font-size: .8rem; }
+.games-list .del { border: 0; background: transparent; width: 40px; height: 40px; padding: 0; color: var(--muted); flex: none; }
+.games-list .del svg { width: 20px; height: 20px; }
+.games-list .del:hover { color: var(--danger); }
+.oc {
+  flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  font-weight: 800; font-size: .85rem; color: #fff; background: #8b8b8b;
+}
+.oc.win { background: #2e8b57; }
+.oc.loss { background: #c0392b; }
+.oc.draw { background: #8a7a63; }
+.oc.unfinished { background: transparent; color: var(--muted); border: 1.5px dashed var(--line); }
+.games-list .now { font-size: .72rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; margin-left: 6px; }
+.dialog-actions .spacer { flex: 1; }
+.danger-link { color: var(--danger) !important; }
+
+/* ------------------------------------------------------------------ opening explorer */
+.explorer { border-top: 1px solid var(--line); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.explorer[hidden] { display: none; }
+.ex-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.ex-table th { color: var(--muted); font-weight: 600; font-size: .74rem; text-align: left; padding: 2px 4px; }
+.ex-table td { padding: 0 4px; height: 34px; }
+.ex-table tbody tr { cursor: pointer; }
+.ex-table tbody tr:hover td { background: var(--surface-2); }
+.ex-table tbody tr.played td:first-child { font-weight: 700; }
+.ex-table .mvt { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: .84rem; white-space: nowrap; }
+.ex-table .n { text-align: right; color: var(--muted); width: 1%; white-space: nowrap; }
+.ex-bar { display: flex; height: 18px; border-radius: 5px; overflow: hidden; border: 1px solid var(--line); min-width: 110px; font-size: 10.5px; font-weight: 700; line-height: 18px; }
+.ex-bar span { display: block; text-align: center; overflow: hidden; white-space: nowrap; }
+.ex-bar .w { background: var(--stone-w1, #f6f1e7); color: #2b2117; }
+.ex-bar .d { background: #9a8f80; color: #fff; }
+.ex-bar .b { background: #2a2420; color: #f1e7d8; }
+.ex-note { font-size: .82rem; margin: 2px 0 0; color: var(--muted); }
+.ex-empty { font-size: .9rem; margin: 4px 0; }

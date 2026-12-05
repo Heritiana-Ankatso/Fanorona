@@ -1,7 +1,7 @@
 import './style.css';
 import {
   applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, loadRecord, mustCapture, other, parseFen, parseLegal,
-  positionKey, RecordError, squareName, startFen, toFen, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
+  positionKey, RecordError, squareName, startFen, toFen, toStored, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
 import { LEVEL_NAMES, levelName } from './levels';
@@ -12,6 +12,10 @@ import {
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
+import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
+import {
+  clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
+} from './history';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -35,6 +39,10 @@ interface Saved {
   fen?: string;
   /** Player names from an imported record. */
   names?: Partial<Record<Color, string>>;
+  /** Id of the game in the saved games, and when it started. */
+  id?: string;
+  started?: string;
+  imported?: boolean;
 }
 
 const STORAGE_KEY = 'fanorona.v1';
@@ -74,6 +82,10 @@ let gameEndedManually: GameResult | null = null;
 let kbdCell = -1;
 /** Player names from an imported record (two-player mode). */
 let names: Partial<Record<Color, string>> = {};
+/** The current game's id in the saved games, when it started, and whether it was imported. */
+let gameId = newGameId();
+let gameStarted = new Date().toISOString();
+let gameImported = false;
 
 /** Engine analysis of the game: one entry per position, for the moves it was run on. */
 interface AnalysisState {
@@ -88,6 +100,8 @@ interface AnalysisState {
 let analysis: AnalysisState | null = null;
 /** The analysis panel, eval bar and best-move arrow are shown. */
 let showAnalysis = false;
+/** The opening explorer is shown (remembered on the device). */
+let showExplorer = localStorage.getItem('fanorona.explorer') === '1';
 
 // ---------------------------------------------------------------- persistence
 
@@ -99,6 +113,9 @@ function save(): void {
       moves: game.history.map((m) => m.stored),
       ended: gameEndedManually,
       names,
+      id: gameId,
+      started: gameStarted,
+      imported: gameImported,
     };
     const fen = toFen(game.start);
     if (fen !== startFen(game.start.variant, settings.options)) data.fen = fen;
@@ -114,22 +131,60 @@ function load(): void {
     if (!raw) return;
     const data = JSON.parse(raw) as Saved;
     settings = { ...settings, ...data.settings, options: withDefaults(data.settings.options) };
-    game = data.fen
-      ? new Game({ variant: settings.variant, options: settings.options, fen: data.fen })
-      : new Game({ variant: settings.variant, options: settings.options, vela: data.vela || undefined });
+    game = gameFromSaved({ variant: settings.variant, options: settings.options, fen: data.fen, vela: data.vela, moves: data.moves, ended: data.ended });
     names = data.names ?? {};
-    for (const t of data.moves) {
-      const m = parseLegal(game.position, game.options, t);
-      if (!m) break;
-      game.play(m);
-    }
-    if (data.ended) {
-      gameEndedManually = data.ended;
-      game.finish(data.ended);
-    }
+    if (data.id) gameId = data.id;
+    if (data.started) gameStarted = data.started;
+    gameImported = !!data.imported;
+    if (data.ended) gameEndedManually = data.ended;
   } catch {
     game = new Game({ variant: settings.variant, options: settings.options });
   }
+}
+
+/** Keeps the current game in the saved games (only games with at least one move). */
+function archive(): void {
+  if (!game.history.length) return;
+  const fen = toFen(game.start);
+  upsertGame({
+    id: gameId,
+    started: gameStarted,
+    saved: new Date().toISOString(),
+    variant: game.start.variant,
+    mode: settings.mode,
+    level: settings.level,
+    humanColor: settings.humanColor,
+    options: game.options,
+    vela: game.start.vela,
+    ...(fen !== startFen(game.start.variant, game.options) ? { fen } : {}),
+    names,
+    moves: game.history.map((m) => m.stored),
+    result: game.result,
+    ended: gameEndedManually,
+    imported: gameImported || undefined,
+  });
+}
+
+/** Rebuilds a saved game; stops at the first move that no longer replays. */
+function gameFromSaved(g: { variant: Variant; options: RuleOptions; fen?: string; vela: Color | 0; moves: string[]; ended?: GameResult | null }): Game {
+  const options = withDefaults(g.options);
+  const out = g.fen
+    ? new Game({ variant: g.variant, options, fen: g.fen })
+    : new Game({ variant: g.variant, options, vela: g.vela || undefined });
+  for (const t of g.moves) {
+    const m = parseLegal(out.position, out.options, t);
+    if (!m) break;
+    out.play(m);
+  }
+  if (g.ended && !out.result) out.finish(g.ended);
+  return out;
+}
+
+/** Starts a fresh entry in the saved games for the game now on the board. */
+function freshId(imported = false): void {
+  gameId = newGameId();
+  gameStarted = new Date().toISOString();
+  gameImported = imported;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -253,6 +308,7 @@ function endMove(): void {
 function afterMove(): void {
   render();
   if (game.result) {
+    archive();
     showResult();
     return;
   }
@@ -397,6 +453,7 @@ function render(): void {
   renderPlayers();
   renderPanel();
   renderAnalysis();
+  renderExplorer();
   ensureAnalysis();
 }
 
@@ -1015,6 +1072,99 @@ function bestPath(pos: Position): number[] | null {
   return m.type === 'drop' ? [m.to] : applyMove(pos, m, game.options).path;
 }
 
+// ---------------------------------------------------------------- opening explorer
+
+function toggleExplorer(): void {
+  showExplorer = !showExplorer;
+  try {
+    localStorage.setItem('fanorona.explorer', showExplorer ? '1' : '0');
+  } catch {
+    /* not remembered */
+  }
+  render();
+}
+
+/** Position the explorer describes: the one browsed to, or the live one (not a move half made). */
+function explorerPosition(): Position {
+  if (viewPly !== null) return viewPly === 0 ? game.start : game.history[viewPly - 1].after;
+  return game.position;
+}
+
+const pct = (n: number, t: number) => Math.round((100 * n) / t);
+
+function renderExplorer(): void {
+  const btn = $('#btn-explore') as HTMLButtonElement;
+  btn.classList.toggle('on', showExplorer);
+  btn.setAttribute('aria-pressed', String(showExplorer));
+  const sec = $('#explorer');
+  sec.hidden = !showExplorer;
+  if (!showExplorer) return;
+  const body = $('#ex-body');
+  const variant = game.start.variant;
+  if (variant === 'telo') {
+    $('#ex-source').textContent = '';
+    body.innerHTML = '<p class="ex-empty">Fanoron-telo is solved: every position has an exact result. Turn on Analyse to see whether each move wins, draws or loses.</p>';
+    return;
+  }
+  if (!explorerLoaded()) {
+    body.innerHTML = '<p class="ex-empty muted">Loading the opening games…</p>';
+    loadExplorer().then((d) => {
+      if (d) render();
+      else body.innerHTML = '<p class="ex-empty">The opening games could not be loaded. Check the connection and try again.</p>';
+    });
+    return;
+  }
+  const total = explorerGames(variant);
+  $('#ex-source').textContent = `${total.toLocaleString()} engine games`;
+  const pos = explorerPosition();
+  const rows = explorerRows(pos, game.options);
+  const at = viewPly ?? game.history.length;
+  const next = game.history[at]?.stored;
+  if (!rows.length) {
+    const why = game.start.vela
+      ? 'The opening games are normal games, not vela games.'
+      : at === 0 ? 'No games start from this position.' : 'No games reached this position, or it is past the opening.';
+    body.innerHTML = `<p class="ex-empty">${why}</p>`;
+    return;
+  }
+  const seg = (cls: string, n: number, t: number, label: string) => {
+    const p = pct(n, t);
+    return p ? `<span class="${cls}" style="width:${(100 * n) / t}%" title="${label} ${p}%">${p >= 14 ? p + '%' : ''}</span>` : '';
+  };
+  body.innerHTML =
+    '<table class="ex-table"><thead><tr><th>Move</th><th class="n">Games</th><th>White · draw · Black</th></tr></thead><tbody>' +
+    rows.map((r) => {
+      const stored = toStored(pos, r.move);
+      const played = stored === next;
+      return `<tr data-ex="${stored}"${played ? ' class="played" title="Played in this game"' : ''}>` +
+        `<td class="mvt">${r.text}</td><td class="n">${r.games.toLocaleString()}</td>` +
+        `<td><div class="ex-bar" role="img" aria-label="White wins ${pct(r.white, r.games)}%, draws ${pct(r.draws, r.games)}%, Black wins ${pct(r.black, r.games)}%">` +
+        seg('w', r.white, r.games, 'White wins') + seg('d', r.draws, r.games, 'Draws') + seg('b', r.black, r.games, 'Black wins') +
+        '</div></td></tr>';
+    }).join('') +
+    '</tbody></table><p class="ex-note">From engine self-play at depth 4, not human games. The first move of each game was chosen at random.</p>';
+}
+
+/** A move chosen in the explorer: follow the game if it is the next move, else play it when allowed. */
+function onExplorerMove(stored: string): void {
+  const at = viewPly ?? game.history.length;
+  if (game.history[at]?.stored === stored) {
+    goTo(at + 1 >= game.history.length ? null : at + 1);
+    return;
+  }
+  if (viewPly !== null) {
+    toast('Go to the current position to play this move.');
+    return;
+  }
+  if (game.result) return;
+  if (!humanToMove()) return;
+  const m = parseLegal(game.position, game.options, stored);
+  if (!m) return;
+  feedback(prefs, m.type === 'move' ? apply(m).captured.length : 0);
+  commit(m);
+  afterMove();
+}
+
 // ---------------------------------------------------------------- game records
 
 function recordTags(): Record<string, string> {
@@ -1043,6 +1193,8 @@ function importRecord(text: string): boolean {
   }
   stopSearch();
   stopAnalysis();
+  archive();
+  freshId(true);
   game = loaded.game;
   settings.variant = loaded.variant;
   settings.mode = 'local';
@@ -1060,10 +1212,136 @@ function importRecord(text: string): boolean {
   kbdCell = -1;
   showAnalysis = true;
   save();
+  archive();
   render();
   const moves = Math.ceil(game.history.length / 2);
   toast(`Game imported: ${VARIANT_NAMES[loaded.variant]}, ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
   return true;
+}
+
+// ---------------------------------------------------------------- saved games
+
+const OUTCOME_MARK = { win: 'W', loss: 'L', draw: '½', unfinished: '…' } as const;
+const OUTCOME_NAME = { win: 'Won', loss: 'Lost', draw: 'Draw', unfinished: 'Unfinished' } as const;
+const SHORT_REASON: Record<GameResult['reason'], string> = {
+  'all-captured': 'all stones taken',
+  blockade: 'blockade',
+  vela: 'vela',
+  'move-limit': 'move limit',
+  'three-in-a-row': 'three in a row',
+  repetition: 'repetition',
+  'no-capture-limit': 'no captures',
+  agreement: 'agreed',
+  resignation: 'resignation',
+};
+
+function savedTitle(g: SavedGame): string {
+  if (g.mode === 'computer') {
+    return `vs computer, level ${g.level}`;
+  }
+  return `${g.names?.[WHITE] || 'Player 1'} vs ${g.names?.[BLACK] || 'Player 2'}`;
+}
+
+function savedWhen(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) +
+    ', ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function savedTags(g: SavedGame): Record<string, string> {
+  const opp = g.mode === 'computer' ? `Computer level ${g.level}` : '';
+  const white = g.mode === 'computer' ? (g.humanColor === WHITE ? 'You' : opp) : g.names?.[WHITE] || 'Player 1';
+  const black = g.mode === 'computer' ? (g.humanColor === BLACK ? 'You' : opp) : g.names?.[BLACK] || 'Player 2';
+  return { Date: g.started.slice(0, 10).replace(/-/g, '.'), White: white, Black: black };
+}
+
+function gamesFilter(): string {
+  return ((($('#games-dialog form') as HTMLFormElement).elements.namedItem('gv') as RadioNodeList).value) || 'all';
+}
+
+function renderGames(): void {
+  const all = loadHistory();
+  const v = gamesFilter();
+  const list = v === 'all' ? all : all.filter((g) => g.variant === v);
+  // Results against the computer, per level: the closest thing to a rating for now.
+  const stats = $('#games-stats');
+  if (v === 'all') {
+    const n = (o: string) => all.filter((g) => outcomeOf(g) === o).length;
+    stats.innerHTML = all.length
+      ? `<span><b>${all.length}</b> ${all.length === 1 ? 'game' : 'games'}</span><span><b>${n('win')}</b> won</span><span><b>${n('draw')}</b> drawn</span><span><b>${n('loss')}</b> lost</span>`
+      : '';
+  } else {
+    const rec = recordVsComputer(all, v as Variant);
+    stats.innerHTML = rec.length
+      ? '<span>Against the computer:</span>' + rec.map((r) =>
+        `<span class="lv" title="${levelName(r.level)}">Level ${r.level} <b>+${r.win} =${r.draw} −${r.loss}</b></span>`).join('')
+      : '';
+  }
+  $('#games-list').innerHTML = list.length
+    ? list.map((g) => {
+      const o = outcomeOf(g);
+      const moves = Math.ceil(g.moves.length / 2);
+      const how = g.result ? ` · ${SHORT_REASON[g.result.reason]}` : '';
+      const side = g.mode === 'computer' ? ` · ${g.humanColor === WHITE ? 'White' : 'Black'}` : '';
+      const now = g.id === gameId ? '<span class="now">On the board</span>' : '';
+      return `<li><button type="button" class="open" data-open="${g.id}"><span class="oc ${o}" title="${OUTCOME_NAME[o]}">${OUTCOME_MARK[o]}</span>` +
+        `<span class="gi"><b>${escapeHtml(savedTitle(g))}${now}</b><small>${VARIANT_NAMES[g.variant]}${g.vela ? ' · vela' : ''}${side} · ${moves} ${moves === 1 ? 'move' : 'moves'}${how}</small>` +
+        `<small>${savedWhen(g.started)}${g.imported ? ' · imported' : ''}</small></span></button>` +
+        `<button type="button" class="del" data-del="${g.id}" aria-label="Delete this game" title="Delete"><svg aria-hidden="true"><use href="#i-trash" /></svg></button></li>`;
+    }).join('')
+    : `<li class="empty">${all.length ? 'No games of this kind yet.' : 'Your games will appear here as you play them.'}</li>`;
+  ($('#btn-games-export') as HTMLButtonElement).disabled = !list.length;
+  ($('#btn-games-clear') as HTMLButtonElement).hidden = !all.length;
+}
+
+function escapeHtml(t: string): string {
+  return t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+}
+
+function openGames(): void {
+  archive();
+  renderGames();
+  ($('#games-dialog') as HTMLDialogElement).showModal();
+}
+
+/** Puts a saved game on the board: finished games to review, unfinished ones to play on. */
+function openSaved(id: string): void {
+  const g = loadHistory().find((x) => x.id === id);
+  if (!g) return;
+  ($('#games-dialog') as HTMLDialogElement).close();
+  if (g.id === gameId) return;
+  stopSearch();
+  stopAnalysis();
+  archive();
+  game = gameFromSaved(g);
+  settings = { ...settings, variant: g.variant, mode: g.mode, level: g.level, humanColor: g.humanColor, options: withDefaults(g.options) };
+  settings.flipped = g.mode === 'computer' && g.humanColor === BLACK;
+  names = g.names ?? {};
+  gameId = g.id;
+  gameStarted = g.started;
+  gameImported = !!g.imported;
+  gameEndedManually = g.ended ?? null;
+  partial = null;
+  pendingDir = null;
+  lastMove = game.history[game.history.length - 1] ?? null;
+  viewPly = null;
+  kbdCell = -1;
+  save();
+  render();
+  toast(game.result ? 'Game opened. Use Analyse to review it.' : 'Game opened. Play on from here.');
+  maybeComputerMove();
+}
+
+function exportGames(): void {
+  const v = gamesFilter();
+  const list = loadHistory().filter((g) => v === 'all' || g.variant === v);
+  const text = list.slice().reverse().map((g) => gameFromSaved(g).toRecord(savedTags(g))).join('\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `fanorona-games-${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -1142,6 +1420,8 @@ function stopSearch(): void {
 }
 
 function newGame(vela?: Color): void {
+  archive();
+  freshId();
   viewPly = null;
   stopSearch();
   partial = null;
@@ -1189,6 +1469,7 @@ function endManually(result: GameResult): void {
   partial = null;
   pendingDir = null;
   save();
+  archive();
   render();
   showResult();
 }
@@ -1412,6 +1693,27 @@ function init(): void {
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-new').addEventListener('click', openNewGameDialog);
   $('#btn-settings').addEventListener('click', openSettings);
+  $('#btn-games').addEventListener('click', openGames);
+  $('#games-dialog form').addEventListener('change', renderGames);
+  $('#games-list').addEventListener('click', async (e) => {
+    const t = e.target as Element;
+    const open = t.closest<HTMLElement>('[data-open]');
+    if (open) return openSaved(open.dataset.open!);
+    const del = t.closest<HTMLElement>('[data-del]');
+    if (del) {
+      deleteGame(del.dataset.del!);
+      if (del.dataset.del === gameId) freshId(gameImported);
+      renderGames();
+    }
+  });
+  $('#btn-games-export').addEventListener('click', exportGames);
+  $('#btn-games-clear').addEventListener('click', async () => {
+    if (await confirmDialog('Delete all games?', 'Every saved game on this device is deleted. Save them as a file first to keep them.', 'Delete all')) {
+      clearHistory();
+      freshId(gameImported);
+      renderGames();
+    }
+  });
   $('#btn-flip').addEventListener('click', () => {
     settings.flipped = !settings.flipped;
     save();
@@ -1419,6 +1721,11 @@ function init(): void {
   });
   $('#btn-record').addEventListener('click', openRecord);
   $('#btn-analyse').addEventListener('click', toggleAnalysis);
+  $('#btn-explore').addEventListener('click', toggleExplorer);
+  $('#ex-body').addEventListener('click', (e) => {
+    const r = (e.target as Element).closest<HTMLElement>('[data-ex]');
+    if (r) onExplorerMove(r.dataset.ex!);
+  });
   const recText = $('#record-text') as HTMLTextAreaElement;
   $('#btn-record-copy').addEventListener('click', async () => {
     try {
