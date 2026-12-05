@@ -6,6 +6,8 @@
 import type { RuleOptions } from '@fanorona/rules';
 import { chooseMove, type SearchResult } from './ai';
 import type { AiRequest } from './ai-worker';
+import type { AnalysisJob, AnalysisMessage } from './analysis-worker';
+import type { PositionEval } from './analysis';
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -66,4 +68,43 @@ export function cancelSearch(): void {
   }
   for (const resolve of pending.values()) resolve(null);
   pending.clear();
+}
+
+// ---------------------------------------------------------------- game analysis
+
+
+/**
+ * Analyse a game in its own worker. Calls `onPosition` as each position is scored,
+ * then `onEnd` (with an error message if it failed). Returns a function that stops it.
+ */
+export function startAnalysis(
+  job: AnalysisJob,
+  onPosition: (e: PositionEval) => void,
+  onEnd: (error?: string) => void,
+): () => void {
+  let w: Worker;
+  try {
+    w = new Worker(new URL('./analysis-worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    onEnd('This browser cannot run the analysis.');
+    return () => {};
+  }
+  let ended = false;
+  const end = (err?: string) => {
+    if (ended) return;
+    ended = true;
+    w.terminate();
+    onEnd(err);
+  };
+  w.onmessage = (e: MessageEvent<AnalysisMessage>) => {
+    const m = e.data;
+    if (m.type === 'position') onPosition(m.eval);
+    else end(m.type === 'error' ? m.message : undefined);
+  };
+  w.onerror = () => end('The analysis engine could not start.');
+  w.postMessage(job);
+  return () => {
+    ended = true;
+    w.terminate();
+  };
 }

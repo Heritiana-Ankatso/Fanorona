@@ -1,11 +1,15 @@
 import './style.css';
 import {
-  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, mustCapture, other, parseFen, parseLegal,
-  positionKey, squareName, startFen, toFen, velaPhase1, velaThreshold, WHITE, withDefaults,
+  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, loadRecord, mustCapture, other, parseFen, parseLegal,
+  positionKey, RecordError, squareName, startFen, toFen, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
 import { LEVEL_NAMES, levelName } from './levels';
-import { cancelSearch, requestMove } from './engine-client';
+import { cancelSearch, requestMove, startAnalysis } from './engine-client';
+import {
+  accuracy, completeScores, judge, JUDGEMENT_TEXT, scoreSentence, scoreText, whiteBar,
+  type MoveVerdict, type PositionEval, type Score,
+} from './analysis';
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 
@@ -27,6 +31,10 @@ interface Saved {
   vela: Color | 0;
   moves: string[];
   ended?: GameResult | null;
+  /** Start position, when the game did not start from the usual one (imported records). */
+  fen?: string;
+  /** Player names from an imported record. */
+  names?: Partial<Record<Color, string>>;
 }
 
 const STORAGE_KEY = 'fanorona.v1';
@@ -64,6 +72,22 @@ let lastMove: PlayedMove | null = null;
 let gameEndedManually: GameResult | null = null;
 /** Keyboard cursor on the board. */
 let kbdCell = -1;
+/** Player names from an imported record (two-player mode). */
+let names: Partial<Record<Color, string>> = {};
+
+/** Engine analysis of the game: one entry per position, for the moves it was run on. */
+interface AnalysisState {
+  startFen: string;
+  moves: string[];
+  evals: (PositionEval | undefined)[];
+  running: boolean;
+  exact: boolean;
+  error?: string;
+  stop?: () => void;
+}
+let analysis: AnalysisState | null = null;
+/** The analysis panel, eval bar and best-move arrow are shown. */
+let showAnalysis = false;
 
 // ---------------------------------------------------------------- persistence
 
@@ -74,7 +98,10 @@ function save(): void {
       vela: game.start.vela,
       moves: game.history.map((m) => m.stored),
       ended: gameEndedManually,
+      names,
     };
+    const fen = toFen(game.start);
+    if (fen !== startFen(game.start.variant, settings.options)) data.fen = fen;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
     /* storage unavailable: nothing to do */
@@ -87,7 +114,10 @@ function load(): void {
     if (!raw) return;
     const data = JSON.parse(raw) as Saved;
     settings = { ...settings, ...data.settings, options: withDefaults(data.settings.options) };
-    game = new Game({ variant: settings.variant, options: settings.options, vela: data.vela || undefined });
+    game = data.fen
+      ? new Game({ variant: settings.variant, options: settings.options, fen: data.fen })
+      : new Game({ variant: settings.variant, options: settings.options, vela: data.vela || undefined });
+    names = data.names ?? {};
     for (const t of data.moves) {
       const m = parseLegal(game.position, game.options, t);
       if (!m) break;
@@ -111,7 +141,7 @@ const isComputer = (c: Color) => settings.mode === 'computer' && c !== settings.
 
 /** Short name of the side: "You", "Computer", or the colour with two players. */
 function who(c: Color): string {
-  if (settings.mode === 'local') return colorName(c);
+  if (settings.mode === 'local') return names[c] || colorName(c);
   return c === settings.humanColor ? 'You' : 'Computer';
 }
 
@@ -366,6 +396,8 @@ function render(): void {
   renderBoard();
   renderPlayers();
   renderPanel();
+  renderAnalysis();
+  ensureAnalysis();
 }
 
 function geometryOf(pos: Position) {
@@ -552,6 +584,14 @@ function renderBoard(): void {
     }
   }
 
+  // Engine's best move (analysis on).
+  const bp = bestPath(pos);
+  if (bp) {
+    if (bp.length > 1) parts.push(`<polyline class="best-path" points="${bp.map((c) => xy(c).join(',')).join(' ')}"/>`);
+    const [x, y] = xy(bp[bp.length - 1]);
+    parts.push(`<circle class="best-end" cx="${x}" cy="${y}" r="${R * 0.55}"><title>Engine's best move</title></circle>`);
+  }
+
   // Keyboard cursor.
   if (kbdCell >= 0 && kbdCell < pos.geo.size) {
     const [x, y] = xy(kbdCell);
@@ -611,7 +651,7 @@ function renderPlayer(el: HTMLElement, c: Color): void {
   const active = !r && viewPly === null && pos.turn === c;
   const meta: string[] = [];
   if (isComputer(c)) meta.push(`Level ${settings.level} · ${levelName(settings.level)}`);
-  if (settings.mode === 'local') meta.push(c === WHITE ? 'Player 1 · moves first' : 'Player 2');
+  if (settings.mode === 'local') meta.push(names[c] ? colorName(c) : c === WHITE ? 'Player 1 · moves first' : 'Player 2');
   else meta.push(colorName(c));
   if (game.start.vela === c) meta.push('gives the vela');
   let turn = '';
@@ -716,6 +756,7 @@ function renderPanel(): void {
 
   // Move list in point path notation, numbered as in the spec's records.
   const list = $('#moves');
+  const verdicts = showAnalysis ? analysisView()?.verdicts ?? [] : [];
   const rows: string[] = [];
   let row = '';
   game.history.forEach((pm, i) => {
@@ -726,8 +767,11 @@ function renderPanel(): void {
       if (!white) row += '<span class="mv">…</span>';
     }
     const current = viewPly === null ? i === n - 1 : i === viewPly - 1;
-    const tags = `${pm.captured.length ? ` <small>×${pm.captured.length}</small>` : ''}`;
-    row += `<button type="button" class="mv${current ? ' last' : ''}" data-ply="${i + 1}" title="Stored as ${pm.stored}"${current ? ' aria-current="step"' : ''}>${pm.pointPath}${tags}</button>`;
+    const v = verdicts[i];
+    const mark = v && v.judgement !== 'best' ? JUDGEMENT_TEXT[v.judgement].mark : '';
+    const tags = `${pm.captured.length ? ` <small>×${pm.captured.length}</small>` : ''}${mark ? `<i class="j-${v!.judgement}">${mark}</i>` : ''}`;
+    const title = `Stored as ${pm.stored}${v ? ` · ${JUDGEMENT_TEXT[v.judgement].name}` : ''}`;
+    row += `<button type="button" class="mv${current ? ' last' : ''}" data-ply="${i + 1}" title="${title}"${current ? ' aria-current="step"' : ''}>${pm.pointPath}${tags}</button>`;
   });
   if (row) rows.push(row + '</li>');
   list.innerHTML = rows.join('') || '<li class="empty">No moves yet. White moves first.</li>';
@@ -746,6 +790,278 @@ function renderPanel(): void {
   ($('#nav-prev') as HTMLButtonElement).disabled = at === 0;
   ($('#nav-next') as HTMLButtonElement).disabled = at === n;
   ($('#nav-last') as HTMLButtonElement).disabled = at === n;
+}
+
+
+// ---------------------------------------------------------------- analysis
+
+/** Side to move in each position of the game: turns[i] is the side to move after i plies. */
+function turns(): (1 | 2)[] {
+  return [game.start.turn, ...game.history.map((h) => h.after.turn)] as (1 | 2)[];
+}
+
+/** Number of positions (from the start) the analysis still describes: the moves must match the game's. */
+function analysedSpan(): number {
+  if (!analysis || analysis.startFen !== toFen(game.start)) return 0;
+  const moves = game.history;
+  let k = 0;
+  while (k < moves.length && k < analysis.moves.length && analysis.moves[k] === moves[k].stored) k++;
+  return k + 1;
+}
+
+interface AnalysisView {
+  evals: (PositionEval | undefined)[];
+  scores: (Score | null)[];
+  verdicts: (MoveVerdict | null)[];
+  turns: (1 | 2)[];
+  exact: boolean;
+}
+
+function analysisView(): AnalysisView | null {
+  if (!analysis) return null;
+  const span = analysedSpan();
+  const t = turns();
+  const evals = Array.from({ length: game.history.length + 1 }, (_, i) => (i < span ? analysis!.evals[i] : undefined));
+  return {
+    evals,
+    scores: completeScores(evals, t),
+    verdicts: judge(evals, game.history.map((h) => h.stored), t, analysis.exact),
+    turns: t,
+    exact: analysis.exact,
+  };
+}
+
+const analysisExact = () => game.start.variant === 'telo' && game.options.teloVariant === 'row';
+
+/** Start (or continue) the analysis for positions not scored yet. */
+function ensureAnalysis(): void {
+  if (!showAnalysis) return;
+  if (analysis?.running || analysis?.error) return;
+  const startFenText = toFen(game.start);
+  const moves = game.history.map((h) => h.stored);
+  const span = analysedSpan();
+  const evals = span && analysis ? analysis.evals.slice(0, span) : [];
+  let from = 0;
+  while (from < evals.length && evals[from]) from++;
+  if (from > moves.length) return;
+  const st: AnalysisState = { startFen: startFenText, moves, evals, running: true, exact: analysisExact() };
+  analysis = st;
+  st.stop = startAnalysis(
+    {
+      startFen: startFenText,
+      moves,
+      options: { ...game.options },
+      movetimeMs: game.start.variant === 'tsivy' ? 400 : 250,
+      fromPly: from,
+      telo: st.exact,
+    },
+    (e) => {
+      if (analysis !== st) return;
+      st.evals[e.ply] = e;
+      render();
+    },
+    (err) => {
+      if (analysis !== st) return;
+      st.running = false;
+      st.error = err;
+      render();
+    },
+  );
+}
+
+function stopAnalysis(): void {
+  analysis?.stop?.();
+  analysis = null;
+}
+
+function toggleAnalysis(): void {
+  showAnalysis = !showAnalysis;
+  if (showAnalysis && analysis?.error) analysis = null;
+  if (!showAnalysis && analysis?.running) stopAnalysis();
+  render();
+}
+
+/** A stored move as shown to people, in the position before it. */
+function shownMove(pos: Position, stored: string | null): string {
+  if (!stored) return '';
+  const m = parseLegal(pos, game.options, stored);
+  return m ? toPointPath(pos, m) : stored;
+}
+
+function judgementName(v: MoveVerdict, view: AnalysisView): string {
+  if (v.judgement === 'blunder' && view.exact) return 'Losing move';
+  return JUDGEMENT_TEXT[v.judgement].name;
+}
+
+function renderAnalysis(): void {
+  const sec = $('#analysis');
+  const bar = $('#eval-bar');
+  ($('#btn-analyse') as HTMLButtonElement).classList.toggle('on', showAnalysis);
+  ($('#btn-analyse') as HTMLButtonElement).setAttribute('aria-pressed', String(showAnalysis));
+  sec.hidden = !showAnalysis;
+  const view = showAnalysis ? analysisView() : null;
+  const n = game.history.length;
+  const at = viewPly ?? n;
+  const shownTurn = (at === 0 ? game.start : game.history[at - 1].after).turn as 1 | 2;
+  const score = view?.scores[at] ?? null;
+  bar.hidden = !showAnalysis;
+  if (!showAnalysis || !view) return;
+
+  // Eval bar for the position on the board.
+  const w = whiteBar(score, shownTurn);
+  bar.style.setProperty('--w', String(w === null ? 0.5 : (w + 1) / 2));
+  bar.classList.toggle('unknown', w === null);
+  $('#eval-text').textContent = scoreText(score, shownTurn, view.exact) || '…';
+  bar.title = scoreSentence(score, shownTurn, view.exact);
+
+  // Progress.
+  const done = view.evals.filter(Boolean).length;
+  const prog = $('#an-progress');
+  if (analysis?.error) prog.textContent = analysis.error;
+  else if (analysis?.running) prog.textContent = `Analysing… ${done} of ${n + 1}`;
+  else prog.textContent = view.exact ? 'Exact, from the solved game' : 'Engine level 10';
+
+  renderGraph(view, at);
+
+  // The move that led here, and the position.
+  const lines: string[] = [];
+  if (at > 0) {
+    const pm = game.history[at - 1];
+    const v = view.verdicts[at - 1];
+    const label = `${pm.before.moveNumber}${pm.before.turn === WHITE ? '.' : '…'} ${pm.pointPath}`;
+    if (v) {
+      const mark = JUDGEMENT_TEXT[v.judgement].mark;
+      let t = `<b>${label}${mark && v.judgement !== 'best' ? ' ' + mark : ''}</b> <span class="j-${v.judgement}">${judgementName(v, view)}</span>`;
+      if (v.best && v.best !== pm.stored && v.judgement !== 'only' && v.judgement !== 'best') t += `. Best was <b>${shownMove(pm.before, v.best)}</b>`;
+      lines.push(t + '.');
+    } else lines.push(`<b>${label}</b>`);
+  }
+  const e = view.evals[at];
+  if (e?.over === undefined && score) {
+    let t = scoreSentence(score, shownTurn, view.exact);
+    const pos = at === 0 ? game.start : game.history[at - 1].after;
+    if (e?.best) t += ` Best move: <b>${shownMove(pos, e.best)}</b>.`;
+    lines.push(t);
+  } else if (e?.over !== undefined) {
+    lines.push(e.over === 0 ? 'The game is drawn.' : `${colorName(e.over as Color)} has won.`);
+  } else if (analysis?.running) lines.push('Waiting for the engine…');
+  $('#an-move').innerHTML = lines.map((l) => `<span>${l}</span>`).join('');
+
+  // Summary for each side.
+  const rows = ([WHITE, BLACK] as (1 | 2)[]).map((c) => {
+    const mine = view.verdicts.filter((v) => v && view.turns[v.ply] === c) as MoveVerdict[];
+    const count = (...j: MoveVerdict['judgement'][]) => mine.filter((v) => j.includes(v.judgement)).length;
+    const acc = accuracy(view.verdicts, c, view.turns);
+    return `<tr><th><span class="disc ${c === WHITE ? 'white' : 'black'}"></span>${who(c)}</th>` +
+      `<td>${acc === null ? '–' : Math.round(acc) + '%'}</td>` +
+      `<td class="j-inaccuracy">${count('inaccuracy')}</td><td class="j-mistake">${count('mistake', 'missed-win')}</td><td class="j-blunder">${count('blunder')}</td></tr>`;
+  });
+  $('#an-summary').innerHTML =
+    `<table><thead><tr><th></th><th title="Accuracy">Acc.</th><th title="Inaccuracies">?!</th><th title="Mistakes and missed wins">?</th><th title="${view.exact ? 'Losing moves' : 'Blunders'}">??</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+function renderGraph(view: AnalysisView, at: number): void {
+  const svg = $('#eval-graph') as unknown as SVGSVGElement;
+  const W = Math.max(120, Math.round((svg as unknown as HTMLElement).clientWidth || 280));
+  const H = Math.max(48, Math.round((svg as unknown as HTMLElement).clientHeight || 84));
+  const n = game.history.length;
+  const x = (i: number) => (n ? (i / n) * (W - 8) + 4 : W / 2);
+  const y = (v: number) => H / 2 - v * (H / 2 - 4);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const pts: [number, number][] = [];
+  view.scores.forEach((s, i) => {
+    const v = whiteBar(s, view.turns[i]);
+    if (v !== null) pts.push([x(i), y(v)]);
+  });
+  let area = '';
+  let line = '';
+  if (pts.length) {
+    line = 'M' + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L');
+    area = `M${pts[0][0].toFixed(1)} ${H}L` + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L') + `L${pts[pts.length - 1][0].toFixed(1)} ${H}Z`;
+  }
+  const marks = view.verdicts
+    .filter((v): v is MoveVerdict => !!v && ['inaccuracy', 'mistake', 'missed-win', 'blunder'].includes(v.judgement))
+    .map((v) => {
+      const s = view.scores[v.ply + 1];
+      const val = whiteBar(s, view.turns[v.ply + 1]) ?? 0;
+      return `<circle class="mk j-${v.judgement}" cx="${x(v.ply + 1).toFixed(1)}" cy="${y(val).toFixed(1)}" r="3.6"><title>${judgementName(v, view)}</title></circle>`;
+    })
+    .join('');
+  svg.innerHTML =
+    `<rect class="g-bg" width="${W}" height="${H}" rx="8"/>` +
+    `<path class="g-area" d="${area}"/>` +
+    `<line class="g-mid" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/>` +
+    `<path class="g-line" d="${line}"/>` +
+    `<line class="g-at" x1="${x(at)}" x2="${x(at)}" y1="0" y2="${H}"/>` +
+    marks;
+  svg.onclick = (ev) => {
+    if (!n) return;
+    const r = svg.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    goTo(Math.round(((px - 4) / (W - 8)) * n));
+  };
+}
+
+/** Points of the engine's best move in the position on the board, for the arrow. */
+function bestPath(pos: Position): number[] | null {
+  if (!showAnalysis || partial?.steps.length || animPos) return null;
+  const at = viewPly ?? game.history.length;
+  const e = analysisView()?.evals[at];
+  if (!e?.best) return null;
+  const m = parseLegal(pos, game.options, e.best);
+  if (!m) return null;
+  return m.type === 'drop' ? [m.to] : applyMove(pos, m, game.options).path;
+}
+
+// ---------------------------------------------------------------- game records
+
+function recordTags(): Record<string, string> {
+  const opp = settings.mode === 'computer' ? `Computer level ${settings.level}` : 'Player';
+  const players = settings.mode === 'computer'
+    ? { White: settings.humanColor === WHITE ? 'You' : opp, Black: settings.humanColor === BLACK ? 'You' : opp }
+    : { White: names[WHITE] || 'Player 1', Black: names[BLACK] || 'Player 2' };
+  return { Date: new Date().toISOString().slice(0, 10).replace(/-/g, '.'), ...players };
+}
+
+function openRecord(): void {
+  ($('#record-text') as HTMLTextAreaElement).value = game.history.length ? game.toRecord(recordTags()) : '';
+  $('#record-error').textContent = '';
+  ($('#record-dialog') as HTMLDialogElement).showModal();
+}
+
+function importRecord(text: string): boolean {
+  const err = $('#record-error');
+  let loaded;
+  try {
+    loaded = loadRecord(text, settings.options);
+  } catch (e) {
+    const msg = e instanceof RecordError || e instanceof Error ? e.message : String(e);
+    err.textContent = `${msg} The game was checked with the rule options of your games (New game → Rule options).`;
+    return false;
+  }
+  stopSearch();
+  stopAnalysis();
+  game = loaded.game;
+  settings.variant = loaded.variant;
+  settings.mode = 'local';
+  settings.flipped = false;
+  const name = (v?: string) => (v && v !== '?' ? v : undefined);
+  names = {};
+  if (name(loaded.tags.White)) names[WHITE] = name(loaded.tags.White);
+  if (name(loaded.tags.Black)) names[BLACK] = name(loaded.tags.Black);
+  const r = game.result;
+  gameEndedManually = r && (r.reason === 'resignation' || r.reason === 'agreement') ? r : null;
+  partial = null;
+  pendingDir = null;
+  lastMove = game.history[game.history.length - 1] ?? null;
+  viewPly = game.history.length ? 0 : null;
+  kbdCell = -1;
+  showAnalysis = true;
+  save();
+  render();
+  const moves = Math.ceil(game.history.length / 2);
+  toast(`Game imported: ${VARIANT_NAMES[loaded.variant]}, ${moves} ${moves === 1 ? 'move' : 'moves'}.`);
+  return true;
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -830,6 +1146,8 @@ function newGame(vela?: Color): void {
   pendingDir = null;
   lastMove = null;
   gameEndedManually = null;
+  names = {};
+  stopAnalysis();
   game = new Game({ variant: settings.variant, options: settings.options, vela });
   settings.flipped = settings.mode === 'computer' && settings.humanColor === BLACK;
   kbdCell = -1;
@@ -1089,18 +1407,44 @@ function init(): void {
     save();
     render();
   });
-  $('#btn-copy').addEventListener('click', async () => {
-    const opp = settings.mode === 'computer' ? `Computer level ${settings.level}` : 'Player';
-    const tags = settings.mode === 'computer'
-      ? { White: settings.humanColor === WHITE ? 'You' : opp, Black: settings.humanColor === BLACK ? 'You' : opp }
-      : { White: 'Player 1', Black: 'Player 2' };
-    const text = game.toRecord({ Date: new Date().toISOString().slice(0, 10).replace(/-/g, '.'), ...tags });
+  $('#btn-record').addEventListener('click', openRecord);
+  $('#btn-analyse').addEventListener('click', toggleAnalysis);
+  const recText = $('#record-text') as HTMLTextAreaElement;
+  $('#btn-record-copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(recText.value);
       toast('Game record copied.');
     } catch {
+      recText.select();
       toast('Could not copy. Your browser blocked the clipboard.');
     }
+  });
+  $('#btn-record-save').addEventListener('click', () => {
+    const blob = new Blob([recText.value], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `fanorona-${game.start.variant === 'tsivy' ? 'sivy' : game.start.variant}-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  $('#btn-record-paste').addEventListener('click', async () => {
+    try {
+      recText.value = await navigator.clipboard.readText();
+      $('#record-error').textContent = '';
+    } catch {
+      recText.focus();
+      toast('Paste with the keyboard or a long press: your browser blocked the clipboard.');
+    }
+  });
+  ($('#record-file') as HTMLInputElement).addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f) recText.value = await f.text();
+    input.value = '';
+    $('#record-error').textContent = '';
+  });
+  $('#btn-record-import').addEventListener('click', () => {
+    if (importRecord(recText.value)) ($('#record-dialog') as HTMLDialogElement).close();
   });
   $('#btn-resign').addEventListener('click', async () => {
     if (game.result) return;
