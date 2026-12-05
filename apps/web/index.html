@@ -178,6 +178,8 @@
             <input type="checkbox" name="sound" role="switch" /></label>
           <label class="switch"><span><b>Vibrate on capture</b><small>On phones that support it</small></span>
             <input type="checkbox" name="haptics" role="switch" /></label>
+          <label class="switch" id="share-switch" hidden><span><b>Share games for the study</b><small>Send finished games anonymously to the Fanorona study</small></span>
+            <input type="checkbox" name="share" role="switch" /></label>
           <label class="field">Computer move speed
             <select name="anim">
               <option value="slow">Slow</option>
@@ -290,8 +292,22 @@
         <div class="dialog-actions">
           <button type="button" id="btn-games-clear" class="link danger-link">Delete all</button>
           <span class="spacer"></span>
+          <label class="button">Add games from a file<input type="file" id="games-file" accept=".txt,.pgn,.fgn,text/plain" hidden /></label>
           <button type="button" id="btn-games-export">Save all as a file</button>
           <button value="close" class="primary">Close</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="share-dialog" aria-labelledby="share-head">
+      <form method="dialog">
+        <h2 id="share-head">Help the Fanorona study?</h2>
+        <p>Share your finished games, anonymously, to help us learn how people play and to make the computer player and the lessons better.</p>
+        <p class="muted">Only the moves, the kind of game, the result, the computer level and the month are sent. No name, no account, nothing that identifies you or your device.</p>
+        <p class="muted small">You can stop at any time in Settings. Games already sent cannot be traced back to you, so they cannot be removed one by one.</p>
+        <div class="dialog-actions">
+          <button value="no">No, thanks</button>
+          <button value="yes" class="primary">Share my games</button>
         </div>
       </form>
     </dialog>

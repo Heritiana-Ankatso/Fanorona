@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, loadRecord, mustCapture, other, parseFen, parseLegal,
+  applyMove, BLACK, countStones, DEFAULT_OPTIONS, Game, isTeloRow, loadRecord, mustCapture, splitRecords, other, parseFen, parseLegal,
   positionKey, RecordError, squareName, startFen, toFen, toStored, toPointPath, velaPhase1, velaThreshold, WHITE, withDefaults,
   type Color, type Dir, type GameResult, type Move, type PlayedMove, type Position, type RuleOptions, type Step, type Variant,
 } from '@fanorona/rules';
@@ -18,8 +18,9 @@ import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 import { setupUpdates } from './update-ui';
 import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
 import {
-  clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
+  anonymousTags, clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
 } from './history';
+import { flushShared, setShareChoice, shareBody, shareGame, shareState, sharingAvailable, shouldAskToShare } from './share';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -313,10 +314,27 @@ function afterMove(): void {
   render();
   if (game.result) {
     archive();
+    shareFinished();
     showResult();
     return;
   }
   maybeComputerMove();
+}
+
+// ---------------------------------------------------------------- sharing (opt-in)
+
+/** Sends the finished game, anonymously, if the player agreed to share (share.ts). */
+function shareFinished(): void {
+  if (!game.result || gameImported || !game.history.length) return;
+  const g = loadHistory().find((x) => x.id === gameId);
+  if (!g) return;
+  void shareGame(gameId, shareBody(game.toRecord(anonymousTags(g)), game.options));
+}
+
+/** Asks once, after a few finished games of the player's own, whether to share games. */
+function maybeAskToShare(): void {
+  const own = loadHistory().filter((g) => g.result && !g.imported).length;
+  if (shouldAskToShare(own)) ($('#share-dialog') as HTMLDialogElement).showModal();
 }
 
 async function maybeComputerMove(): Promise<void> {
@@ -1249,10 +1267,10 @@ function savedTitle(g: SavedGame): string {
   return t('{a} vs {b}', { a: g.names?.[WHITE] || t('Player 1'), b: g.names?.[BLACK] || t('Player 2') });
 }
 
-function savedWhen(iso: string): string {
+function savedWhen(iso: string, dateOnly = false): string {
   const d = new Date(iso);
-  return d.toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' }) +
-    ', ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const day = d.toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' });
+  return dateOnly ? day : day + ', ' + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 }
 
 function savedTags(g: SavedGame): Record<string, string> {
@@ -1273,7 +1291,8 @@ function renderGames(): void {
   // Results against the computer, per level: the closest thing to a rating for now.
   const stats = $('#games-stats');
   if (v === 'all') {
-    const n = (o: string) => all.filter((g) => outcomeOf(g) === o).length;
+    // Imported games are not the player's own results.
+    const n = (o: string) => all.filter((g) => !g.imported && outcomeOf(g) === o).length;
     stats.innerHTML = all.length
       ? `<span>${tn(all.length, '<b>{n}</b> game', '<b>{n}</b> games')}</span><span>${t('<b>{n}</b> won', { n: n('win') })}</span><span>${t('<b>{n}</b> drawn', { n: n('draw') })}</span><span>${t('<b>{n}</b> lost', { n: n('loss') })}</span>`
       : '';
@@ -1293,7 +1312,7 @@ function renderGames(): void {
       const now = g.id === gameId ? `<span class="now">${t('On the board')}</span>` : '';
       return `<li><button type="button" class="open" data-open="${g.id}"><span class="oc ${o}" title="${t(OUTCOME_NAME[o])}">${OUTCOME_MARK[o]}</span>` +
         `<span class="gi"><b>${escapeHtml(savedTitle(g))}${now}</b><small>${VARIANT_NAMES[g.variant]}${g.vela ? ' · vela' : ''}${side} · ${tn(moves, '{n} move', '{n} moves')}${how}</small>` +
-        `<small>${savedWhen(g.started)}${g.imported ? ' · ' + t('imported') : ''}</small></span></button>` +
+        `<small>${savedWhen(g.started, g.imported)}${g.imported ? ' · ' + t('imported') : ''}</small></span></button>` +
         `<button type="button" class="del" data-del="${g.id}" aria-label="${t('Delete this game')}" title="${t('Delete')}"><svg aria-hidden="true"><use href="#i-trash" /></svg></button></li>`;
     }).join('')
     : `<li class="empty">${t(all.length ? 'No games of this kind yet.' : 'Your games will appear here as you play them.')}</li>`;
@@ -1349,6 +1368,59 @@ function exportGames(): void {
   a.download = `fanorona-games-${new Date().toISOString().slice(0, 10)}.txt`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/**
+ * Adds the games of a record file (one or many, as written by "Save all as a file") to the
+ * saved games, marked as imported. Games already saved are skipped; games that do not
+ * replay with the current rule options are counted.
+ */
+function importGamesFile(text: string): void {
+  const sameGame = (variant: string, moves: readonly string[]) => variant + '|' + moves.join(' ');
+  const have = new Set(loadHistory().map((g) => sameGame(g.variant, g.moves)));
+  let added = 0, skipped = 0, failed = 0;
+  for (const rec of splitRecords(text)) {
+    let loaded;
+    try {
+      loaded = loadRecord(rec, settings.options);
+    } catch {
+      failed++;
+      continue;
+    }
+    const g = loaded.game;
+    const moves = g.history.map((h) => h.stored);
+    if (!moves.length) continue;
+    if (have.has(sameGame(loaded.variant, moves))) {
+      skipped++;
+      continue;
+    }
+    have.add(sameGame(loaded.variant, moves));
+    const d = loaded.tags.Date?.match(/^(\d{4})[.-](\d\d)[.-](\d\d)/);
+    const when = d ? `${d[1]}-${d[2]}-${d[3]}T12:00:00.000Z` : new Date().toISOString();
+    const fen = toFen(g.start);
+    const name = (v?: string) => (v && v !== '?' ? v : undefined);
+    const r = g.result;
+    upsertGame({
+      id: newGameId(),
+      started: when,
+      saved: new Date().toISOString(),
+      variant: loaded.variant,
+      mode: 'local',
+      level: settings.level,
+      humanColor: WHITE,
+      options: { ...g.options },
+      vela: g.start.vela,
+      ...(fen !== startFen(loaded.variant, g.options) ? { fen } : {}),
+      names: { [WHITE]: name(loaded.tags.White), [BLACK]: name(loaded.tags.Black) },
+      moves,
+      result: r,
+      ended: r && (r.reason === 'resignation' || r.reason === 'agreement') ? r : null,
+      imported: true,
+    });
+    added++;
+  }
+  renderGames();
+  toast(t('Games added: {a}. Already saved: {s}. Not readable with your rule options: {f}.', { a: added, s: skipped, f: failed }));
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -1477,6 +1549,7 @@ function endManually(result: GameResult): void {
   pendingDir = null;
   save();
   archive();
+  shareFinished();
   render();
   showResult();
 }
@@ -1575,6 +1648,8 @@ function openSettings(): void {
   }
   (f.elements.namedItem('anim') as HTMLSelectElement).value = prefs.anim;
   (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
+  ($('#share-switch') as HTMLElement).hidden = !sharingAvailable();
+  (f.elements.namedItem('share') as HTMLInputElement).checked = shareState().choice === 'yes';
   ($('#settings-dialog') as HTMLDialogElement).showModal();
 }
 
@@ -1592,6 +1667,13 @@ function readSettings(): void {
     autoUpdate: on('autoUpdate'),
   };
   savePrefs(prefs);
+  if (sharingAvailable()) {
+    const share = on('share');
+    if (share !== (shareState().choice === 'yes')) {
+      setShareChoice(share ? 'yes' : 'no');
+      if (share) void flushShared();
+    }
+  }
   applyTheme(prefs);
   if (prefs.sound) unlockAudio(prefs);
   render();
@@ -1725,6 +1807,12 @@ function init(): void {
     }
   });
   $('#btn-games-export').addEventListener('click', exportGames);
+  ($('#games-file') as HTMLInputElement).addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (f) importGamesFile(await f.text());
+  });
   $('#btn-games-clear').addEventListener('click', async () => {
     if (await confirmDialog(t('Delete all games?'), t('Every saved game on this device is deleted. Save them as a file first to keep them.'), t('Delete all'))) {
       clearHistory();
@@ -1808,6 +1896,17 @@ function init(): void {
   $('#settings-form').addEventListener('change', readSettings);
 
   const result = $('#result-dialog') as HTMLDialogElement;
+  // After a game, ask once about sharing games for the study (only when a receiver is set up).
+  result.addEventListener('close', () => setTimeout(maybeAskToShare, 300));
+  const shareDlg = $('#share-dialog') as HTMLDialogElement;
+  shareDlg.addEventListener('close', () => {
+    if (shareDlg.returnValue !== 'yes' && shareDlg.returnValue !== 'no') return;
+    setShareChoice(shareDlg.returnValue);
+    if (shareDlg.returnValue === 'yes') {
+      shareFinished();
+      toast(t('Thank you. Your finished games will be shared anonymously.'));
+    }
+  });
   $('#btn-vela').addEventListener('click', () => {
     result.close();
     startVela();
@@ -1834,6 +1933,8 @@ function init(): void {
   });
 
   maybeComputerMove();
+
+  void flushShared();
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
