@@ -48,6 +48,12 @@ export interface RuleOptions {
   teloLineNeedsMoved: boolean;
   /** Fanoron-telo (three in a row): a player who cannot move loses (true, default) or the game is drawn (false). Both stay available (Heritiana, 2026-12-05). */
   teloBlockadeLoses: boolean;
+  /**
+   * Fanoron-telo (three in a row): 'empty' (default) starts on an empty board and the stones are placed first;
+   * 'rows' starts with each side's three stones on its own back row (White a1-b1-c1, Black a3-b3-c3) and
+   * no placement (Heritiana, 2026-12-05). The untouched starting rows never count as a line.
+   */
+  teloStart: 'empty' | 'rows';
 }
 
 export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
@@ -66,6 +72,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   teloNoCenterOpening: false,
   teloLineNeedsMoved: true,
   teloBlockadeLoses: true,
+  teloStart: 'empty',
 });
 
 export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {

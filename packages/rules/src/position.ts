@@ -35,12 +35,15 @@ export const START_FEN = {
   tsivy: 'BBBBBBBBB/BBBBBBBBB/BWBW1BWBW/WWWWWWWWW/WWWWWWWWW w 0 1 -',
   dimy: 'BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -',
   telo: '3/3/3 w 0 1 -',
+  /** Fanoron-telo with the stones already on the back rows (option teloStart 'rows'); lowercase = not moved yet. */
+  teloRows: 'bbb/3/www w 0 1 -',
   /** D8 alternative: Fanoron-telo as a 4-stone capture game (Ludos Africa). */
   teloCapture: 'BBB/B1W/WWW w 0 1 -',
 } as const;
 
-export function startFen(variant: Variant, opts?: Pick<RuleOptions, 'teloVariant'>): string {
+export function startFen(variant: Variant, opts?: Partial<Pick<RuleOptions, 'teloVariant' | 'teloStart'>>): string {
   if (variant === 'telo' && opts?.teloVariant === 'capture') return START_FEN.teloCapture;
+  if (variant === 'telo' && opts?.teloStart === 'rows') return START_FEN.teloRows;
   return START_FEN[variant];
 }
 

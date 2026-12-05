@@ -102,7 +102,7 @@ pub struct Searcher {
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
-    telo_tables: Vec<((bool, bool, bool, bool), crate::solve::Solution)>,
+    telo_tables: Vec<((bool, bool, bool, bool, bool), crate::solve::Solution)>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
 }
@@ -360,6 +360,7 @@ impl Searcher {
             self.rules.telo_no_center_opening,
             self.rules.telo_line_needs_moved,
             self.rules.telo_blockade_loses,
+            self.rules.telo_rows_start,
         );
         let solved = self
             .telo_tables
@@ -377,7 +378,7 @@ impl Searcher {
                     ..self.rules
                 };
                 // From the start position if possible (covers whole games), else from this one.
-                let start = Position::startpos(crate::geometry::Variant::Telo, root.telo_capture);
+                let start = Position::start(crate::geometry::Variant::Telo, &rules);
                 let mut t = crate::solve::solve_from(start, rules);
                 if t.lookup(root).is_none() {
                     t = crate::solve::solve_from(*root, rules);

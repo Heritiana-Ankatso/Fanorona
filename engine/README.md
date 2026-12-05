@@ -91,6 +91,7 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 | `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
 | `teloBlockadeLoses` | true | telo: a player with no legal move loses; `false` = draw (both wanted; `blockadeLoses` covers the other games) |
+| `teloStart` | `empty` | telo: `rows` starts with each side's stones on its own back row (`bbb/3/www w 0 1 -`), no placement; the untouched rows never count as a line |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 | `edgePenalty` | 10 | evaluation: hundredths of a stone per own stone on the board's edge (0 = the v0.3 evaluation) |
 | `ownBook` | true | levels 7–10 play White's first move from the opening book |

@@ -708,6 +708,7 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
         ..rules
     });
     let rules = s.rules;
+    let start = Position::start(Variant::Telo, &rules);
     // The same game under the other blockade rule, to count the positions whose value differs.
     let s_other = crate::solve::solve_with(crate::rules::Rules {
         telo_blockade_loses: !rules.telo_blockade_loses,
@@ -715,7 +716,6 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
     });
     let mut differ = (0u64, 0u64);
     let g = Variant::Telo.geometry();
-    let start = Position::startpos(Variant::Telo, false);
     let val = |v: Value, stm: Color| match v {
         Value::Win(n) => format!("{} wins in {n} plies", stm.name()),
         Value::Loss(n) => format!("{} wins in {n} plies", stm.other().name()),

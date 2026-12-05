@@ -67,9 +67,11 @@ fn study_main(args: &[String]) {
     let num = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     match arg(0) {
         "telo" => {
-            // study telo [blockade-draws]
+            // study telo [blockade-draws] [rows] [any-line]
             let rules = fanorona_engine::rules::Rules {
                 telo_blockade_loses: !args.iter().any(|a| a == "blockade-draws"),
+                telo_rows_start: args.iter().any(|a| a == "rows"),
+                telo_line_needs_moved: !args.iter().any(|a| a == "any-line"),
                 ..Default::default()
             };
             print!("{}", study::telo_report(rules))

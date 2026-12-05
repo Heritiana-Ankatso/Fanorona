@@ -155,6 +155,21 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     // The general blockadeLoses option does not affect telo.
     expect(new Game({ fen, options: { blockadeLoses: false } }).result).toEqual({ winner: 1, reason: 'blockade' });
   });
+  it('can start with the stones on the back rows (teloStart rows)', () => {
+    const g = new Game({ variant: 'telo', options: { teloStart: 'rows' } });
+    expect(toFen(g.position)).toBe('bbb/3/www w 0 1 -');
+    expect(g.result).toBeNull();
+    expect(g.legalMoves().length).toBe(5);
+    expect(g.toRecord()).toContain('[Setup "rows"]');
+    // Out and back: with the moved-stones rule (default) the row does not count yet.
+    for (const t of ['a1-a2', 'c3-c2', 'a2-a1']) g.play(parseLegal(g.position, g.options, t)!);
+    expect(g.result).toBeNull();
+    // Without it, the untouched row is no line, but out and back makes one.
+    const any = new Game({ variant: 'telo', options: { teloStart: 'rows', teloLineNeedsMoved: false } });
+    expect(any.result).toBeNull();
+    for (const t of ['a1-a2', 'c3-c2', 'a2-a1']) any.play(parseLegal(any.position, any.options, t)!);
+    expect(any.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
+  });
   it('can forbid the first stone on b2', () => {
     const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
     expect(g.legalMoves().length).toBe(8);

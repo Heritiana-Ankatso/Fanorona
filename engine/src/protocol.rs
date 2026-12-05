@@ -70,7 +70,7 @@ impl Engine {
     }
 
     fn startpos(&self, v: Variant) -> Position {
-        let mut p = Position::startpos(v, self.rules.telo == TeloRules::Capture);
+        let mut p = Position::start(v, &self.rules);
         p.opening_single_step = self.rules.opening_single_step;
         p.hash = p.compute_hash();
         p
@@ -233,6 +233,10 @@ impl Engine {
                 r.telo_blockade_loses
             ),
             format!(
+                "option name teloStart type combo default {} var empty var rows",
+                if r.telo_rows_start { "rows" } else { "empty" }
+            ),
+            format!(
                 "option name edgePenalty type spin default {} min 0 max 100",
                 crate::eval::EDGE_PENALTY
             ),
@@ -288,6 +292,13 @@ impl Engine {
                 self.rules.vela_threshold_sivy = num()? as u32
             }
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "telostart" => {
+                self.rules.telo_rows_start = match value.as_str() {
+                    "empty" => false,
+                    "rows" => true,
+                    _ => return Err("teloStart is empty or rows".into()),
+                }
+            }
             "teloblockadeloses" => self.rules.telo_blockade_loses = bool_opt(&value)?,
             "edgepenalty" => self.searcher.eval.edge = -(num()?.min(100) as i32),
             "ownbook" => self.searcher.own_book = bool_opt(&value)?,
@@ -436,7 +447,7 @@ FEP commands (one per line; responses end with the line shown in brackets):
                                     noCaptureLimit, teloVariant, velaThresholdSivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
                                     teloNoCenterOpening, teloLineNeedsMoved,
-                                    teloBlockadeLoses,
+                                    teloBlockadeLoses, teloStart,
                                     edgePenalty, ownBook
   newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
