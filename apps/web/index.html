@@ -24,6 +24,9 @@
         <a id="btn-learn" class="button learn-link" href="./learn.html" title="Rules, puzzles and strategy">
           <svg aria-hidden="true"><use href="#i-book" /></svg><span>Learn</span>
         </a>
+        <button id="btn-games" class="icon" aria-label="Your games" title="Your games">
+          <svg aria-hidden="true"><use href="#i-games" /></svg>
+        </button>
         <button id="btn-settings" class="icon" aria-label="Settings" title="Settings">
           <svg aria-hidden="true"><use href="#i-gear" /></svg>
         </button>
@@ -60,6 +63,7 @@
           <button id="btn-flip" class="tool" title="Turn the board around"><svg aria-hidden="true"><use href="#i-flip" /></svg><span>Flip</span></button>
           <button id="btn-record" class="tool" title="Copy, save or import a game record"><svg aria-hidden="true"><use href="#i-doc" /></svg><span>Record</span></button>
           <button id="btn-analyse" class="tool" title="Engine analysis of the game" aria-pressed="false"><svg aria-hidden="true"><use href="#i-chart" /></svg><span>Analyse</span></button>
+          <button id="btn-explore" class="tool" title="Opening explorer: moves from the strongest engine games" aria-pressed="false"><svg aria-hidden="true"><use href="#i-tree" /></svg><span>Openings</span></button>
           <button id="btn-draw" class="tool" title="End the game as a draw"><svg aria-hidden="true"><use href="#i-draw" /></svg><span>Draw</span></button>
           <button id="btn-resign" class="tool" title="Resign"><svg aria-hidden="true"><use href="#i-flag" /></svg><span>Resign</span></button>
         </nav>
@@ -77,6 +81,10 @@
           <button id="nav-next" class="icon" aria-label="Next move" title="Next (→)"><svg aria-hidden="true"><use href="#i-next" /></svg></button>
           <button id="nav-last" class="icon" aria-label="Current position" title="Current position"><svg aria-hidden="true"><use href="#i-last" /></svg></button>
         </div>
+        <section id="explorer" class="explorer" aria-labelledby="ex-head" hidden>
+          <div class="an-head"><h2 id="ex-head">Openings</h2><span id="ex-source" class="muted"></span></div>
+          <div id="ex-body"></div>
+        </section>
         <section id="analysis" class="analysis" aria-labelledby="an-head" hidden>
           <div class="an-head"><h2 id="an-head">Analysis</h2><span id="an-progress" class="muted"></span></div>
           <svg id="eval-graph" class="eval-graph" role="img" aria-label="Evaluation through the game. Click to go to a move."></svg>
@@ -178,6 +186,9 @@
               <option value="off">No animation</option>
             </select>
           </label>
+          <label class="field">Language
+            <select name="lang" id="lang-select"></select>
+          </label>
           <label class="field">Appearance
             <select name="theme">
               <option value="system">Same as the device</option>
@@ -248,7 +259,7 @@
     <dialog id="record-dialog" aria-labelledby="record-head">
       <form method="dialog">
         <h2 id="record-head">Game record</h2>
-        <p class="muted small">Copy or save this game, or paste another game here to import it. Moves can be written <code>c3 2</code> or <code>c3-c2</code>, and <code>@b2</code> to place a stone. Tags such as <code>[Variant "telo"]</code> name the game.</p>
+        <p class="muted small" data-i18n-html="record-help">Copy or save this game, or paste another game here to import it. Moves can be written <code>c3 2</code> or <code>c3-c2</code>, and <code>@b2</code> to place a stone. Tags such as <code>[Variant "telo"]</code> name the game.</p>
         <textarea id="record-text" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off"
           aria-label="Game record" placeholder='[Variant "sivy"]&#10;&#10;1. f2 7A d4 3W 2. ...'></textarea>
         <p id="record-error" class="error" role="alert"></p>
@@ -265,6 +276,26 @@
       </form>
     </dialog>
 
+    <dialog id="games-dialog" class="games" aria-labelledby="games-head">
+      <form method="dialog">
+        <h2 id="games-head">Your games</h2>
+        <div class="seg games-filter" role="radiogroup" aria-label="Show games of">
+          <label><input type="radio" name="gv" value="all" checked /><span>All</span></label>
+          <label><input type="radio" name="gv" value="telo" /><span>Telo</span></label>
+          <label><input type="radio" name="gv" value="dimy" /><span>Dimy</span></label>
+          <label><input type="radio" name="gv" value="tsivy" /><span>Sivy</span></label>
+        </div>
+        <div id="games-stats" class="games-stats"></div>
+        <ul id="games-list" class="games-list"></ul>
+        <div class="dialog-actions">
+          <button type="button" id="btn-games-clear" class="link danger-link">Delete all</button>
+          <span class="spacer"></span>
+          <button type="button" id="btn-games-export">Save all as a file</button>
+          <button value="close" class="primary">Close</button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="toast" class="toast" role="status"></div>
 
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -274,6 +305,9 @@
         <circle cx="8" cy="24" r="3.6" fill="#fbf6ec" /><circle cx="24" cy="8" r="3.6" fill="#231d19" stroke="#f3d9a8" stroke-width=".8" />
       </symbol>
       <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" /></symbol>
+      <symbol id="i-games" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12.5h8M8 16.5h5" /></g></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></g></symbol>
+      <symbol id="i-tree" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2" /><circle cx="18" cy="12" r="2" /><circle cx="6" cy="19" r="2" /><path d="M6 7v10M6 12h4a4 4 0 0 0 4-4V7.5M10 12h6" /></g></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8l1.6 2.3 2.7-.7.7 2.7 2.6 1-.6 2.7 1.9 2-1.9 2 .6 2.7-2.6 1-.7 2.7-2.7-.7L12 21.2l-1.6-2.3-2.7.7-.7-2.7-2.6-1 .6-2.7L3.1 12l1.9-2-.6-2.7 2.6-1 .7-2.7 2.7.7z" /></g></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></symbol>

@@ -3,6 +3,7 @@ import {
   APP_VERSION, autoCheck, downloadApk, findUpdate, installApk, installedVersion, isAndroidApp, notesHtml, openExternal,
   RELEASES_PAGE, skipVersion, webHasNewBuild, type Update,
 } from './updater';
+import { lang, t } from './i18n';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -12,6 +13,12 @@ interface Hooks {
   toast: (msg: string) => void;
 }
 
+const MG_MONTHS = ['Janoary', 'Febroary', 'Martsa', 'Aprily', 'Mey', 'Jona', 'Jolay', 'Aogositra', 'Septambra', 'Oktobra', 'Novambra', 'Desambra'];
+/** Browsers have no Malagasy month names, so those are spelled out here. */
+const dateText = (d: Date) =>
+  lang === 'mg'
+    ? `${d.getDate()} ${MG_MONTHS[d.getMonth()]} ${d.getFullYear()}`
+    : d.toLocaleDateString(lang === 'en' ? undefined : lang, { day: 'numeric', month: 'long', year: 'numeric' });
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
 let current = APP_VERSION;
@@ -27,15 +34,19 @@ function setStatus(text: string): void {
 function showUpdate(u: Update): void {
   shown = u;
   const dlg = $<HTMLDialogElement>('#update-dialog');
-  $('#update-head').textContent = `Fanorona ${u.version} is ready`;
-  const when = u.date ? new Date(u.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  $('#update-sub').textContent = `You have ${current}.${when ? ` Released ${when}.` : ''} Download: ${mb(u.apkSize)}.`;
+  $('#update-head').textContent = t('Fanorona {v} is ready', { v: u.version });
+  const when = u.date ? dateText(new Date(u.date)) : '';
+  $('#update-sub').textContent = [
+    t('You have {v}.', { v: current }),
+    when ? t('Released {date}.', { date: when }) : '',
+    t('Download: {size}.', { size: mb(u.apkSize) }),
+  ].filter(Boolean).join(' ');
   $('#update-notes').innerHTML = notesHtml(u.notes);
   $('#update-progress').hidden = true;
   $('#update-help').hidden = true;
   const go = $<HTMLButtonElement>('#btn-update-go');
   go.disabled = false;
-  go.textContent = 'Download and install';
+  go.textContent = t('Download and install');
   delete go.dataset.fallback;
   $<HTMLButtonElement>('#btn-update-skip').disabled = false;
   $<HTMLButtonElement>('#btn-update-later').disabled = false;
@@ -53,12 +64,12 @@ async function tryInstall(): Promise<void> {
   const go = $<HTMLButtonElement>('#btn-update-go');
   if (await installApk()) {
     installOnReturn = false;
-    go.textContent = 'Open the installer again';
-    help('Android is asking you to confirm the update. Your games and settings are kept.');
+    go.textContent = t('Open the installer again');
+    help(t('Android is asking you to confirm the update. Your games and settings are kept.'));
   } else {
     installOnReturn = true;
-    go.textContent = 'Install';
-    help('Allow Fanorona to install updates in the screen that just opened, then come back here.');
+    go.textContent = t('Install');
+    help(t('Allow Fanorona to install updates in the screen that just opened, then come back here.'));
   }
   go.disabled = false;
 }
@@ -79,19 +90,19 @@ async function downloadAndInstall(): Promise<void> {
   const bar = $<HTMLProgressElement>('#update-bar');
   const pct = $('#update-pct');
   bar.value = 0;
-  pct.textContent = 'Starting…';
+  pct.textContent = t('Starting…');
   try {
     await downloadApk(u, (f) => {
       if (f < 0) {
         bar.removeAttribute('value');
-        pct.textContent = 'Downloading…';
+        pct.textContent = t('Downloading…');
       } else {
         bar.value = f;
         pct.textContent = `${Math.round(f * 100)}%`;
       }
     });
     bar.value = 1;
-    pct.textContent = 'Downloaded';
+    pct.textContent = t('Downloaded');
     go.dataset.ready = u.version;
     await tryInstall();
   } catch {
@@ -106,36 +117,36 @@ function failed(u: Update): void {
   const go = $<HTMLButtonElement>('#btn-update-go');
   $('#update-progress').hidden = true;
   go.disabled = false;
-  go.textContent = 'Open the download page';
+  go.textContent = t('Open the download page');
   go.dataset.fallback = u.page;
   help(navigator.onLine
-    ? 'The download did not work in the app. You can get the APK from the release page in your browser instead.'
-    : 'You are offline. Try again when you are connected.');
+    ? t('The download did not work in the app. You can get the APK from the release page in your browser instead.')
+    : t('You are offline. Try again when you are connected.'));
 }
 
 async function checkNow(hooks: Hooks): Promise<void> {
   const btn = $<HTMLButtonElement>('#btn-check-update');
   if (!navigator.onLine) {
-    setStatus('You are offline.');
+    setStatus(t('You are offline.'));
     return;
   }
   btn.disabled = true;
-  setStatus('Checking…');
+  setStatus(t('Checking…'));
   try {
     if (isAndroidApp()) {
       const u = await findUpdate(current);
       if (u) {
-        setStatus(`Version ${u.version} is available.`);
+        setStatus(t('Version {v} is available.', { v: u.version }));
         $<HTMLDialogElement>('#settings-dialog').close();
         showUpdate(u);
-      } else setStatus('You have the latest version.');
+      } else setStatus(t('You have the latest version.'));
     } else if (await webHasNewBuild()) {
-      setStatus('A newer version is out.');
+      setStatus(t('A newer version is out.'));
       $('#reload-banner').hidden = false;
-    } else setStatus('You have the latest version.');
+    } else setStatus(t('You have the latest version.'));
   } catch {
-    setStatus('Could not reach GitHub. Try again later.');
-    hooks.toast('Could not check for updates');
+    setStatus(t('Could not reach GitHub. Try again later.'));
+    hooks.toast(t('Could not check for updates'));
   } finally {
     btn.disabled = false;
   }
@@ -168,7 +179,7 @@ export function setupUpdates(hooks: Hooks): void {
   dlg.addEventListener('close', () => {
     if (dlg.returnValue === 'skip' && shown) {
       skipVersion(shown.version);
-      hooks.toast(`Version ${shown.version} skipped. Settings › Check now finds it again.`);
+      hooks.toast(t('Version {v} skipped. Settings › Check now finds it again.', { v: shown.version }));
     }
     delete $('#btn-update-go').dataset.fallback;
     installOnReturn = false;
@@ -196,7 +207,7 @@ export function setupUpdates(hooks: Hooks): void {
     setTimeout(async () => {
       const u = await autoCheck();
       if (!u) return;
-      if (anyDialogOpen()) hooks.toast(`Fanorona ${u.version} is available: Settings › Check now`);
+      if (anyDialogOpen()) hooks.toast(t('Fanorona {v} is available: Settings › Check now', { v: u.version }));
       else showUpdate(u);
     }, 1500);
   } else {
