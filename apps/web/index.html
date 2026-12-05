@@ -186,6 +186,9 @@
               <option value="off">No animation</option>
             </select>
           </label>
+          <label class="field">Language
+            <select name="lang" id="lang-select"></select>
+          </label>
           <label class="field">Appearance
             <select name="theme">
               <option value="system">Same as the device</option>
@@ -228,7 +231,7 @@
     <dialog id="record-dialog" aria-labelledby="record-head">
       <form method="dialog">
         <h2 id="record-head">Game record</h2>
-        <p class="muted small">Copy or save this game, or paste another game here to import it. Moves can be written <code>c3 2</code> or <code>c3-c2</code>, and <code>@b2</code> to place a stone. Tags such as <code>[Variant "telo"]</code> name the game.</p>
+        <p class="muted small" data-i18n-html="record-help">Copy or save this game, or paste another game here to import it. Moves can be written <code>c3 2</code> or <code>c3-c2</code>, and <code>@b2</code> to place a stone. Tags such as <code>[Variant "telo"]</code> name the game.</p>
         <textarea id="record-text" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off"
           aria-label="Game record" placeholder='[Variant "sivy"]&#10;&#10;1. f2 7A d4 3W 2. ...'></textarea>
         <p id="record-error" class="error" role="alert"></p>

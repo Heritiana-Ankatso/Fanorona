@@ -481,3 +481,10 @@ a.learn-link:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--li
 .ex-bar .b { background: #2a2420; color: #f1e7d8; }
 .ex-note { font-size: .82rem; margin: 2px 0 0; color: var(--muted); }
 .ex-empty { font-size: .9rem; margin: 4px 0; }
+/* Seven tools on a phone: labels may shrink rather than push the row wider than the screen. */
+.tool { min-width: 0; }
+.tool span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) {
+  .toolbar { gap: 0; padding: 4px 2px; }
+  .tool { padding: 6px 1px; font-size: .68rem; flex: 1 1 auto; }
+}
