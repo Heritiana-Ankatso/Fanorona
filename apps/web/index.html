@@ -196,6 +196,12 @@
               <option value="dark">Dark</option>
             </select>
           </label>
+          <label class="switch" id="auto-update-row" hidden><span><b>Check for updates</b><small>When the app starts, at most once a day, only when online</small></span>
+            <input type="checkbox" name="autoUpdate" role="switch" /></label>
+          <div class="about">
+            <span><b>Version <span id="app-version"></span></b><small id="update-status">&nbsp;</small></span>
+            <button type="button" id="btn-check-update">Check now</button>
+          </div>
         </div>
         <div class="dialog-actions">
           <button value="close" class="primary">Done</button>
@@ -214,6 +220,28 @@
       </form>
     </dialog>
 
+    <dialog id="update-dialog" aria-labelledby="update-head">
+      <form method="dialog">
+        <h2 id="update-head">A new version is ready</h2>
+        <p id="update-sub" class="muted"></p>
+        <div id="update-notes" class="update-notes"></div>
+        <div id="update-progress" class="update-progress" hidden>
+          <progress id="update-bar" max="1"></progress>
+          <span id="update-pct" class="muted"></span>
+        </div>
+        <p id="update-help" class="muted update-help" hidden></p>
+        <div class="dialog-actions">
+          <button value="skip" id="btn-update-skip">Skip this version</button>
+          <button value="later" id="btn-update-later">Later</button>
+          <button type="button" id="btn-update-go" class="primary" autofocus>Download and install</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="reload-banner" class="reload-banner" role="status" hidden>
+      <span>A new version of Fanorona is available.</span>
+      <button type="button" id="btn-reload" class="primary">Reload</button>
+      <button type="button" id="btn-reload-close" class="icon" aria-label="Not now" title="Not now">×</button>
+    </div>
     <dialog id="result-dialog" class="result" aria-labelledby="result-head">
       <form method="dialog">
         <div id="result-art" class="result-art" aria-hidden="true"></div>

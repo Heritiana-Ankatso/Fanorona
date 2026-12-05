@@ -15,6 +15,7 @@ import {
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
+import { setupUpdates } from './update-ui';
 import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
 import {
   clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
@@ -1569,7 +1570,7 @@ function applyNewGameForm(): void {
 
 function openSettings(): void {
   const f = $('#settings-form') as HTMLFormElement;
-  for (const k of ['hints', 'lastMove', 'coords', 'sound', 'haptics'] as const) {
+  for (const k of ['hints', 'lastMove', 'coords', 'sound', 'haptics', 'autoUpdate'] as const) {
     (f.elements.namedItem(k) as HTMLInputElement).checked = prefs[k];
   }
   (f.elements.namedItem('anim') as HTMLSelectElement).value = prefs.anim;
@@ -1588,6 +1589,7 @@ function readSettings(): void {
     haptics: on('haptics'),
     anim: (f.elements.namedItem('anim') as HTMLSelectElement).value as Prefs['anim'],
     theme: (f.elements.namedItem('theme') as HTMLSelectElement).value as Prefs['theme'],
+    autoUpdate: on('autoUpdate'),
   };
   savePrefs(prefs);
   applyTheme(prefs);
@@ -1836,6 +1838,7 @@ function init(): void {
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
+  setupUpdates({ auto: () => prefs.autoUpdate, toast });
 }
 
 let toastTimer = 0;
