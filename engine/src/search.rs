@@ -102,7 +102,10 @@ pub struct Searcher {
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
-    telo_tables: Vec<((bool, bool, bool, bool, bool), crate::solve::Solution)>,
+    telo_tables: Vec<(
+        (bool, bool, bool, &'static str, bool),
+        crate::solve::Solution,
+    )>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
 }
@@ -359,7 +362,7 @@ impl Searcher {
             root.telo_capture,
             self.rules.telo_no_center_opening,
             self.rules.telo_line_needs_moved,
-            self.rules.telo_blockade_loses,
+            self.rules.telo_blockade.name(),
             self.rules.telo_rows_start,
         );
         let solved = self
@@ -582,14 +585,22 @@ impl Searcher {
         if moves.is_empty() {
             self.move_bufs[ply] = moves;
             // Game over: all stones taken, telo line made by the opponent, or blockade.
-            let blockade_draws = if pos.is_telo_row() {
-                !rules.telo_blockade_loses
-                    && !crate::moves::telo_line(pos.line_stones(pos.stm.other(), &rules))
+            let blocked = if pos.is_telo_row() {
+                !crate::moves::telo_line(pos.line_stones(pos.stm.other(), &rules))
             } else {
-                !rules.blockade_loses && pos.us() != 0 && pos.them() != 0
+                pos.us() != 0 && pos.them() != 0
             };
-            if blockade_draws {
-                return 0;
+            if blocked && !crate::moves::vela_cannot_leave_capture(pos, &rules) {
+                let rule = if pos.is_telo_row() {
+                    rules.telo_blockade
+                } else {
+                    rules.blockade
+                };
+                match rule {
+                    crate::rules::Blockade::Draw => return 0,
+                    crate::rules::Blockade::Win => return WIN - ply as i32,
+                    crate::rules::Blockade::Lose => {}
+                }
             }
             return -WIN + ply as i32;
         }

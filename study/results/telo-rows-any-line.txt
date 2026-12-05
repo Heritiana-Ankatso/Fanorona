@@ -18,8 +18,9 @@ c1-c2	a3-b2	white wins in 1 plies
 c1-c2	b3-b2	white wins in 1 plies
 c1-c2	c3-b2	white wins in 1 plies
 
-# The other blockade rule
-0 of 14012 reachable unfinished positions change result (win, draw or loss) if a blocked player draws instead.
+# The other blockade rules
+If a blocked player draws instead: start position white wins in 3 plies; 0 of 14012 reachable unfinished positions change result (win, draw or loss).
+If a blocked player wins (the last mover loses) instead: start position white wins in 3 plies; 0 of 14012 reachable unfinished positions change result (win, draw or loss).
 
 # Losing moves in positions that are not lost
 11255 reachable positions where the side to move is not lost; 9798 of them have at least one losing move.

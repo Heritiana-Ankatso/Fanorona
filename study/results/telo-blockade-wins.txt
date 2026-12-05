@@ -1,0 +1,183 @@
+# Fanoron-telo (three in a row), engine default rules (a line counts only once all three of its stones have moved: true; a blocked player wins (the last mover loses))
+
+Start position: draw
+
+first	reply	value
+@a1	@b1	draw
+@a1	@c1	draw
+@a1	@a2	draw
+@a1	@b2	draw
+@a1	@c2	draw
+@a1	@a3	draw
+@a1	@b3	draw
+@a1	@c3	draw
+@b1	@a1	draw
+@b1	@c1	draw
+@b1	@a2	draw
+@b1	@b2	draw
+@b1	@c2	draw
+@b1	@a3	draw
+@b1	@b3	draw
+@b1	@c3	draw
+@c1	@a1	draw
+@c1	@b1	draw
+@c1	@a2	draw
+@c1	@b2	draw
+@c1	@c2	draw
+@c1	@a3	draw
+@c1	@b3	draw
+@c1	@c3	draw
+@a2	@a1	draw
+@a2	@b1	draw
+@a2	@c1	draw
+@a2	@b2	draw
+@a2	@c2	draw
+@a2	@a3	draw
+@a2	@b3	draw
+@a2	@c3	draw
+@b2	@a1	draw
+@b2	@b1	draw
+@b2	@c1	draw
+@b2	@a2	draw
+@b2	@c2	draw
+@b2	@a3	draw
+@b2	@b3	draw
+@b2	@c3	draw
+@c2	@a1	draw
+@c2	@b1	draw
+@c2	@c1	draw
+@c2	@a2	draw
+@c2	@b2	draw
+@c2	@a3	draw
+@c2	@b3	draw
+@c2	@c3	draw
+@a3	@a1	draw
+@a3	@b1	draw
+@a3	@c1	draw
+@a3	@a2	draw
+@a3	@b2	draw
+@a3	@c2	draw
+@a3	@b3	draw
+@a3	@c3	draw
+@b3	@a1	draw
+@b3	@b1	draw
+@b3	@c1	draw
+@b3	@a2	draw
+@b3	@b2	draw
+@b3	@c2	draw
+@b3	@a3	draw
+@b3	@c3	draw
+@c3	@a1	draw
+@c3	@b1	draw
+@c3	@c1	draw
+@c3	@a2	draw
+@c3	@b2	draw
+@c3	@c2	draw
+@c3	@a3	draw
+@c3	@b3	draw
+
+# The other blockade rules
+If a blocked player loses instead: start position draw; 504 of 146486 reachable unfinished positions change result (win, draw or loss).
+If a blocked player draws instead: start position draw; 0 of 146486 reachable unfinished positions change result (win, draw or loss).
+
+# Losing moves in positions that are not lost
+134046 reachable positions where the side to move is not lost; 81268 of them have at least one losing move.
+phase	plies_until_loss_after_the_move	losing_moves	example
+movement	0	2120	2w/w1b/wbb w 0 4 - plays a2-b2
+movement	1	38272	1W1/bBb/1Ww b 3 5 - plays b2-a1
+movement	3	62436	bW1/b2/wbw b 1 4 - plays b1-b2
+movement	5	27840	1b1/b1w/wbw w 0 4 - plays a1-b2
+movement	7	6940	3/wwb/wbb w 0 4 - plays b2-a3
+movement	9	10624	w2/w1b/wbb w 0 4 - plays a1-b2
+movement	11	1044	ww1/2b/wbb w 0 4 - plays a1-a2
+placement	0	24	w2/wb1/wb1 b 0 3 - plays @b3
+placement	5	216	w1w/3/wbb b 0 3 - plays @b2
+placement	7	144	3/wb1/wb1 w 0 3 - plays @a3
+placement	9	24	3/wbb/ww1 b 0 3 - plays @c3
+placement	11	12	1b1/w1b/ww1 b 0 3 - plays @c3
+
+# Lookahead strategy: reject any move after which the opponent can force a line within k plies
+k	player	can_lose	first_losing_choice
+(perfect_placement = placements are taken from the solved table, only movement uses the lookahead)
+1	white	yes	3/wb1/wb1 w 0 3 - plays @a3 (loses in 7)
+1	black	yes	w1w/3/wbb b 0 3 - plays @b2 (loses in 5)
+3	white	yes	3/wb1/wb1 w 0 3 - plays @a3 (loses in 7)
+3	black	yes	w1w/3/wbb b 0 3 - plays @b2 (loses in 5)
+5	white	yes	3/wb1/wb1 w 0 3 - plays @a3 (loses in 7)
+5	black	yes	3/w1b/wwb b 0 3 - plays @c3 (loses in 7)
+7	white	yes	w2/w1b/wbb w 0 4 - plays a1-b2 (loses in 9)
+7	black	yes	3/wbb/ww1 b 0 3 - plays @c3 (loses in 9)
+9	white	yes	ww1/2b/wbb w 0 4 - plays a1-a2 (loses in 11)
+9	black	yes	1b1/w1b/ww1 b 0 3 - plays @c3 (loses in 11)
+11	white	no	
+11	black	no	
+1 (perfect_placement)	white	yes	1b1/b1w/wbw w 0 4 - plays a1-b2 (loses in 5)
+1 (perfect_placement)	black	yes	bW1/b2/wbw b 1 4 - plays b1-b2 (loses in 3)
+3 (perfect_placement)	white	yes	1b1/b1w/wbw w 0 4 - plays a1-b2 (loses in 5)
+3 (perfect_placement)	black	yes	b1W/b2/wbw b 1 4 - plays b1-b2 (loses in 5)
+5 (perfect_placement)	white	yes	3/wwb/wbb w 0 4 - plays b2-a3 (loses in 7)
+5 (perfect_placement)	black	yes	b2/bWw/1bw b 1 4 - plays b1-a1 (loses in 7)
+7 (perfect_placement)	white	yes	w2/w1b/wbb w 0 4 - plays a1-b2 (loses in 9)
+7 (perfect_placement)	black	yes	bb1/W2/wbw b 1 4 - plays b1-b2 (loses in 9)
+9 (perfect_placement)	white	yes	ww1/2b/wbb w 0 4 - plays a1-a2 (loses in 11)
+9 (perfect_placement)	black	yes	W1b/wb1/w1b b 1 4 - plays c1-c2 (loses in 11)
+11 (perfect_placement)	white	no	
+11 (perfect_placement)	black	no	
+
+# Lookahead plus a preference (all equally preferred moves explored)
+k	preference	player	can_lose	first_losing_choice
+1	mobility	white	yes	1w1/wbb/wb1 w 0 4 - plays a2-a3 (loses in 5)
+1	mobility	black	yes	w1w/3/wbb b 0 3 - plays @b2 (loses in 5)
+1	centre	white	yes	b1b/1ww/bw1 w 0 4 - plays b1-c1 (loses in 5)
+1	centre	black	yes	3/wbb/ww1 b 0 3 - plays @c3 (loses in 9)
+1	centre-then-mobility	white	yes	b1b/1ww/bw1 w 0 4 - plays b1-c1 (loses in 5)
+1	centre-then-mobility	black	yes	3/bww/bw1 b 0 3 - plays @b3 (loses in 5)
+3	mobility	white	yes	1w1/wbb/wb1 w 0 4 - plays a2-a3 (loses in 5)
+3	mobility	black	yes	w1w/3/wbb b 0 3 - plays @b2 (loses in 5)
+3	centre	white	yes	b1b/1ww/bw1 w 0 4 - plays b1-c1 (loses in 5)
+3	centre	black	yes	3/wbb/ww1 b 0 3 - plays @c3 (loses in 9)
+3	centre-then-mobility	white	yes	b1b/1ww/bw1 w 0 4 - plays b1-c1 (loses in 5)
+3	centre-then-mobility	black	yes	3/bww/bw1 b 0 3 - plays @b3 (loses in 5)
+5	mobility	white	yes	1w1/b1W/wbB w 2 5 - plays a1-b2 (loses in 7)
+5	mobility	black	yes	2b/w1b/ww1 b 0 3 - plays @b2 (loses in 9)
+5	centre	white	yes	2w/bw1/bbw w 0 4 - plays c1-c2 (loses in 9)
+5	centre	black	yes	3/wbb/ww1 b 0 3 - plays @c3 (loses in 9)
+5	centre-then-mobility	white	yes	w2/bwW/b1B w 2 5 - plays a3-b3 (loses in 7)
+5	centre-then-mobility	black	yes	Wb1/1b1/wwb b 1 4 - plays c1-c2 (loses in 7)
+
+# k-lookahead player (random among surviving moves) against a perfect opponent, 20000 games each
+k	player	lost%	of_which_by_blockade%
+1	white	96.8	0
+1	black	97.5	0
+3	white	26.4	0
+		(any pattern) winner holds the Laka at the end: 59% of losses
+		double threat (two lines threatened): 7% of losses
+		single threat: no stone can reach the point in time: 84% of losses
+		zugzwang without the Laka (every move opens a line): 9% of losses
+3	black	30.3	0
+		(any pattern) winner holds the Laka at the end: 60% of losses
+		double threat (two lines threatened): 9% of losses
+		single threat: no stone can reach the point in time: 83% of losses
+		zugzwang without the Laka (every move opens a line): 8% of losses
+5	white	8.1	0
+		(any pattern) winner holds the Laka at the end: 56% of losses
+		double threat (two lines threatened): 11% of losses
+		single threat: no stone can reach the point in time: 89% of losses
+5	black	9.5	0
+		(any pattern) winner holds the Laka at the end: 72% of losses
+		double threat (two lines threatened): 16% of losses
+		single threat: no stone can reach the point in time: 84% of losses
+7	white	2.4	0
+7	black	3.9	0
+9	white	0.2	0
+9	black	0.5	0
+11	white	0.0	0
+11	black	0.0	0
+
+# How games are lost: reachable positions where every move loses at once
+pattern	positions	example
+Laka forced out (every move), opponent takes the Laka	608	bW1/bB1/wW1 b 3 5 -
+blockade (no legal move)	512	wb1/wb1/wb1 w 0 4 -
+double threat (two lines threatened)	448	W2/bWb/BW1 b 5 6 -
+single threat: no stone can reach the point in time	4088	Bb1/WW1/1bw b 3 5 -
+zugzwang without the Laka (every move opens a line)	224	3/bWW/wbB b 3 5 -

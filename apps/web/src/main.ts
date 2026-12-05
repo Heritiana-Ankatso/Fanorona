@@ -710,7 +710,8 @@ function statusText(): string {
 
 const REASONS: Record<GameResult['reason'], string> = {
   'all-captured': 'by capturing every enemy stone',
-  blockade: 'by blockade: the other side cannot move',
+  blockade: 'by blockade: one side cannot move',
+  vela: 'in the vela game: the vela side could not leave a capture',
   'three-in-a-row': 'with three in a row',
   repetition: 'by threefold repetition',
   'no-capture-limit': 'after 50 moves each without a capture',
@@ -1209,7 +1210,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('level') as HTMLSelectElement).value = String(settings.level);
   (f.elements.namedItem('color') as HTMLSelectElement).value = settings.humanColor === WHITE ? 'w' : 'b';
   (f.elements.namedItem('openingSingleStep') as HTMLInputElement).checked = o.openingSingleStep;
-  (f.elements.namedItem('blockade') as HTMLSelectElement).value = o.blockadeLoses ? 'loses' : 'draw';
+  (f.elements.namedItem('blockade') as HTMLSelectElement).value = o.blockade;
   (f.elements.namedItem('repetition') as HTMLInputElement).checked = o.repetitionDraw > 0;
   (f.elements.namedItem('noCapture') as HTMLInputElement).value = String(o.noCaptureLimit / 2);
   (f.elements.namedItem('velaStyle') as HTMLSelectElement).value = o.velaStyle;
@@ -1218,7 +1219,7 @@ function openNewGameDialog(): void {
   (f.elements.namedItem('velaMustLeaveCapture') as HTMLInputElement).checked = o.velaMustLeaveCapture;
   (f.elements.namedItem('teloNoCenterOpening') as HTMLInputElement).checked = o.teloNoCenterOpening;
   (f.elements.namedItem('teloLineNeedsMoved') as HTMLInputElement).checked = o.teloLineNeedsMoved;
-  (f.elements.namedItem('teloBlockade') as HTMLSelectElement).value = o.teloBlockadeLoses ? 'loses' : 'draw';
+  (f.elements.namedItem('teloBlockade') as HTMLSelectElement).value = o.teloBlockade;
   (f.elements.namedItem('teloStart') as HTMLSelectElement).value = o.teloStart;
   syncForm();
   ($('#new-dialog') as HTMLDialogElement).showModal();
@@ -1233,6 +1234,10 @@ function syncForm(): void {
   $('#rules-badge').textContent = differs ? 'changed' : 'agreed rules';
 }
 
+function blockadeRule(v: string): RuleOptions['blockade'] {
+  return v === 'draw' || v === 'win' ? v : 'lose';
+}
+
 function optionsFromForm(f: HTMLFormElement): RuleOptions {
   const val = (n: string) => (f.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement).value;
   const checked = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).checked;
@@ -1244,7 +1249,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
   // Settled rules (D1, D3, D8) keep the core's defaults; the rest are switchable here.
   return withDefaults({
     openingSingleStep: checked('openingSingleStep'),
-    blockadeLoses: val('blockade') === 'loses',
+    blockade: blockadeRule(val('blockade')),
     repetitionDraw: checked('repetition') ? 3 : 0,
     noCaptureLimit: nc * 2,
     velaStyle: val('velaStyle') as RuleOptions['velaStyle'],
@@ -1253,7 +1258,7 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
     velaMustLeaveCapture: checked('velaMustLeaveCapture'),
     teloNoCenterOpening: checked('teloNoCenterOpening'),
     teloLineNeedsMoved: checked('teloLineNeedsMoved'),
-    teloBlockadeLoses: val('teloBlockade') === 'loses',
+    teloBlockade: blockadeRule(val('teloBlockade')),
     teloStart: val('teloStart') === 'rows' ? 'rows' : 'empty',
   });
 }

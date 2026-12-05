@@ -700,6 +700,14 @@ fn loses_in(s: &crate::solve::Solution, child: &Position) -> Option<u16> {
 
 /// Fanoron-telo (three in a row) with the engine's default rules, every reachable position:
 /// value of each opening, and how far a player must look ahead to be sure never to lose.
+fn blockade_words(b: crate::rules::Blockade) -> &'static str {
+    match b {
+        crate::rules::Blockade::Lose => "loses",
+        crate::rules::Blockade::Draw => "draws",
+        crate::rules::Blockade::Win => "wins (the last mover loses)",
+    }
+}
+
 pub fn telo_report(rules: crate::rules::Rules) -> String {
     use crate::solve::Value;
     use std::collections::{HashMap, HashSet, VecDeque};
@@ -709,24 +717,35 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
     });
     let rules = s.rules;
     let start = Position::start(Variant::Telo, &rules);
-    // The same game under the other blockade rule, to count the positions whose value differs.
-    let s_other = crate::solve::solve_with(crate::rules::Rules {
-        telo_blockade_loses: !rules.telo_blockade_loses,
-        ..rules
-    });
-    let mut differ = (0u64, 0u64);
+    // The same game under the other blockade rules, to count the positions whose result differs.
+    use crate::rules::Blockade;
+    let others: Vec<(Blockade, crate::solve::Solution)> =
+        [Blockade::Lose, Blockade::Draw, Blockade::Win]
+            .into_iter()
+            .filter(|&b| b != rules.telo_blockade)
+            .map(|b| {
+                (
+                    b,
+                    crate::solve::solve_with(crate::rules::Rules {
+                        telo_blockade: b,
+                        ..rules
+                    }),
+                )
+            })
+            .collect();
+    let mut unfinished = 0u64;
+    let mut differ = vec![0u64; others.len()];
     let g = Variant::Telo.geometry();
     let val = |v: Value, stm: Color| match v {
         Value::Win(n) => format!("{} wins in {n} plies", stm.name()),
         Value::Loss(n) => format!("{} wins in {n} plies", stm.other().name()),
         Value::Draw => "draw".into(),
     };
-    let mut out =
-        format!(
+    let mut out = format!(
         "# Fanoron-telo (three in a row), engine default rules (a line counts only once all three \
          of its stones have moved: {}; a blocked player {})\n\nStart position: {}\n\n",
         rules.telo_line_needs_moved,
-        if rules.telo_blockade_loses { "loses" } else { "draws" },
+        blockade_words(rules.telo_blockade),
         val(s.value(&start), start.stm)
     );
     let mut moves = Vec::new();
@@ -761,14 +780,16 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
             continue;
         }
         let mv = buf.clone();
-        differ.0 += 1;
+        unfinished += 1;
         let kind = |v: Value| match v {
             Value::Win(_) => 1,
             Value::Loss(_) => -1,
             Value::Draw => 0,
         };
-        if kind(s.value(&p)) != kind(s_other.value(&p)) {
-            differ.1 += 1;
+        for (k, (_, o)) in others.iter().enumerate() {
+            if kind(s.value(&p)) != kind(o.value(&p)) {
+                differ[k] += 1;
+            }
         }
         if !matches!(s.value(&p), Value::Loss(_)) {
             safe_positions += 1;
@@ -795,12 +816,15 @@ pub fn telo_report(rules: crate::rules::Rules) -> String {
             }
         }
     }
-    out.push_str(&format!(
-        "\n# The other blockade rule\n{} of {} reachable unfinished positions change result (win, draw or loss) if a blocked player {} instead.\n",
-        differ.1,
-        differ.0,
-        if rules.telo_blockade_loses { "draws" } else { "loses" }
-    ));
+    out.push_str("\n# The other blockade rules\n");
+    for (k, (b, o)) in others.iter().enumerate() {
+        out.push_str(&format!(
+            "If a blocked player {} instead: start position {}; {} of {unfinished} reachable unfinished positions change result (win, draw or loss).\n",
+            blockade_words(*b),
+            val(o.value(&start), start.stm),
+            differ[k],
+        ));
+    }
     out.push_str(&format!(
         "\n# Losing moves in positions that are not lost\n\
          {safe_positions} reachable positions where the side to move is not lost; {with_losing} of them \
@@ -1400,7 +1424,7 @@ pub fn telo_horizon_check(full_moves: u16, laka: bool, rules: Rules) -> String {
         "Player looks {full_moves} moves ({} plies) ahead{} [blocked player {}; start position: {:?}]\n",
         2 * full_moves,
         if laka { " and also avoids a forced Laka exit" } else { "" },
-        if rules.telo_blockade_loses { "loses" } else { "draws" },
+        blockade_words(rules.telo_blockade),
         s.value(&start)
     );
     for side in [Color::White, Color::Black] {

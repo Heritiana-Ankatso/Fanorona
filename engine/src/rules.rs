@@ -27,6 +27,36 @@ pub enum VelaStyle {
     Smith,
 }
 
+/// What happens when the side to move has stones but no legal move (Heritiana, 2026-12-05:
+/// all three outcomes available, for every game).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blockade {
+    /// The blocked player loses (default).
+    Lose,
+    /// The game is drawn.
+    Draw,
+    /// The blocked player wins: the player who made the last move loses.
+    Win,
+}
+
+impl Blockade {
+    pub fn parse(s: &str) -> Option<Blockade> {
+        match s {
+            "lose" | "loses" | "true" => Some(Blockade::Lose),
+            "draw" | "draws" | "false" => Some(Blockade::Draw),
+            "win" | "wins" | "mover-loses" => Some(Blockade::Win),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Blockade::Lose => "lose",
+            Blockade::Draw => "draw",
+            Blockade::Win => "win",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Rules {
     /// D2: each player's first move of the game ends after its first capturing step.
@@ -37,8 +67,8 @@ pub struct Rules {
     /// D3: true = a capture sequence may stop after any step (recommended).
     /// false = a sequence must continue while a further capture exists.
     pub optional_stop: bool,
-    /// D4: true = a player with stones but no legal move loses; false = draw. Both are wanted as options.
-    pub blockade_loses: bool,
+    /// D4: a player with stones but no legal move loses, draws, or wins (Fanoron-tsivy and -dimy).
+    pub blockade: Blockade,
     /// D5: draw when a position occurs this many times (0 = off). Default 3.
     pub repetition_count: u32,
     /// D5: draw after this many plies with no capture (0 = off). Default 100 (50 each).
@@ -60,9 +90,8 @@ pub struct Rules {
     /// Fanoron-telo (three in a row), decided by Heritiana 2026-12-04: a line wins only when
     /// all three of its stones have moved at least once since they were placed. Default on.
     pub telo_line_needs_moved: bool,
-    /// Fanoron-telo (three in a row): a player who cannot move loses (spec section 10).
-    /// `false` makes it a draw; used by the strategy study to compare.
-    pub telo_blockade_loses: bool,
+    /// Fanoron-telo (three in a row): a player who cannot move loses, draws, or wins.
+    pub telo_blockade: Blockade,
     /// Fanoron-telo (three in a row): start with each side's three stones already on its own
     /// back row (White a1-b1-c1, Black a3-b3-c3) and no placement phase (Heritiana, 2026-12-05).
     /// The starting rows never count as a line. Default off (empty board, placement first).
@@ -84,7 +113,7 @@ impl Default for Rules {
             opening_single_step: false,
             chain_rule: ChainRule::Standard,
             optional_stop: true,
-            blockade_loses: true,
+            blockade: Blockade::Lose,
             repetition_count: 3,
             no_capture_limit: 100,
             telo: TeloRules::Row,
@@ -94,7 +123,7 @@ impl Default for Rules {
             vela_must_leave_capture: true,
             telo_no_center_opening: false,
             telo_line_needs_moved: true,
-            telo_blockade_loses: true,
+            telo_blockade: Blockade::Lose,
             telo_rows_start: false,
         }
     }

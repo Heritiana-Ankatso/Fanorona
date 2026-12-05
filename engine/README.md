@@ -51,7 +51,7 @@ One command per line, modelled on chess's UCI. Type `help` for the full list.
 | `go [level L] [depth D] [movetime MS] [nodes N]` | `info …` lines, then `bestmove <move>` or `bestmove none` + `status …` |
 | `legal` | `legal <n>`, then `move <stored>\tpath <point path>\tcaptures <k>` per move |
 | `convert <move>` | both notations of a legal move |
-| `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line>` / `status draw <repetition\|no-capture-limit\|blockade>` |
+| `status` | `status ongoing` / `status win <white\|black> <capture\|blockade\|line\|vela>` / `status draw <repetition\|no-capture-limit\|blockade>` |
 | `fen`, `d` | current position |
 | `perft <D>`, `divide <D>` | move-generator counts |
 
@@ -81,7 +81,7 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `openingSingleStep` | false | D2: each player's first move stops after one capture step |
 | `directionRule` | `no-repeat` | D1: `alternate` also forces approach/withdrawal to alternate |
 | `compulsoryContinuation` | false | D3: chains may stop early (decided) |
-| `blockadeLoses` | true | D4: a player with no legal move loses; `false` = draw (both wanted) |
+| `blockade` | `lose` | D4, Sivy and dimy: a player with stones but no legal move `lose`s, `draw`s, or `win`s (the last mover loses). `blockadeLoses true/false` still works |
 | `repetitionDraw` | 3 | D5: threefold repetition draws (0 = off) |
 | `noCaptureLimit` | 100 | D5: plies without capture before a draw (0 = off; not in telo) |
 | `teloVariant` | `row` | D8: three-in-a-row (decided) or `capture` |
@@ -90,7 +90,7 @@ moved since it was placed), flags `-`, `o` (opening single step), `vB`/`vW`
 | `velaStyle` | `no-capture` | Heritiana's vela rule; `smith` = Paul Smith's single-stone version |
 | `velaMustLeaveCapture` | true | D7: while restricted, the vela side must leave the attacker a capture, or it loses |
 | `teloLineNeedsMoved` | true | telo: three in a row wins only when all three stones have moved since placement |
-| `teloBlockadeLoses` | true | telo: a player with no legal move loses; `false` = draw (both wanted; `blockadeLoses` covers the other games) |
+| `teloBlockade` | `lose` | the same for telo. `teloBlockadeLoses true/false` still works |
 | `teloStart` | `empty` | telo: `rows` starts with each side's stones on its own back row (`bbb/3/www w 0 1 -`), no placement; the untouched rows never count as a line |
 | `teloNoCenterOpening` | false | telo: the first stone of the game may not go on b2 (makes telo a draw) |
 | `edgePenalty` | 10 | evaluation: hundredths of a stone per own stone on the board's edge (0 = the v0.3 evaluation) |
@@ -192,8 +192,10 @@ the engine: penalising edge stones (`edge=-10`) gains about 110–130 Elo on Fan
   5 (dimy) stones; at exactly 7 it may capture. During phase 1 the vela side may only
   make non-capturing moves even if a capture exists, and each must leave the attacker a
   capture (D7); a vela side with no such move loses. The attacker plays normal rules.
-* **Blockade default** is "loses"; Heritiana wants both available, so it is an option.
-  In telo it is the separate option `teloBlockadeLoses` (also default "loses"); telo is a draw either way.
+* **Blockade default** is "lose"; Heritiana wants all three outcomes available (lose, draw, or
+  the last mover loses), so `blockade` and `teloBlockade` are options. Telo is a draw under all three.
+  A vela side that has steps but cannot leave a capture loses whatever the blockade rule
+  (`status win <attacker> vela`).
 * **FEN flag `c`** for the telo capture version is the engine's own addition.
 * **No-capture limit** counts plies (100 = 50 moves each). Telo placements reset it.
 * **Repetition** compares stones and side to move. Inside the search any repeat

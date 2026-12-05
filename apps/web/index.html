@@ -113,7 +113,7 @@
           <p class="muted">Rules as settled on 4 December 2026. The vela stone counts are still to be checked.</p>
           <label class="check"><input type="checkbox" name="openingSingleStep" /> First move of each player: one capture step only</label>
           <label>Fanoron-tsivy and Fanoron-dimy: a player who cannot move
-            <select name="blockade"><option value="loses">loses</option><option value="draw">draws</option></select>
+            <select name="blockade"><option value="lose">loses</option><option value="draw">draws (no winner)</option><option value="win">wins (the player who moved last loses)</option></select>
           </label>
           <label class="check"><input type="checkbox" name="repetition" /> Draw when the same position occurs three times</label>
           <label>Draw after this many moves each without a capture (0 = never)
@@ -134,7 +134,7 @@
             <select name="teloStart"><option value="empty">an empty board (stones placed first)</option><option value="rows">the stones on each player's back row</option></select>
           </label>
           <label>Fanoron-telo: a player who cannot move
-            <select name="teloBlockade"><option value="loses">loses</option><option value="draw">draws</option></select>
+            <select name="teloBlockade"><option value="lose">loses</option><option value="draw">draws (no winner)</option><option value="win">wins (the player who moved last loses)</option></select>
           </label>
           <label class="check"><input type="checkbox" name="teloNoCenterOpening" /> Fanoron-telo: the first stone may not go on the centre point (b2)</label>
           <label class="check"><input type="checkbox" name="velaMustLeaveCapture" /> Vela side must always leave the opponent a capture</label>

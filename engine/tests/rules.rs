@@ -4,7 +4,7 @@ use fanorona_engine::game::{Game, Outcome};
 use fanorona_engine::geometry::Variant;
 use fanorona_engine::moves::{find_move, generate, perft, Move, MoveKind};
 use fanorona_engine::position::{Color, Position};
-use fanorona_engine::rules::{ChainRule, Rules};
+use fanorona_engine::rules::{Blockade, ChainRule, Rules};
 
 /// Build a FEN from lists of points.
 fn fen(variant: Variant, white: &str, black: &str, rest: &str) -> String {
@@ -187,7 +187,7 @@ fn vela_no_capture_rule() {
         generate(&after.make(m), &r, &mut w);
         assert!(!w.is_empty() && w[0].kind == MoveKind::Capture);
     }
-    // a vela side that cannot leave a capture has no legal move, so it loses
+    // a vela side that cannot leave a capture loses, whatever the blockade rule says
     let stuck = Position::from_fen(&fen(
         Variant::Sivy,
         "a1",
@@ -195,10 +195,12 @@ fn vela_no_capture_rule() {
         "b 0 20 vB",
     ))
     .unwrap();
-    assert_eq!(
-        Game::new(stuck, r).outcome(),
-        Outcome::Win(Color::White, "blockade")
-    );
+    for blockade in [Blockade::Lose, Blockade::Draw, Blockade::Win] {
+        assert_eq!(
+            Game::new(stuck, Rules { blockade, ..r }).outcome(),
+            Outcome::Win(Color::White, "vela")
+        );
+    }
     let free = Rules {
         vela_must_leave_capture: false,
         ..r
@@ -308,10 +310,18 @@ fn outcomes() {
         Outcome::Win(Color::Black, "blockade")
     );
     let lenient = Rules {
-        blockade_loses: false,
+        blockade: Blockade::Draw,
         ..r
     };
     assert_eq!(Game::new(b, lenient).outcome(), Outcome::Draw("blockade"));
+    let reverse = Rules {
+        blockade: Blockade::Win,
+        ..r
+    };
+    assert_eq!(
+        Game::new(b, reverse).outcome(),
+        Outcome::Win(Color::White, "blockade")
+    );
     // threefold repetition
     let mut g = Game::new(pos("a1", "i5"), r);
     for m in ["a1 8", "i5 2", "a2 2", "i4 8", "a1 8", "i5 2", "a2 2"] {

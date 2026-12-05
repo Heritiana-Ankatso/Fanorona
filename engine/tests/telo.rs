@@ -8,7 +8,7 @@ use fanorona_engine::game::{Game, Outcome};
 use fanorona_engine::geometry::Variant;
 use fanorona_engine::moves::generate;
 use fanorona_engine::position::Position;
-use fanorona_engine::rules::{Rules, TeloRules};
+use fanorona_engine::rules::{Blockade, Rules, TeloRules};
 use fanorona_engine::search::{Limits, Searcher};
 use fanorona_engine::solve::{solve_with, Value};
 
@@ -88,7 +88,7 @@ fn perfect_capture_version() {
 #[test]
 fn perfect_when_a_blocked_player_draws() {
     let r = Rules {
-        telo_blockade_loses: false,
+        telo_blockade: Blockade::Draw,
         ..Rules::default()
     };
     check(r);
@@ -98,12 +98,12 @@ fn perfect_when_a_blocked_player_draws() {
     );
 }
 
-/// A fully blocked player loses or draws, as `telo_blockade_loses` says.
+/// A fully blocked player loses, draws or wins, as `telo_blockade` says.
 #[test]
 fn blockade_outcome_follows_the_option() {
     let loses = Rules::default();
     let draws = Rules {
-        telo_blockade_loses: false,
+        telo_blockade: Blockade::Draw,
         ..Rules::default()
     };
     // Find a reachable blocked position (no legal move, no line on the board).
@@ -136,16 +136,38 @@ fn blockade_outcome_follows_the_option() {
     assert_eq!(Game::new(p, draws).outcome(), Outcome::Draw("blockade"));
     assert_eq!(solve_with(loses).value(&p), Value::Loss(0));
     assert_eq!(solve_with(draws).value(&p), Value::Draw);
+    let wins = Rules {
+        telo_blockade: Blockade::Win,
+        ..Rules::default()
+    };
+    assert_eq!(
+        Game::new(p, wins).outcome(),
+        Outcome::Win(p.stm, "blockade")
+    );
+    assert_eq!(solve_with(wins).value(&p), Value::Win(0));
+}
+
+#[test]
+fn perfect_when_a_blocked_player_wins() {
+    let r = Rules {
+        telo_blockade: Blockade::Win,
+        ..Rules::default()
+    };
+    check(r);
+    assert_eq!(
+        solve_with(r).value(&Position::startpos(Variant::Telo, false)),
+        Value::Draw
+    );
 }
 
 /// Stones start on the back rows (no placement): a draw under either blockade rule,
 /// and the starting rows are not a line.
 #[test]
 fn rows_start() {
-    for blockade_loses in [true, false] {
+    for telo_blockade in [Blockade::Lose, Blockade::Draw, Blockade::Win] {
         let r = Rules {
             telo_rows_start: true,
-            telo_blockade_loses: blockade_loses,
+            telo_blockade,
             ..Rules::default()
         };
         let start = Position::start(Variant::Telo, &r);

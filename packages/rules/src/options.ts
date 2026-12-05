@@ -6,6 +6,9 @@
  */
 export type Variant = 'telo' | 'dimy' | 'tsivy';
 
+/** Outcome for a player who has stones but no legal move. */
+export type BlockadeRule = 'lose' | 'draw' | 'win';
+
 export interface RuleOptions {
   /**
    * D1. Extra restriction on the direction of steps inside a capture chain.
@@ -18,8 +21,11 @@ export interface RuleOptions {
   openingSingleStep: boolean;
   /** D3. If true, a capture chain must continue while it can. Default false (stopping is optional). */
   compulsoryContinuation: boolean;
-  /** D4. A player with stones but no legal move loses (true, default) or the game is drawn (false). Both stay available. */
-  blockadeLoses: boolean;
+  /**
+   * D4. Fanoron-tsivy and -dimy: a player with stones but no legal move 'lose's (default), the game is a 'draw',
+   * or the blocked player 'win's (the player who made the last move loses). All three stay available (Heritiana, 2026-12-05).
+   */
+  blockade: BlockadeRule;
   /** D5. Draw when the same position with the same side to move occurs this many times. 0 = off. Default 3. */
   repetitionDraw: number;
   /** D5. Draw after this many plies in a row without a capture. 0 = off. Default 100 (50 moves each). */
@@ -46,8 +52,8 @@ export interface RuleOptions {
   teloNoCenterOpening: boolean;
   /** Fanoron-telo (three in a row): a line wins only when all three stones have moved since they were placed. Default on (decided 2026-12-04). */
   teloLineNeedsMoved: boolean;
-  /** Fanoron-telo (three in a row): a player who cannot move loses (true, default) or the game is drawn (false). Both stay available (Heritiana, 2026-12-05). */
-  teloBlockadeLoses: boolean;
+  /** Fanoron-telo (three in a row): the same choice for a player who cannot move. Default 'lose'. */
+  teloBlockade: BlockadeRule;
   /**
    * Fanoron-telo (three in a row): 'empty' (default) starts on an empty board and the stones are placed first;
    * 'rows' starts with each side's three stones on its own back row (White a1-b1-c1, Black a3-b3-c3) and
@@ -60,7 +66,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   directionRule: 'no-repeat',
   openingSingleStep: false,
   compulsoryContinuation: false,
-  blockadeLoses: true,
+  blockade: 'lose',
   repetitionDraw: 3,
   noCaptureLimit: 100,
   velaStyle: 'no-capture',
@@ -71,10 +77,17 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   teloVariant: 'row',
   teloNoCenterOpening: false,
   teloLineNeedsMoved: true,
-  teloBlockadeLoses: true,
+  teloBlockade: 'lose',
   teloStart: 'empty',
 });
 
-export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {
-  return { ...DEFAULT_OPTIONS, ...(opts ?? {}) };
+/** Settings saved before 5 December 2026 used booleans: blockadeLoses / teloBlockadeLoses (false = draw). */
+type LegacyOptions = { blockadeLoses?: boolean; teloBlockadeLoses?: boolean };
+
+export function withDefaults(opts?: Partial<RuleOptions> & LegacyOptions): RuleOptions {
+  const { blockadeLoses, teloBlockadeLoses, ...rest } = opts ?? {};
+  const legacy: Partial<RuleOptions> = {};
+  if (blockadeLoses !== undefined) legacy.blockade = blockadeLoses ? 'lose' : 'draw';
+  if (teloBlockadeLoses !== undefined) legacy.teloBlockade = teloBlockadeLoses ? 'lose' : 'draw';
+  return { ...DEFAULT_OPTIONS, ...legacy, ...rest };
 }

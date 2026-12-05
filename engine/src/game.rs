@@ -49,15 +49,18 @@ pub fn position_outcome(pos: &Position, rules: &Rules, legal: &[Move]) -> Outcom
         }
     }
     if legal.is_empty() {
-        let loses = if pos.is_telo_row() {
-            rules.telo_blockade_loses
+        if crate::moves::vela_cannot_leave_capture(pos, rules) {
+            return Outcome::Win(stm.other(), "vela");
+        }
+        let rule = if pos.is_telo_row() {
+            rules.telo_blockade
         } else {
-            rules.blockade_loses
+            rules.blockade
         };
-        return if loses {
-            Outcome::Win(stm.other(), "blockade")
-        } else {
-            Outcome::Draw("blockade")
+        return match rule {
+            crate::rules::Blockade::Lose => Outcome::Win(stm.other(), "blockade"),
+            crate::rules::Blockade::Draw => Outcome::Draw("blockade"),
+            crate::rules::Blockade::Win => Outcome::Win(stm, "blockade"),
         };
     }
     Outcome::Ongoing
