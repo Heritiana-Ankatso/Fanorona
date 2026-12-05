@@ -16,6 +16,8 @@ two players on one device, and change rule options.
 
 ## How to play
 
+New to Fanorona? The **learning guide** takes you from the first rules to strategy for all three games: in the app under **Learn** ([learn.html](https://heritiana-ankatso.github.io/Fanorona/learn.html)), with boards to step through and puzzles to play, or as a page to read: [docs/learn.md](docs/learn.md).
+
 **The board.** Stones sit on the points and move along the lines to a neighbouring empty point.
 Every point has lines up, down, left and right; every other point (the corners, the centre and so on)
 also has diagonal lines. White moves first.

@@ -1,0 +1,93 @@
+/* ------------------------------------------------------------------ Learn page */
+a.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 12px; color: inherit; text-decoration: none;
+}
+a.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+a.button svg { width: 20px; height: 20px; }
+.learn-menu { display: none; }
+
+.learn {
+  display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px;
+  max-width: 1100px; margin: 0 auto; padding: 4px 20px 40px; align-items: start;
+}
+.learn-nav {
+  position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 14px 10px;
+}
+.learn-nav h2 { font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 8px 4px; }
+.learn-nav ol { list-style: none; margin: 0; padding: 0; }
+.learn-nav a {
+  display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; color: inherit; text-decoration: none; font-size: .94rem;
+}
+.learn-nav a:hover { background: var(--surface-2); }
+.learn-nav a[aria-current='page'] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); font-weight: 650; }
+.ln-done { color: var(--select); font-style: normal; font-weight: 700; }
+.ln-progress { margin: 0 8px 4px; font-size: .86rem; color: var(--muted); }
+
+.lesson {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 22px 30px 26px; max-width: 760px; outline: none; line-height: 1.6;
+}
+.lesson header h2 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 6px; }
+.ls-part { margin: 0 0 4px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 650; }
+.lesson p, .lesson li { max-width: 68ch; }
+.lesson li { margin: 4px 0; }
+.lesson code { font: .9em ui-monospace, 'SF Mono', Menlo, Consolas, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; white-space: nowrap; }
+.ls-tip {
+  border-left: 4px solid var(--select); background: color-mix(in srgb, var(--select) 9%, var(--surface)); padding: 10px 14px; border-radius: 0 12px 12px 0; margin: 16px 0;
+}
+.ls-tip b:first-child { color: var(--select); margin-right: 4px; }
+.ls-table { overflow-x: auto; margin: 14px 0; }
+.ls-table table { border-collapse: collapse; font-size: .92rem; min-width: 100%; }
+.ls-table caption { text-align: left; color: var(--muted); font-size: .85rem; padding-bottom: 4px; }
+.ls-table th, .ls-table td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; }
+.ls-table th { background: var(--surface-2); font-weight: 650; }
+.ls-pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.ls-pager a { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.25; }
+.ls-pager a.primary { align-items: flex-end; text-align: right; }
+.ls-pager small { font-size: .74rem; opacity: .8; font-weight: 500; }
+
+/* Boards */
+.ldiagram, .lpuzzle { margin: 18px 0; }
+.lboard { display: block; width: 100%; height: auto; margin: 0 auto; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.lboard[data-variant='telo'] { max-width: 300px; }
+.lboard[data-variant='dimy'] { max-width: 400px; }
+.lboard[data-variant='tsivy'] { max-width: 640px; }
+.lboard:focus-visible { outline: 3px solid var(--select); outline-offset: 3px; border-radius: 18px; }
+.lmark { fill: none; stroke: var(--select); stroke-width: 5; stroke-dasharray: 9 6; }
+.ldiagram figcaption { text-align: center; color: var(--muted); font-size: .92rem; margin-top: 6px; }
+.lnav { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; }
+.lnav button.icon { font-size: 1rem; }
+.lcount { min-width: 96px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lnote { text-align: center; min-height: 1.6em; margin: 4px auto; }
+.lmoves { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 8px 0 0; justify-content: center; }
+.lmv { min-height: 32px; padding: 3px 8px; border-radius: 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.lmv.on { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); border-color: var(--accent); font-weight: 700; }
+
+.lpuzzle { border: 2px solid var(--line); border-radius: var(--radius); padding: 14px 14px 16px; background: var(--surface-2); }
+.lpuzzle.solved { border-color: var(--select); }
+.lpuzzle.wrong { border-color: var(--cap-a); }
+.lp-head { display: flex; align-items: center; gap: 10px; }
+.lp-badge { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 10px; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.lpuzzle.was-solved .lp-badge::after { content: ' ✓'; }
+.lp-side { font-weight: 650; display: inline-flex; align-items: center; gap: 6px; }
+.lp-side::before { content: ''; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+.lp-side.w::before { background: radial-gradient(circle at 38% 32%, var(--stone-w1), var(--stone-w3)); }
+.lp-side.b::before { background: radial-gradient(circle at 38% 30%, var(--stone-b1), var(--stone-b3)); }
+.lp-prompt { margin: 6px 0 8px; font-weight: 600; }
+.lpuzzle .lboard { cursor: pointer; }
+.lp-status { min-height: 1.5em; margin: 8px 0 4px; text-align: center; }
+.lpuzzle.solved .lp-status b { color: var(--select); }
+.lp-actions, .lpuzzle .choose { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.lpuzzle .choose .cap-a { border: 2px solid var(--cap-a); color: var(--cap-a); }
+.lpuzzle .choose .cap-w { border: 2px dashed var(--cap-w); color: var(--cap-w); }
+
+@media (max-width: 860px) {
+  .learn { grid-template-columns: minmax(0, 1fr); padding: 0 10px 28px; }
+  .learn-menu { display: inline-flex; }
+  .learn-nav { display: none; position: static; max-height: none; }
+  .nav-open .learn-nav { display: block; }
+  .lesson { padding: 18px 16px 22px; }
+  .lesson header h2 { font-size: 1.4rem; }
+}
