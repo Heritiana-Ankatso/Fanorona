@@ -51,3 +51,19 @@ pub extern "C" fn fep_command(ptr: *const u8, len: usize) -> *const u8 {
 pub extern "C" fn fep_output_len() -> usize {
     unsafe { OUTPUT.len() }
 }
+
+/// Load endgame tables from a bundle (`fanorona-engine study tb-bundle`) written at the
+/// pointer `fep_alloc` returned. Returns the largest stone count loaded, or 0 on error.
+#[no_mangle]
+#[allow(static_mut_refs)]
+pub extern "C" fn tb_load(ptr: *const u8, len: usize) -> u32 {
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    match crate::egtb::Tablebase::from_bundle(bytes) {
+        Ok(t) => {
+            let n = t.max_stones as u32;
+            engine().searcher.add_tables(t);
+            n
+        }
+        Err(_) => 0,
+    }
+}

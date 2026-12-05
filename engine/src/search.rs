@@ -10,6 +10,8 @@ use crate::rules::Rules;
 
 pub const WIN: i32 = 100_000;
 pub const INF: i32 = 1_000_000;
+/// Score of a table win found past the horizon (not a proven win there).
+const TB_EDGE: i32 = 30 * STONE;
 const MAX_PLY: usize = 128;
 /// Extra plies searched past the horizon while the side to move must capture.
 const CAPTURE_EXTENSION: i32 = 4;
@@ -110,6 +112,20 @@ pub struct Searcher {
     )>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
+    /// Endgame tables (dimy, Sivy), built or loaded on first use, keyed by variant and rules.
+    egtb: Vec<std::sync::Arc<crate::egtb::Tablebase>>,
+    /// Tables of the game being searched, probed at every node.
+    cur_tb: Option<std::sync::Arc<crate::egtb::Tablebase>>,
+    /// Folder holding prebuilt tables (`study tb-build`); empty = build small ones in memory.
+    pub tb_path: String,
+    /// Largest tables to build in memory when no files are found: dimy, Sivy.
+    pub tb_stones: [usize; 2],
+    /// Exact play in Fanoron-dimy at levels 7 and up (proof search on top of the tables).
+    pub exact: bool,
+    /// Proof-search cache kept between moves.
+    exact_cache: crate::egtb::Cache,
+    /// Verdicts of the last exact analysis at the root (for `info` and the `exact` command).
+    pub last_exact: Vec<crate::egtb::MoveVerdict>,
 }
 
 impl Searcher {
@@ -131,6 +147,18 @@ impl Searcher {
             killers: vec![[0; 2]; MAX_PLY + 2],
             telo_tables: Vec::new(),
             history: vec![0; 64 * 64],
+            egtb: Vec::new(),
+            cur_tb: None,
+            tb_path: String::new(),
+            // In-memory build on first use: native about 3 s (dimy 6) / 2 s (Sivy 4) on one core.
+            tb_stones: if cfg!(target_arch = "wasm32") {
+                [5, 3]
+            } else {
+                [6, 4]
+            },
+            exact: true,
+            last_exact: Vec::new(),
+            exact_cache: crate::egtb::Cache::default(),
         };
         s.resize(hash_mb);
         s
@@ -142,6 +170,7 @@ impl Searcher {
         self.tt = vec![TtEntry::default(); n.max(1024)];
     }
     pub fn clear(&mut self) {
+        // The proof cache holds proven facts about positions: it stays valid across games.
         self.tt.iter_mut().for_each(|e| *e = TtEntry::default());
     }
     pub fn seed(&mut self, s: u64) {
@@ -189,7 +218,7 @@ impl Searcher {
         limits: Limits,
         mut on_info: impl FnMut(&SearchInfo),
     ) -> SearchResult {
-        let start = now_ms();
+        let mut start = now_ms();
         let lv = level(limits.level.unwrap_or(10));
         let max_depth = limits
             .depth
@@ -279,6 +308,71 @@ impl Searcher {
             };
         }
 
+        // Tables cost a few seconds to build on first use: only the strong levels use them.
+        self.cur_tb = if limits.level.unwrap_or(10) >= 7 {
+            self.tables_for(root.variant)
+        } else {
+            None
+        };
+        self.last_exact.clear();
+        if root.variant == crate::geometry::Variant::Dimy
+            && self.exact
+            && limits.level.unwrap_or(10) >= 7
+            && limits.depth.is_none()
+            && limits.nodes.is_none()
+            && self.tb_usable(&root)
+        {
+            if let Some(tb) = self.cur_tb.clone() {
+                let mut solver =
+                    crate::egtb::Solver::new(&tb, crate::egtb::SolverConfig::default())
+                        .with_cache(std::mem::take(&mut self.exact_cache));
+                let budget = movetime.unwrap_or(2000) as f64 * 0.5;
+                solver.deadline = start + budget;
+                let verdicts = solver.analyse(&root, 200);
+                self.exact_cache = solver.into_cache();
+                let (win, keep) = crate::egtb::choose(&verdicts);
+                self.last_exact = verdicts;
+                if let Some(m) = win {
+                    let d = self
+                        .last_exact
+                        .iter()
+                        .find(|v| v.mv == m)
+                        .map(|v| v.depth)
+                        .unwrap_or(1);
+                    let score = WIN - d.min(MAX_PLY as u32 - 1) as i32;
+                    on_info(&SearchInfo {
+                        depth: d as i32,
+                        score,
+                        nodes: 0,
+                        time_ms: (now_ms() - start) as u64,
+                        pv: vec![m],
+                    });
+                    return SearchResult {
+                        best: Some(m),
+                        score,
+                        depth: d as i32,
+                        nodes: 0,
+                    };
+                }
+                if !keep.is_empty() && keep.len() < moves.len() {
+                    moves.retain(|m| keep.contains(m)); // drop the moves proven to lose
+                }
+                if moves.len() == 1 {
+                    return SearchResult {
+                        best: Some(moves[0]),
+                        score: 0,
+                        depth: 0,
+                        nodes: 0,
+                    };
+                }
+                // The normal search ranks the moves left with the rest of the time.
+                start = now_ms();
+                if let Some(t) = movetime {
+                    self.deadline = start + t as f64 * 0.5;
+                }
+            }
+        }
+
         let noise = limits
             .noise
             .unwrap_or(if limits.depth.is_none() { lv.noise } else { 0 });
@@ -334,6 +428,78 @@ impl Searcher {
             depth: done_depth,
             nodes: self.nodes,
         }
+    }
+
+    /// Can the endgame tables / proof search judge this position? (no vela restriction,
+    /// no single-step opening move, chain rules the tables model)
+    fn tb_usable(&self, pos: &Position) -> bool {
+        pos.variant != crate::geometry::Variant::Telo
+            && pos.vela_phase1(&self.rules).is_none()
+            && !(pos.opening_single_step && pos.fullmove == 1)
+            && crate::egtb::TbRules::of(&self.rules).is_some()
+    }
+
+    /// The endgame tables for `v` under the current rules: loaded from `tb_path`, or built
+    /// in memory up to `tb_stones` stones on first use.
+    pub fn tables_for(
+        &mut self,
+        v: crate::geometry::Variant,
+    ) -> Option<std::sync::Arc<crate::egtb::Tablebase>> {
+        use crate::egtb::{Tablebase, TbRules};
+        let stones = match v {
+            crate::geometry::Variant::Dimy => self.tb_stones[0],
+            crate::geometry::Variant::Sivy => self.tb_stones[1],
+            crate::geometry::Variant::Telo => return None,
+        };
+        let rules = TbRules::of(&self.rules)?;
+        if let Some(t) = self
+            .egtb
+            .iter()
+            .find(|t| t.variant == v && t.rules == rules)
+        {
+            return Some(t.clone());
+        }
+        let mut tb = None;
+        if !self.tb_path.is_empty() {
+            if let Ok(t) = Tablebase::load(v, &self.tb_path, rules, 24) {
+                if t.max_stones >= 2 {
+                    tb = Some(t);
+                }
+            }
+        }
+        if tb.is_none() && stones >= 2 {
+            tb = Some(Tablebase::build_here(v, stones, rules));
+        }
+        let t = std::sync::Arc::new(tb?);
+        self.egtb.push(t.clone());
+        Some(t)
+    }
+
+    /// Add tables loaded from elsewhere (for example a bundle fetched by the app).
+    pub fn add_tables(&mut self, t: crate::egtb::Tablebase) {
+        self.egtb.retain(|x| {
+            !(x.variant == t.variant && x.rules == t.rules && x.max_stones <= t.max_stones)
+        });
+        self.egtb.push(std::sync::Arc::new(t));
+    }
+
+    /// Exact verdict on every move of `game`'s position (dimy or Sivy), within `ms` milliseconds.
+    pub fn exact_analysis(
+        &mut self,
+        game: &Game,
+        ms: u64,
+    ) -> Option<Vec<crate::egtb::MoveVerdict>> {
+        self.rules = game.rules;
+        if !self.tb_usable(&game.pos) {
+            return None;
+        }
+        let tb = self.tables_for(game.pos.variant)?;
+        let mut solver = crate::egtb::Solver::new(&tb, crate::egtb::SolverConfig::default())
+            .with_cache(std::mem::take(&mut self.exact_cache));
+        solver.deadline = now_ms() + ms as f64;
+        let v = solver.analyse(&game.pos, 200);
+        self.exact_cache = solver.into_cache();
+        Some(v)
     }
 
     /// Best move by the solved table: quickest win, else a draw, else the slowest loss.
@@ -579,6 +745,31 @@ impl Searcher {
         }
         if self.rep_count > 0 && pos.halfmove >= 2 && self.is_repetition(pos.hash, pos.halfmove) {
             return 0;
+        }
+        if let Some(tb) = &self.cur_tb {
+            if (pos.occupied().count_ones() as usize) <= tb.max_stones
+                && pos.vela_phase1(&rules).is_none()
+                && !(pos.opening_single_step && pos.fullmove == 1)
+            {
+                if let Some(v) = tb.probe(pos.us(), pos.them()) {
+                    let d = (v.abs() - 1) as i32;
+                    let fits = rules.no_capture_limit == 0
+                        || (pos.halfmove as i32 + d) < rules.no_capture_limit as i32;
+                    if v == 0 {
+                        return 0;
+                    }
+                    if fits && depth > 0 {
+                        return if v > 0 {
+                            WIN - ply as i32 - d
+                        } else {
+                            -WIN + ply as i32 + d
+                        };
+                    }
+                    // Past the horizon the search looks at only some captures, so a table
+                    // result reached there is not a proof: score it as a big edge instead.
+                    return if v > 0 { TB_EDGE - d } else { -TB_EDGE + d };
+                }
+            }
         }
         if ply >= MAX_PLY {
             return evaluate_with(pos, &self.eval);

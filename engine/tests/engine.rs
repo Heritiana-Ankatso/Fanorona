@@ -112,3 +112,41 @@ fn options_change_rules() {
     );
     assert!(o.contains("fen BBB/B1W/WWW w 0 1 c"), "{o}");
 }
+
+#[test]
+fn exact_dimy_finds_the_only_win_and_avoids_proven_losses() {
+    // 1. b2-c3A c5-d4A-e5W 2. b3-c3A-d4A-d3W, Black to move (13 stones). Checked by a
+    // plain full-width search with 9-stone tables: a3-b2A-b3W wins, c4-c3A-b2A-b3W loses.
+    let mut e = Engine::new();
+    let o = run(
+        &mut e,
+        "position startpos dimy moves b2-c3A c5-d4A-e5W b3-c3A-d4A-d3W\nexact movetime 60000",
+    );
+    let value = |path: &str| {
+        o.lines()
+            .find(|l| l.contains(&format!("path {path}\t")))
+            .and_then(|l| l.rsplit(' ').next())
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(value("a3-b2A-b3W"), "win", "{o}");
+    assert_eq!(value("c4-c3A-b2A-b3W"), "loss", "{o}");
+    assert!(o.contains("exact win"), "{o}");
+    // Level 10 plays a proven win, not the tempting losing capture.
+    let o = run(&mut e, "go level 10");
+    let mv = best(&o);
+    let verdict = run(&mut e, "exact movetime 60000");
+    assert!(
+        verdict
+            .lines()
+            .any(|l| l.starts_with(&format!("move {mv}\t")) && l.ends_with("value win")),
+        "{mv}\n{verdict}"
+    );
+}
+
+#[test]
+fn exact_needs_dimy_or_sivy() {
+    let mut e = Engine::new();
+    let o = run(&mut e, "position startpos telo\nexact");
+    assert!(o.contains("error exact needs"));
+}

@@ -4,3 +4,6 @@ dist
 # Signing keys never go in the repository
 *.jks
 *.keystore
+
+# Endgame tables for the app: built by CI (npm run tables), too big for the repository
+apps/web/public/tables/

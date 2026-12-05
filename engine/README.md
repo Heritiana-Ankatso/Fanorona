@@ -10,7 +10,7 @@ Rules follow the project's rules specification, with Heritiana's decisions of
 Written in Rust with no dependencies.
 
 ```sh
-cargo test --release                 # 31 tests
+cargo test --release                 # all tests
 cargo build --release                # target/release/fanorona-engine
 ./wasm/build.sh                      # wasm/fanorona_engine.wasm (needs the wasm32-unknown-unknown target)
 node wasm/smoke-test.mjs             # checks the WASM build
@@ -106,7 +106,7 @@ const engine = await FanoronaEngine.load(new URL('./fanorona_engine.wasm', impor
 const move = engine.chooseMove('BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -', 5); // "b2 9A"
 ```
 
-The module is 136 KB, imports only `env.now_ms`, and exports `fep_alloc`,
+The module is about 235 KB, imports only `env.now_ms`, and exports `fep_alloc`,
 `fep_command`, `fep_output_len`. A search blocks for up to the level's time budget,
 so run it in a Web Worker. The same commands work as with the binary.
 
@@ -150,6 +150,35 @@ moves lose, three of them by force). Black and later moves are searched. About 1
 retrograde solution (computed in about 0.3 s natively on first use), so it never spoils a won
 or drawn position. `cargo test --test telo` checks this over every reachable position.
 Levels 1–5 still search with noise, so beginners can beat it.
+
+## Exact play: endgame tables and proof search (dimy, Sivy)
+
+`src/egtb.rs` builds endgame tables by retrograde analysis for Fanoron-dimy and
+Fanoron-tsivy (win/draw/loss and distance in plies for every position up to N stones), and
+runs a proof search on top of them that answers "can the side to move win?" and "can it
+avoid losing?". With 7-stone tables it proves in about a second that **dimy is a draw and
+b2-c3A is the only first move that does not lose**. Measurements: [../study/results/dimy-exact.md](../study/results/dimy-exact.md).
+
+- **Levels 7–10** probe the tables inside the normal search (dimy and Sivy). In dimy they
+  also run the proof search first (half the move time): they play the quickest proven win,
+  never a move proven to lose, and let the normal search choose among the rest (`exactDimy`).
+- **Tables**: built in memory on first use (`dimyTablebaseStones` 6, `sivyTablebaseStones` 4;
+  5 and 3 in WebAssembly), or loaded from `TablebasePath` (a folder of `.tb` files or one
+  bundle file). In WebAssembly, `engine.loadTables(bytes)` loads a bundle.
+- **`exact [movetime MS]`** lists every legal move with `value win|draw|loss|unknown`, then
+  `exact <value of the position>`.
+- The tables model the default chain rules (`directionRule no-repeat`, chains may stop early)
+  and any `blockade` rule; they are not used during the vela restriction or a single-step
+  first move. Repetition counts as a draw; a table win is only trusted if it ends within the
+  `noCaptureLimit`.
+
+```sh
+fanorona-engine study tb-build dimy 9 tables/          # 1.6 billion positions, 13 min on 4 cores
+fanorona-engine study tb-bundle dimy tables/ 6 dimy-6.ftb   # one file for the app
+fanorona-engine study tb-solve dimy tables/ 7 10            # every first move, 10 s budget
+fanorona-engine study tb-verify dimy tables/ 9 4 300        # proof search vs. bigger tables
+fanorona-engine study tb-measure dimy tables/ 6 games.tsv:300 1000000 full no-sym no-tt
+```
 
 ## Measuring changes
 

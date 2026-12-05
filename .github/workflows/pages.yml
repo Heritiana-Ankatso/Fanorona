@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Fanoron-dimy endgame tables (6 stones, about 5 MB) for the computer player.
+      - run: npm run tables -w apps/web
       - run: npm run build
       - uses: actions/configure-pages@v5
         with:

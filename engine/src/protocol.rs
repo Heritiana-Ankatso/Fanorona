@@ -110,6 +110,7 @@ impl Engine {
             "position" => self.position(args),
             "play" => self.play(args, out),
             "go" => self.go(args, out),
+            "exact" => self.exact(args, out),
             "legal" => {
                 self.legal(out);
                 Ok(())
@@ -249,6 +250,26 @@ impl Engine {
                 crate::eval::EDGE_PENALTY
             ),
             "option name ownBook type check default true".to_string(),
+            format!(
+                "option name TablebasePath type string default {}",
+                if self.searcher.tb_path.is_empty() {
+                    "<empty>"
+                } else {
+                    &self.searcher.tb_path
+                }
+            ),
+            format!(
+                "option name dimyTablebaseStones type spin default {} min 0 max 12",
+                self.searcher.tb_stones[0]
+            ),
+            format!(
+                "option name sivyTablebaseStones type spin default {} min 0 max 8",
+                self.searcher.tb_stones[1]
+            ),
+            format!(
+                "option name exactDimy type check default {}",
+                self.searcher.exact
+            ),
         ] {
             out.push_str(&line);
             out.push('\n');
@@ -320,6 +341,10 @@ impl Engine {
             }
             "edgepenalty" => self.searcher.eval.edge = -(num()?.min(100) as i32),
             "ownbook" => self.searcher.own_book = bool_opt(&value)?,
+            "tablebasepath" => self.searcher.tb_path = value.clone(),
+            "dimytablebasestones" => self.searcher.tb_stones[0] = num()?.min(12) as usize,
+            "sivytablebasestones" => self.searcher.tb_stones[1] = num()?.min(8) as usize,
+            "exactdimy" => self.searcher.exact = bool_opt(&value)?,
             "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
             "telonocenteropening" => self.rules.telo_no_center_opening = bool_opt(&value)?,
             "velamustleavecapture" => self.rules.vela_must_leave_capture = bool_opt(&value)?,
@@ -400,6 +425,55 @@ impl Engine {
         Ok(())
     }
 
+    /// exact [movetime MS]: proven value of every legal move (dimy and Sivy).
+    fn exact(&mut self, args: &[&str], out: &mut String) -> Result<(), String> {
+        let ms = match args {
+            ["movetime", v] => v.parse::<u64>().map_err(|_| "movetime needs a number")?,
+            [] => 2000,
+            _ => return Err("usage: exact [movetime MS]".into()),
+        };
+        let g = self.game.pos.variant.geometry();
+        let game = self.game.clone();
+        let Some(v) = self.searcher.exact_analysis(&game, ms) else {
+            return Err(
+                "exact needs dimy or Sivy, standard chain rules and no vela restriction".into(),
+            );
+        };
+        let mut best = 0; // 0 unknown, 1 loss, 2 draw, 3 win: best proven, if all proven
+        let mut all = true;
+        for x in &v {
+            let word = x.value.map(|w| w.name()).unwrap_or("unknown");
+            out.push_str(&format!(
+                "move {}\tpath {}\tvalue {}\n",
+                x.mv.stored(g),
+                x.mv.path(g),
+                word
+            ));
+            let r = match x.value {
+                Some(crate::egtb::Wdl::Win) => 3,
+                Some(crate::egtb::Wdl::Draw) => 2,
+                Some(crate::egtb::Wdl::Loss) => 1,
+                None => {
+                    all = false;
+                    0
+                }
+            };
+            best = best.max(r);
+        }
+        // The position is decided once a win is proven, or once every move is proven.
+        let word = if best == 3 {
+            "win"
+        } else if all && best == 2 {
+            "draw"
+        } else if all && best == 1 {
+            "loss"
+        } else {
+            "unknown"
+        };
+        out.push_str(&format!("exact {word}\n"));
+        Ok(())
+    }
+
     fn go(&mut self, args: &[&str], out: &mut String) -> Result<(), String> {
         let mut lim = Limits {
             level: Some(self.level),
@@ -467,13 +541,17 @@ FEP commands (one per line; responses end with the line shown in brackets):
                                     teloNoCenterOpening, teloLineNeedsMoved,
                                     teloBlockade, teloStart,
                                     teloRepetitionDraw, teloMoveLimit,
-                                    edgePenalty, ownBook
+                                    edgePenalty, ownBook, TablebasePath,
+                                    dimyTablebaseStones, sivyTablebaseStones,
+                                    exactDimy (true)
   newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]
   position fen <fen> [moves ...]
   play <move> [...]                 add moves to the current game [status ...]
   go [level L] [depth D] [movetime MS] [nodes N]   [bestmove <move> | bestmove none]
   legal                             legal moves, both notations [legal <n>, then n lines]
+  exact [movetime MS]               proven win/draw/loss/unknown of every move (dimy, Sivy)
+                                    [n lines 'move .. path .. value ..', then exact <value>]
   convert <move>                    both notations of a legal move
   status                            ongoing | win <colour> <reason> | draw <reason>
   fen | d                           current position
