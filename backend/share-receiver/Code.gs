@@ -1,8 +1,9 @@
 /**
  * Fanorona study: receiver for games that players chose to share anonymously.
  *
- * Bound to a private Google Sheet (Extensions → Apps Script), deployed as a web app
- * ("Execute as: Me", "Who has access: Anyone"). The app POSTs one game at a time:
+ * Paste into a new Apps Script project (https://script.new), run setup() once (it creates
+ * the private Sheet "Fanorona study: shared games" in your Drive), then deploy as a web app
+ * ("Execute as: Me", "Who has access: Anyone"). Also works bound to an existing Sheet. The app POSTs one game at a time:
  *   {"v":1,"app":"0.4.0","options":{...changed rule options...},"record":"[Variant \"dimy\"]\n..."}
  * Each accepted game becomes one row of the "games" sheet. Nobody can read the sheet
  * through the web app: it only appends. Apps Script does not see the sender's IP address.
@@ -70,8 +71,30 @@ function reply(status) {
   return ContentService.createTextOutput(JSON.stringify({ status: status })).setMimeType(ContentService.MimeType.JSON);
 }
 
-function sheet() {
+/**
+ * The spreadsheet: the one the script is bound to, or (standalone script) one it creates
+ * in the owner's Drive on first use and remembers.
+ */
+function spreadsheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('SHEET_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  ss = SpreadsheetApp.create('Fanorona study: shared games');
+  props.setProperty('SHEET_ID', ss.getId());
+  return ss;
+}
+
+/** Run once from the editor (Run → setup): creates the sheet and asks for access. */
+function setup() {
+  var ss = spreadsheet();
+  sheet();
+  Logger.log('Games will be saved in: ' + ss.getUrl());
+}
+
+function sheet() {
+  var ss = spreadsheet();
   var sh = ss.getSheetByName(SHEET);
   if (!sh) {
     sh = ss.insertSheet(SHEET);

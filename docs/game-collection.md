@@ -60,10 +60,11 @@ Not sent: names, the exact date or time, comments, any account or device id.
 
 ### Setting up the receiver (once)
 
-1. In Google Drive, create a Google Sheet, for example *Fanorona study: shared games*. Keep it private.
-2. In the Sheet: Extensions → Apps Script. Replace the code with `backend/share-receiver/Code.gs`. Save.
-3. Deploy → New deployment → type *Web app*; Execute as *Me*; Who has access *Anyone*. Deploy, and allow
-   the access it asks for (to this spreadsheet only).
+1. Open <https://script.new> (signed in to the project's Google account). Replace the code with
+   `backend/share-receiver/Code.gs` and save.
+2. Choose the function `setup` and click **Run**; allow the access it asks for. It creates the private
+   Sheet *Fanorona study: shared games* in your Drive and prints its link.
+3. **Deploy → New deployment → Web app**; Execute as *Me*; Who has access *Anyone*. Deploy.
 4. Copy the web app URL (`https://script.google.com/macros/s/.../exec`) into `SHARE_URL` in
    `apps/web/src/share.ts`, and release the app.
 
