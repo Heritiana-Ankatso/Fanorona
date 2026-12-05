@@ -13,7 +13,7 @@ The findings are in [FINDINGS.md](FINDINGS.md).
 | `pst.py` | Fits point values (a piece-square table) from self-play samples, for `evalmatch` |
 | `telo/` | The complete Fanoron-telo database (`telo.txt`, every position with its exact result) and `explorer.html` to browse it |
 | `results/` | Reports: self-play runs, tablebases, Fanoron-telo, evaluation matches, deep first-move searches |
-| `games/` | Game databases (one game per line: id, result, how it ended, plies, moves in point path) |
+| `games/` | The strongest games (depth 4), one per line: id, result, how it ended, plies, moves in point path. All games (2.4 million from the cloud runs, plus the laptop runs) are kept outside the repository (compressed with xz) and are planned for a GitHub release `selfplay-data`. |
 
 ## Reproducing
 

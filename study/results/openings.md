@@ -1,0 +1,129 @@
+# Opening statistics from 2.4 million self-play games
+
+First move chosen at random; later moves by the engine at fixed depth with a little randomness. Low depths describe weak play: compare with the deep searches in FINDINGS.md.
+
+## Fanoron-dimy
+
+### Depth 1 (1,000,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| b2-c3A | 200,257 | 39.5% | 17.6% | 42.9% | 0.483 |
+| d2-c3A | 200,053 | 40.4% | 9.7% | 49.9% | 0.452 |
+| b3-c3W | 199,254 | 12.5% | 4.6% | 82.9% | 0.148 |
+| c2-c3A | 200,774 | 1.8% | 3.4% | 94.9% | 0.035 |
+| b3-c3A | 199,662 | 2.4% | 1.6% | 96.0% | 0.032 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| b2-c3A | c5-d4A | 0.356 | d3-d4W-e5W | 0.713 |
+| d2-c3A | b5-b4A | 0.452 | b5-b4A | 0.452 |
+| b3-c3W | a4-a3A-b3A | 0.000 | a4-a3A | 0.292 |
+| c2-c3A | d4-c5W-c4A | 0.035 | d4-c5W-c4A | 0.035 |
+| b3-c3A | d4-d3A | 0.004 | b4-b3A | 0.090 |
+
+### Depth 2 (200,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| b2-c3A | 40,016 | 57.5% | 1.3% | 41.2% | 0.582 |
+| b3-c3W | 40,084 | 48.1% | 0.8% | 51.1% | 0.485 |
+| b3-c3A | 40,024 | 37.4% | 1.2% | 61.4% | 0.380 |
+| d2-c3A | 39,813 | 12.5% | 0.3% | 87.2% | 0.126 |
+| c2-c3A | 40,063 | 4.2% | 0.1% | 95.7% | 0.042 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| b2-c3A | c5-d4A | 0.202 | d3-d4W | 0.811 |
+| b3-c3W | a4-a3A-b3A | 0.485 | a4-a3A-b3A | 0.485 |
+| b3-c3A | d4-d3A | 0.380 | d4-d3A | 0.380 |
+| d2-c3A | b5-b4A-a5W | 0.126 | b5-b4A-a5W | 0.126 |
+| c2-c3A | d4-c5W-c4A | 0.042 | d4-c5W-c4A | 0.042 |
+
+### Depth 4 (20,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| b2-c3A | 3,970 | 86.8% | 2.0% | 11.2% | 0.878 |
+| b3-c3A | 4,013 | 7.6% | 0.6% | 91.8% | 0.079 |
+| d2-c3A | 4,069 | 4.1% | 0.5% | 95.4% | 0.043 |
+| c2-c3A | 3,939 | 3.6% | 0.4% | 96.0% | 0.038 |
+| b3-c3W | 4,009 | 0.0% | 0.0% | 100.0% | 0.000 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| b2-c3A | c5-d4A | 0.437 | e4-e5W | 0.973 |
+| b3-c3A | b4-b3A | 0.079 | b4-b3A | 0.079 |
+| d2-c3A | b5-b4A-a5W | 0.001 | b5-b4A | 0.088 |
+| c2-c3A | d4-c5W-c4A | 0.038 | d4-c5W-c4A | 0.038 |
+| b3-c3W | b4-b3A | 0.000 | b4-b3A | 0.000 |
+
+
+## Sivy
+
+### Depth 1 (1,000,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| d2-e3A | 200,396 | 59.1% | 20.8% | 20.1% | 0.695 |
+| d3-e3A | 200,501 | 42.9% | 28.8% | 28.3% | 0.573 |
+| e2-e3A | 200,068 | 46.1% | 22.0% | 31.8% | 0.572 |
+| f2-e3A | 199,435 | 16.2% | 18.2% | 65.6% | 0.253 |
+| d3-e3W | 199,600 | 11.5% | 14.3% | 74.1% | 0.187 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| d2-e3A | c3-d2A | 0.483 | f3-f4W-g5W | 0.865 |
+| d3-e3A | f4-f3A | 0.573 | f4-f3A | 0.573 |
+| e2-e3A | f4-e5W-e4A | 0.572 | f4-e5W-e4A | 0.572 |
+| f2-e3A | c3-d4W-c5W | 0.253 | c3-d4W-c5W | 0.253 |
+| d3-e3W | d4-c3A-d3A | 0.187 | d4-c3A-d3A | 0.187 |
+
+### Depth 2 (200,000 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| d2-e3A | 40,130 | 54.0% | 2.8% | 43.2% | 0.554 |
+| d3-e3A | 39,873 | 47.6% | 6.3% | 46.0% | 0.508 |
+| f2-e3A | 40,055 | 40.1% | 4.2% | 55.7% | 0.422 |
+| d3-e3W | 39,937 | 38.4% | 5.2% | 56.4% | 0.410 |
+| e2-e3A | 40,005 | 26.1% | 2.3% | 71.6% | 0.272 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| d2-e3A | g4-g5W-f4A | 0.114 | f3-f4W | 0.867 |
+| d3-e3A | c3-d3A | 0.498 | f4-f3A | 0.523 |
+| f2-e3A | d5-d4A | 0.076 | d5-d4A-c5W | 0.769 |
+| d3-e3W | d4-c3A-d3A | 0.410 | d4-c3A-d3A | 0.410 |
+| e2-e3A | f4-e5W | 0.272 | f4-e5W | 0.272 |
+
+### Depth 4 (18,721 games)
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| d3-e3A | 3,696 | 77.5% | 7.7% | 14.8% | 0.814 |
+| f2-e3A | 3,774 | 57.2% | 17.5% | 25.3% | 0.659 |
+| d2-e3A | 3,794 | 10.2% | 78.9% | 10.9% | 0.497 |
+| d3-e3W | 3,752 | 6.6% | 54.7% | 38.6% | 0.340 |
+| e2-e3A | 3,705 | 10.1% | 34.1% | 55.8% | 0.271 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| d3-e3A | f4-f3A | 0.178 | d4-d3A | 0.870 |
+| f2-e3A | d5-d4A | 0.611 | c3-d4W-c5W | 0.747 |
+| d2-e3A | e5-f4A-g5W | 0.470 | f3-f4W-g5W | 0.915 |
+| d3-e3W | d4-d3A-c3W | 0.340 | d4-d3A-c3W | 0.340 |
+| e2-e3A | f4-e5W | 0.271 | f4-e5W | 0.271 |
+
