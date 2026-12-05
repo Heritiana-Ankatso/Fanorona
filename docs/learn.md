@@ -10,7 +10,7 @@ Boards are drawn from White's side: `W` is a white stone, `B` a black stone, `.`
 
 - **Start here**
   - [The three games](#welcome): What Fanorona is and how this guide works.
-  - [Board, Laka and notation](#board): Points, lines, strong points, the Laka, and how moves are written.
+  - [Board, Laka and notation](#board): Points, lines, strong points, Laka be and Laka kely, and how moves are written.
 - **Fanoron-telo**
   - [Rules of Fanoron-telo](#telo-rules): Place three stones, then move them to make three in a row.
   - [Six ways to win](#telo-patterns): Every way a telo game is lost: two threats, three forced exits, and the blockade.
@@ -23,7 +23,7 @@ Boards are drawn from White's side: `W` is a white stone, `B` a black stone, `.`
   - [Fanoron-dimy openings](#dimy-start): Only one first move holds for White.
   - [Fanoron-tsivy openings](#sivy-start): Two balanced first moves.
 - **Strategy**
-  - [Middlegame principles](#middlegame): Edges, strong points and hanging stones.
+  - [Middlegame principles](#middlegame): Edges, Laka kely and hanging stones.
   - [Endings](#endings): One extra stone usually wins.
   - [How to improve](#practice): A practice plan with the app.
 
@@ -89,9 +89,12 @@ Every point is joined to its neighbours across and up and down. Every second poi
    a b c d e
 ```
 
-*White's stone on d2 is on a strong point: it can step in eight directions. Black's stone on b3 is on a weak point: only four.* (Points marked: d2, b3.)
+*White's stone on d2 is on a strong point, a Laka kely: it can step in eight directions. Black's stone on b3 is on a weak point: only four.* (Points marked: d2, b3.)
 
-The centre point is called the **Laka**: `b2` in Fanoron-telo, `c3` in Fanoron-dimy and `e3` in Fanoron-tsivy. In the capturing games it is the only empty point at the start, so the first move is always into the Laka.
+In Fanoron-telo the centre point `b2` is called the **Laka**. Fanoron-dimy and Fanoron-tsivy have two kinds of Laka:
+
+- **Laka be** (the big Laka): the centre of the board, `c3` in Fanoron-dimy and `e3` in Fanoron-tsivy. It is the only empty point at the start, so the first move is always into the Laka be.
+- **Laka kely** (the small Laka): every other strong point. Around it the lines look just like around the Laka be, so a stone there has the same freedom to move and capture locally.
 
 **Names of points.** Files are lettered from the left (a, b, c, ...) and ranks numbered from White's side (1 at the bottom). White plays from the bottom and always moves first.
 
@@ -572,7 +575,7 @@ Answer: **c2-c3W-d4A-e4W**. Withdrawal first keeps c4 on the board as a target f
 
 ### Fanoron-dimy openings
 
-White has five first moves in Fanoron-dimy, all into the Laka. Deep engine searches proved three of them **lose**: Black forces a win after b3-c3W, c2-c3A and d2-c3A. b3-c3A leaves Black three stones ahead. Only **b2-c3A** holds the balance.
+White has five first moves in Fanoron-dimy, all into the Laka be. Deep engine searches proved three of them **lose**: Black forces a win after b3-c3W, c2-c3A and d2-c3A. b3-c3A leaves Black three stones ahead. Only **b2-c3A** holds the balance.
 
 **Your move** (White to play): White's first move in Fanoron-dimy. Which one does not lose?
 
@@ -587,7 +590,7 @@ White has five first moves in Fanoron-dimy, all into the Laka. Deep engine searc
 
 <details><summary>Hint and answer</summary>
 
-Hint: It is a diagonal step into the Laka.
+Hint: It is a diagonal step into the Laka be.
 
 Answer: **b2-c3A**. Right: b2-c3A is the only first move that holds. It also scores best in computer self-play.
 
@@ -635,7 +638,7 @@ Answer: **d3-e3A** or **f2-e3A**. Good: d3-e3A and f2-e3A keep the game balanced
 The strategy study played 2.4 million games between engines and tested each idea in matches: one engine using the idea against one without it. In order of strength:
 
 1. **Keep stones off the edge.** The single most valuable idea found. An engine that avoids edge stones beats the standard engine by about 110 to 130 Elo on the 9 × 5 board and 35 to 45 Elo on 5 × 5. A stone on the edge has fewer directions to move, capture and escape in.
-2. **Hold strong points.** Points with diagonals give a stone eight directions to move and capture. Removing the engine's small bonus for them costs 45 to 60 Elo.
+2. **Hold the Laka kely.** These strong points, with their diagonals, give a stone eight directions to move and capture. Removing the engine's small bonus for them costs 45 to 60 Elo.
 3. **Count hanging stones.** After material, the best predictor of the result is how many of your stones the opponent could capture next move. Before each move, check what you leave hanging, and count what the opponent leaves.
 
 > **Tip.** A quick check before every move: (1) What do I take? (2) What can the opponent take back? (3) Is my stone going to the edge?
@@ -659,8 +662,8 @@ The study solved every Fanoron-dimy position with up to 7 stones and every Fanor
 
 - **One extra stone usually wins** a small ending, more surely on the small board. The old rule of thumb that you need more than three extra stones is wrong.
 - **Having the move is worth a lot.** With 2 v 2 in Fanoron-tsivy, the side to move wins 29% and loses only 9%.
-- **Defend from strong points.** In calm Fanoron-tsivy 3 v 2, the attacker wins 83 to 88% when the defender has no stone on a strong point, but only 56 to 67% when both defending stones stand on strong points.
-- **A lone stone belongs in the middle.** In 1 v 1 Fanoron-tsivy, the side to move wins 64% with its stone on e3 and 16% from a corner.
+- **Defend from the Laka be and the Laka kely.** In calm Fanoron-tsivy 3 v 2, the attacker wins 83 to 88% when the defender has no stone on a strong point, but only 56 to 67% when both defending stones stand on strong points.
+- **A lone stone belongs in the middle.** In 1 v 1 Fanoron-tsivy, the side to move wins 64% with its stone on the Laka be (e3) and 16% from a corner.
 
 <a id="practice"></a>
 

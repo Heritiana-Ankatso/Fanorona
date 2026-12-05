@@ -115,11 +115,15 @@ export const LESSONS: Lesson[] = [
     part: 'Start here',
     game: 'all',
     title: 'Board, Laka and notation',
-    summary: 'Points, lines, strong points, the Laka, and how moves are written.',
+    summary: 'Points, lines, strong points, Laka be and Laka kely, and how moves are written.',
     blocks: [
       p('Every point is joined to its neighbours across and up and down. Every second point also has **diagonal lines**: these are the *strong points*, because a stone there can move in eight directions instead of four. On every board the corners and the centre are strong points.'),
-      { kind: 'diagram', fen: 'B4/5/1B3/3W1/5 w 0 1 -', caption: 'White\'s stone on d2 is on a strong point: it can step in eight directions. Black\'s stone on b3 is on a weak point: only four.', marks: ['d2', 'b3'] },
-      p('The centre point is called the **Laka**: `b2` in Fanoron-telo, `c3` in Fanoron-dimy and `e3` in Fanoron-tsivy. In the capturing games it is the only empty point at the start, so the first move is always into the Laka.'),
+      { kind: 'diagram', fen: 'B4/5/1B3/3W1/5 w 0 1 -', caption: 'White\'s stone on d2 is on a strong point, a Laka kely: it can step in eight directions. Black\'s stone on b3 is on a weak point: only four.', marks: ['d2', 'b3'] },
+      p('In Fanoron-telo the centre point `b2` is called the **Laka**. Fanoron-dimy and Fanoron-tsivy have two kinds of Laka:'),
+      list([
+        '**Laka be** (the big Laka): the centre of the board, `c3` in Fanoron-dimy and `e3` in Fanoron-tsivy. It is the only empty point at the start, so the first move is always into the Laka be.',
+        '**Laka kely** (the small Laka): every other strong point. Around it the lines look just like around the Laka be, so a stone there has the same freedom to move and capture locally.',
+      ]),
       p('**Names of points.** Files are lettered from the left (a, b, c, ...) and ranks numbered from White\'s side (1 at the bottom). White plays from the bottom and always moves first.'),
       p('**Writing moves.** A move is written as the points the stone passes through: `f2-e3`. A capture adds **A** for approach or **W** for withdrawal: `f2-e3A`. A capture chain lists every point: `c1-c2A-d2A`. In Fanoron-telo a placed stone is written with @: `@b2`.'),
       p('**Counting moves.** As in chess, a *move* is one turn by each player: move 15 is White\'s 15th turn and Black\'s reply. `15. b3-a3 c3-b3` means White played b3-a3 and Black answered c3-b3; `15...c3-b3` is Black\'s half of move 15 alone.'),
@@ -276,8 +280,8 @@ export const LESSONS: Lesson[] = [
     title: 'Fanoron-dimy openings',
     summary: 'Only one first move holds for White.',
     blocks: [
-      p('White has five first moves in Fanoron-dimy, all into the Laka. Deep engine searches proved three of them **lose**: Black forces a win after b3-c3W, c2-c3A and d2-c3A. b3-c3A leaves Black three stones ahead. Only **b2-c3A** holds the balance.'),
-      { kind: 'puzzle', id: 'dimy-first', fen: 'BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -', prompt: 'White\'s first move in Fanoron-dimy. Which one does not lose?', accept: ['b2-c3A'], check: { type: 'given' }, success: 'Right: b2-c3A is the only first move that holds. It also scores best in computer self-play.', hint: 'It is a diagonal step into the Laka.' },
+      p('White has five first moves in Fanoron-dimy, all into the Laka be. Deep engine searches proved three of them **lose**: Black forces a win after b3-c3W, c2-c3A and d2-c3A. b3-c3A leaves Black three stones ahead. Only **b2-c3A** holds the balance.'),
+      { kind: 'puzzle', id: 'dimy-first', fen: 'BBBBB/BBBBB/BW1BW/WWWWW/WWWWW w 0 1 -', prompt: 'White\'s first move in Fanoron-dimy. Which one does not lose?', accept: ['b2-c3A'], check: { type: 'given' }, success: 'Right: b2-c3A is the only first move that holds. It also scores best in computer self-play.', hint: 'It is a diagonal step into the Laka be.' },
     ],
   },
   {
@@ -305,12 +309,12 @@ export const LESSONS: Lesson[] = [
     part: 'Strategy',
     game: 'all',
     title: 'Middlegame principles',
-    summary: 'Edges, strong points and hanging stones.',
+    summary: 'Edges, Laka kely and hanging stones.',
     blocks: [
       p('The strategy study played 2.4 million games between engines and tested each idea in matches: one engine using the idea against one without it. In order of strength:'),
       list([
         '**Keep stones off the edge.** The single most valuable idea found. An engine that avoids edge stones beats the standard engine by about 110 to 130 Elo on the 9 × 5 board and 35 to 45 Elo on 5 × 5. A stone on the edge has fewer directions to move, capture and escape in.',
-        '**Hold strong points.** Points with diagonals give a stone eight directions to move and capture. Removing the engine\'s small bonus for them costs 45 to 60 Elo.',
+        '**Hold the Laka kely.** These strong points, with their diagonals, give a stone eight directions to move and capture. Removing the engine\'s small bonus for them costs 45 to 60 Elo.',
         '**Count hanging stones.** After material, the best predictor of the result is how many of your stones the opponent could capture next move. Before each move, check what you leave hanging, and count what the opponent leaves.',
       ], true),
       tip('A quick check before every move: (1) What do I take? (2) What can the opponent take back? (3) Is my stone going to the edge?'),
@@ -335,8 +339,8 @@ export const LESSONS: Lesson[] = [
       list([
         '**One extra stone usually wins** a small ending, more surely on the small board. The old rule of thumb that you need more than three extra stones is wrong.',
         '**Having the move is worth a lot.** With 2 v 2 in Fanoron-tsivy, the side to move wins 29% and loses only 9%.',
-        '**Defend from strong points.** In calm Fanoron-tsivy 3 v 2, the attacker wins 83 to 88% when the defender has no stone on a strong point, but only 56 to 67% when both defending stones stand on strong points.',
-        '**A lone stone belongs in the middle.** In 1 v 1 Fanoron-tsivy, the side to move wins 64% with its stone on e3 and 16% from a corner.',
+        '**Defend from the Laka be and the Laka kely.** In calm Fanoron-tsivy 3 v 2, the attacker wins 83 to 88% when the defender has no stone on a strong point, but only 56 to 67% when both defending stones stand on strong points.',
+        '**A lone stone belongs in the middle.** In 1 v 1 Fanoron-tsivy, the side to move wins 64% with its stone on the Laka be (e3) and 16% from a corner.',
       ]),
     ],
   },
