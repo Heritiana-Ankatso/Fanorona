@@ -33,7 +33,7 @@ also has diagonal lines. White moves first.
 5. **Chains.** After a capture the same stone may keep capturing, but never moving twice in a row in
    the same direction and never returning to a point it already visited in this move. You may stop
    whenever you like (press **End move**, or tap the stone again).
-6. **Winning:** capture all enemy stones. A player who cannot move loses (an option makes it a draw).
+6. **Winning:** capture all enemy stones. A player who cannot move loses (options make it a draw, or a loss for the player who made the last move).
    The game is drawn by agreement, when the same position occurs three times, or after 50 moves each
    without a capture.
 
@@ -45,7 +45,8 @@ always leave the opponent a capture, or loses. The app offers it at the end of a
 turns moving one stone along a line to an empty neighbouring point. Three in a row on any of the eight
 lines wins, but only once all three stones have moved since they were placed: a row made while placing
 does not count. The app marks stones that have not moved yet with a dashed ring. A player who cannot move loses
-(an option makes it a draw; the game is a draw with perfect play either way).
+(options make it a draw, or a win for the blocked player; the game is a draw with perfect play under all three).
+A telo game is drawn when a position occurs three times (an option makes it five, or never) or after 30 moves each.
 
 **Notation.** The app lists moves as point paths: `f2-e3A` is a stone moving from f2 to e3 capturing by
 approach (`W` for withdrawal), `b2-c2A-c3A` a two-step chain, `@b2` a telo placement. Game records

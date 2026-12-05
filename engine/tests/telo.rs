@@ -8,7 +8,7 @@ use fanorona_engine::game::{Game, Outcome};
 use fanorona_engine::geometry::Variant;
 use fanorona_engine::moves::generate;
 use fanorona_engine::position::Position;
-use fanorona_engine::rules::{Rules, TeloRules};
+use fanorona_engine::rules::{Blockade, Rules, TeloRules};
 use fanorona_engine::search::{Limits, Searcher};
 use fanorona_engine::solve::{solve_with, Value};
 
@@ -88,7 +88,7 @@ fn perfect_capture_version() {
 #[test]
 fn perfect_when_a_blocked_player_draws() {
     let r = Rules {
-        telo_blockade_loses: false,
+        telo_blockade: Blockade::Draw,
         ..Rules::default()
     };
     check(r);
@@ -98,12 +98,12 @@ fn perfect_when_a_blocked_player_draws() {
     );
 }
 
-/// A fully blocked player loses or draws, as `telo_blockade_loses` says.
+/// A fully blocked player loses, draws or wins, as `telo_blockade` says.
 #[test]
 fn blockade_outcome_follows_the_option() {
     let loses = Rules::default();
     let draws = Rules {
-        telo_blockade_loses: false,
+        telo_blockade: Blockade::Draw,
         ..Rules::default()
     };
     // Find a reachable blocked position (no legal move, no line on the board).
@@ -136,16 +136,38 @@ fn blockade_outcome_follows_the_option() {
     assert_eq!(Game::new(p, draws).outcome(), Outcome::Draw("blockade"));
     assert_eq!(solve_with(loses).value(&p), Value::Loss(0));
     assert_eq!(solve_with(draws).value(&p), Value::Draw);
+    let wins = Rules {
+        telo_blockade: Blockade::Win,
+        ..Rules::default()
+    };
+    assert_eq!(
+        Game::new(p, wins).outcome(),
+        Outcome::Win(p.stm, "blockade")
+    );
+    assert_eq!(solve_with(wins).value(&p), Value::Win(0));
+}
+
+#[test]
+fn perfect_when_a_blocked_player_wins() {
+    let r = Rules {
+        telo_blockade: Blockade::Win,
+        ..Rules::default()
+    };
+    check(r);
+    assert_eq!(
+        solve_with(r).value(&Position::startpos(Variant::Telo, false)),
+        Value::Draw
+    );
 }
 
 /// Stones start on the back rows (no placement): a draw under either blockade rule,
 /// and the starting rows are not a line.
 #[test]
 fn rows_start() {
-    for blockade_loses in [true, false] {
+    for telo_blockade in [Blockade::Lose, Blockade::Draw, Blockade::Win] {
         let r = Rules {
             telo_rows_start: true,
-            telo_blockade_loses: blockade_loses,
+            telo_blockade,
             ..Rules::default()
         };
         let start = Position::start(Variant::Telo, &r);
@@ -164,4 +186,50 @@ fn rows_start() {
     let start = Position::start(Variant::Telo, &any);
     assert_eq!(Game::new(start, any).outcome(), Outcome::Ongoing);
     assert_eq!(solve_with(any).value(&start), Value::Win(3));
+}
+
+/// Telo has its own repetition setting (threefold by default, fivefold or off) and a move limit.
+#[test]
+fn repetition_and_move_limit() {
+    // Shuffle a corner stone of each side back and forth; returns the outcome and plies played.
+    let cycle = ["a1-a2", "c3-c2", "a2-a1", "c2-c3"];
+    let play = |rules: Rules| {
+        let mut g = Game::new(Position::start(Variant::Telo, &rules), rules);
+        for ply in 0..200 {
+            if g.outcome() != Outcome::Ongoing {
+                return (g.outcome(), ply);
+            }
+            g.play_str(cycle[ply % 4]).unwrap();
+        }
+        (g.outcome(), 200)
+    };
+    let three = Rules {
+        telo_rows_start: true,
+        ..Rules::default()
+    };
+    // After the first two plies the position after ply 2 (a2, c2 moved) recurs every 4 plies.
+    assert_eq!(play(three), (Outcome::Draw("repetition"), 10));
+    let five = Rules {
+        telo_repetition_count: 5,
+        ..three
+    };
+    assert_eq!(play(five), (Outcome::Draw("repetition"), 18));
+    let limited = Rules {
+        telo_repetition_count: 0,
+        telo_move_limit: 4,
+        ..three
+    };
+    assert_eq!(play(limited), (Outcome::Draw("move-limit"), 8));
+    // The general repetition setting does not apply to telo.
+    let general_off = Rules {
+        repetition_count: 0,
+        ..three
+    };
+    assert_eq!(play(general_off), (Outcome::Draw("repetition"), 10));
+    // Default limit: 30 moves each.
+    let default_limit = Rules {
+        telo_repetition_count: 0,
+        ..three
+    };
+    assert_eq!(play(default_limit), (Outcome::Draw("move-limit"), 60));
 }

@@ -9,10 +9,10 @@ use crate::game::{Game, Outcome};
 use crate::geometry::Variant;
 use crate::moves::Move;
 use crate::position::Position;
-use crate::rules::{ChainRule, Rules, TeloRules, VelaStyle};
+use crate::rules::{Blockade, ChainRule, Rules, TeloRules, VelaStyle};
 use crate::search::{score_text, Limits, Searcher};
 
-pub const NAME: &str = "Fanorona Engine 0.4";
+pub const NAME: &str = "Fanorona Engine 0.5";
 
 pub struct Engine {
     pub rules: Rules,
@@ -194,8 +194,8 @@ impl Engine {
                 !r.optional_stop
             ),
             format!(
-                "option name blockadeLoses type check default {}",
-                r.blockade_loses
+                "option name blockade type combo default {} var lose var draw var win",
+                r.blockade.name()
             ),
             format!(
                 "option name repetitionDraw type spin default {} min 0 max 100",
@@ -229,12 +229,20 @@ impl Engine {
                 r.telo_line_needs_moved
             ),
             format!(
-                "option name teloBlockadeLoses type check default {}",
-                r.telo_blockade_loses
+                "option name teloBlockade type combo default {} var lose var draw var win",
+                r.telo_blockade.name()
             ),
             format!(
                 "option name teloStart type combo default {} var empty var rows",
                 if r.telo_rows_start { "rows" } else { "empty" }
+            ),
+            format!(
+                "option name teloRepetitionDraw type spin default {} min 0 max 10",
+                r.telo_repetition_count
+            ),
+            format!(
+                "option name teloMoveLimit type spin default {} min 0 max 1000",
+                r.telo_move_limit
             ),
             format!(
                 "option name edgePenalty type spin default {} min 0 max 100",
@@ -278,7 +286,12 @@ impl Engine {
                 }
             }
             "compulsorycontinuation" => self.rules.optional_stop = !bool_opt(&value)?,
-            "blockadeloses" => self.rules.blockade_loses = bool_opt(&value)?,
+            // blockade / teloBlockade: lose, draw or win for the blocked player.
+            // blockadeLoses / teloBlockadeLoses (true = lose, false = draw) are the older names.
+            "blockade" | "blockadeloses" => {
+                self.rules.blockade =
+                    Blockade::parse(&value).ok_or("blockade is lose, draw or win")?
+            }
             "repetitiondraw" => self.rules.repetition_count = num()? as u32,
             "nocapturelimit" => self.rules.no_capture_limit = num()? as u32,
             "telovariant" => {
@@ -292,6 +305,8 @@ impl Engine {
                 self.rules.vela_threshold_sivy = num()? as u32
             }
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "telorepetitiondraw" => self.rules.telo_repetition_count = num()?.min(10) as u32,
+            "telomovelimit" => self.rules.telo_move_limit = num()?.min(1000) as u32,
             "telostart" => {
                 self.rules.telo_rows_start = match value.as_str() {
                     "empty" => false,
@@ -299,7 +314,10 @@ impl Engine {
                     _ => return Err("teloStart is empty or rows".into()),
                 }
             }
-            "teloblockadeloses" => self.rules.telo_blockade_loses = bool_opt(&value)?,
+            "teloblockade" | "teloblockadeloses" => {
+                self.rules.telo_blockade =
+                    Blockade::parse(&value).ok_or("teloBlockade is lose, draw or win")?
+            }
             "edgepenalty" => self.searcher.eval.edge = -(num()?.min(100) as i32),
             "ownbook" => self.searcher.own_book = bool_opt(&value)?,
             "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
@@ -443,11 +461,12 @@ FEP commands (one per line; responses end with the line shown in brackets):
   fep                               engine name and options [fepok]
   isready                           [readyok]
   setoption name <N> value <V>      Level 1-10, Hash, Seed, openingSingleStep, directionRule,
-                                    compulsoryContinuation, blockadeLoses, repetitionDraw,
+                                    compulsoryContinuation, blockade, repetitionDraw,
                                     noCaptureLimit, teloVariant, velaThresholdSivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
                                     teloNoCenterOpening, teloLineNeedsMoved,
-                                    teloBlockadeLoses, teloStart,
+                                    teloBlockade, teloStart,
+                                    teloRepetitionDraw, teloMoveLimit,
                                     edgePenalty, ownBook
   newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]

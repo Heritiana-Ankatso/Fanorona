@@ -42,15 +42,25 @@ Fanoron-telo line rule: a line wins only when all three of its stones have moved
 The solved game, with the moved-stones rule, is a **draw**, and every first placement and every
 reply to it is a draw too ([telo.txt](results/telo.txt)).
 
-**A blocked player: loses or draws.** Both rules are kept as an option (Heritiana, 5 December
-2026; engine and app option `teloBlockadeLoses`, default: loses). The game is a draw under
-either rule, every first placement and reply stays a draw, and only 504 of the 146,486
-reachable unfinished positions change result between them
-([telo-blockade-draws.txt](results/telo-blockade-draws.txt)). The lookahead results below
-hold under both. *Proven.*
+**A blocked player: loses, draws, or wins.** All three rules are kept as an option (Heritiana,
+5 December 2026; engine and app option `teloBlockade` = lose, draw or win, default: lose; "win"
+means the player who made the last move loses). The game is a draw under every one of them,
+every first placement and reply stays a draw, and only 504 of the 146,486 reachable unfinished
+positions change result from one rule to another
+([telo-blockade-draws.txt](results/telo-blockade-draws.txt),
+[telo-blockade-wins.txt](results/telo-blockade-wins.txt)). The lookahead results below hold
+under all three: four moves plus the Laka rule never loses, three moves plus the Laka rule can.
+*Proven.*
+
+**How long can a won telo game take?** With best play, a player who is winning completes a
+line within 11 plies (6 of their own moves) from any reachable position. This is the same
+under every blockade rule and with either start ([telo.txt](results/telo.txt), "Longest
+forced win"). The default move limit of 30 moves each (option `teloMoveLimit`) is therefore
+generous: it never stops a game in which someone has a forced win and has the time to use it.
+*Proven.*
 
 **Stones starting on the back rows** (option `teloStart` = rows: White a1-b1-c1, Black a3-b3-c3,
-no placement). With the moved-stones rule this is also a **draw**, under either blockade rule
+no placement). With the moved-stones rule this is also a **draw**, under all three blockade rules
 ([telo-rows.txt](results/telo-rows.txt)); only 4 of its 16,082 reachable unfinished positions
 depend on the blockade rule. It is a sharper game: of White's five first moves and Black's
 replies, 6 of the 14 pairs already lose for Black (for example a1-a2 b3-b2, White wins in 7

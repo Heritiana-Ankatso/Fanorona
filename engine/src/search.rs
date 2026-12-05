@@ -99,10 +99,15 @@ pub struct Searcher {
     pub eval: EvalParams,
     /// Play the first move from the opening book at full-strength levels (7 and up).
     pub own_book: bool,
+    /// Repetition count for the game being searched (telo has its own).
+    rep_count: u32,
     /// Two moves per ply that recently caused a cutoff.
     killers: Vec<[u32; 2]>,
     /// Solved Fanoron-telo tables, keyed by the rules that shape them.
-    telo_tables: Vec<((bool, bool, bool, bool, bool), crate::solve::Solution)>,
+    telo_tables: Vec<(
+        (bool, bool, bool, &'static str, bool),
+        crate::solve::Solution,
+    )>,
     /// Cutoff history per (from, to).
     history: Vec<i32>,
 }
@@ -122,6 +127,7 @@ impl Searcher {
             rng: crate::clock::seed(),
             eval: EvalParams::default(),
             own_book: true,
+            rep_count: 3,
             killers: vec![[0; 2]; MAX_PLY + 2],
             telo_tables: Vec::new(),
             history: vec![0; 64 * 64],
@@ -170,7 +176,7 @@ impl Searcher {
         if back > n {
             // reached the root: look in the game's history
             // Earlier in the game: a draw only if this occurrence would complete the repetition.
-            let need = self.rules.repetition_count.saturating_sub(1).max(1) as usize;
+            let need = self.rep_count.saturating_sub(1).max(1) as usize;
             return self.game_history.iter().filter(|&&h| h == hash).count() >= need;
         }
         false
@@ -201,6 +207,7 @@ impl Searcher {
         self.nodes = 0;
         self.stop = false;
         self.rules = game.rules;
+        self.rep_count = game.rules.repetition_for(&game.pos);
         self.game_history = game.history.clone();
         self.game_history.pop(); // the root itself
         self.path.clear();
@@ -359,7 +366,7 @@ impl Searcher {
             root.telo_capture,
             self.rules.telo_no_center_opening,
             self.rules.telo_line_needs_moved,
-            self.rules.telo_blockade_loses,
+            self.rules.telo_blockade.name(),
             self.rules.telo_rows_start,
         );
         let solved = self
@@ -567,10 +574,10 @@ impl Searcher {
         {
             return 0;
         }
-        if rules.repetition_count > 0
-            && pos.halfmove >= 2
-            && self.is_repetition(pos.hash, pos.halfmove)
-        {
+        if rules.telo_move_limit_reached(pos) {
+            return 0;
+        }
+        if self.rep_count > 0 && pos.halfmove >= 2 && self.is_repetition(pos.hash, pos.halfmove) {
             return 0;
         }
         if ply >= MAX_PLY {
@@ -582,14 +589,22 @@ impl Searcher {
         if moves.is_empty() {
             self.move_bufs[ply] = moves;
             // Game over: all stones taken, telo line made by the opponent, or blockade.
-            let blockade_draws = if pos.is_telo_row() {
-                !rules.telo_blockade_loses
-                    && !crate::moves::telo_line(pos.line_stones(pos.stm.other(), &rules))
+            let blocked = if pos.is_telo_row() {
+                !crate::moves::telo_line(pos.line_stones(pos.stm.other(), &rules))
             } else {
-                !rules.blockade_loses && pos.us() != 0 && pos.them() != 0
+                pos.us() != 0 && pos.them() != 0
             };
-            if blockade_draws {
-                return 0;
+            if blocked && !crate::moves::vela_cannot_leave_capture(pos, &rules) {
+                let rule = if pos.is_telo_row() {
+                    rules.telo_blockade
+                } else {
+                    rules.blockade
+                };
+                match rule {
+                    crate::rules::Blockade::Draw => return 0,
+                    crate::rules::Blockade::Win => return WIN - ply as i32,
+                    crate::rules::Blockade::Lose => {}
+                }
             }
             return -WIN + ply as i32;
         }
