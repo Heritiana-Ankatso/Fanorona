@@ -49,6 +49,15 @@ reachable unfinished positions change result between them
 ([telo-blockade-draws.txt](results/telo-blockade-draws.txt)). The lookahead results below
 hold under both. *Proven.*
 
+**Stones starting on the back rows** (option `teloStart` = rows: White a1-b1-c1, Black a3-b3-c3,
+no placement). With the moved-stones rule this is also a **draw**, under either blockade rule
+([telo-rows.txt](results/telo-rows.txt)); only 4 of its 16,082 reachable unfinished positions
+depend on the blockade rule. It is a sharper game: of White's five first moves and Black's
+replies, 6 of the 14 pairs already lose for Black (for example a1-a2 b3-b2, White wins in 7
+plies); safe replies exist to every first move. Without the moved-stones rule, White wins at
+once by stepping a corner stone out and back (a1-a2, any reply, a2-a1), which completes the
+back row with a moved stone ([telo-rows-any-line.txt](results/telo-rows-any-line.txt)). *Proven.*
+
 ### How far ahead must a player look?
 
 A player who looks N moves ahead (a move is one turn by each player, as in chess) and rejects

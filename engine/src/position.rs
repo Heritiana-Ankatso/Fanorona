@@ -86,6 +86,9 @@ const fn zobrist_unmoved() -> [u64; 64] {
 /// Extra hash key for a stone that has not moved yet (telo).
 pub static ZOBRIST_UNMOVED: [u64; 64] = zobrist_unmoved();
 
+/// Fanoron-telo with the stones already on the back rows; lowercase = not moved yet.
+pub const TELO_ROWS_START: &str = "bbb/3/www w 0 1 -";
+
 impl Position {
     pub fn startpos(variant: Variant, telo_capture: bool) -> Position {
         let fen = match (variant, telo_capture) {
@@ -95,6 +98,15 @@ impl Position {
             (Variant::Telo, true) => "BBB/B1W/WWW w 0 1 c",
         };
         Position::from_fen(fen).expect("valid start FEN")
+    }
+
+    /// The start position of `variant` under `rules` (telo capture version, telo rows start).
+    pub fn start(variant: Variant, rules: &crate::rules::Rules) -> Position {
+        let capture = rules.telo == crate::rules::TeloRules::Capture;
+        if variant == Variant::Telo && !capture && rules.telo_rows_start {
+            return Position::from_fen(TELO_ROWS_START).expect("valid start FEN");
+        }
+        Position::startpos(variant, capture)
     }
 
     #[inline]
@@ -150,10 +162,14 @@ impl Position {
     /// only stones that have moved since placement.
     #[inline]
     pub fn line_stones(&self, c: Color, rules: &crate::rules::Rules) -> u64 {
+        let own = self.bb[c.idx()];
         if rules.telo_line_needs_moved {
-            self.bb[c.idx()] & !self.unmoved
+            own & !self.unmoved
+        } else if rules.telo_rows_start && own & self.unmoved == own {
+            // The starting back rows never count as a line.
+            0
         } else {
-            self.bb[c.idx()]
+            own
         }
     }
 

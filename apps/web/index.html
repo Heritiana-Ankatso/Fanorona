@@ -120,6 +120,9 @@
             <label>Fanoron-dimy stones <input type="number" name="velaThresholdDimy" min="0" max="12" inputmode="numeric" /></label>
           </div>
           <label class="check"><input type="checkbox" name="teloLineNeedsMoved" /> Fanoron-telo: a line counts only when all three stones have moved since they were placed</label>
+          <label>Fanoron-telo starts with
+            <select name="teloStart"><option value="empty">an empty board (stones placed first)</option><option value="rows">the stones on each player's back row</option></select>
+          </label>
           <label>Fanoron-telo: a player who cannot move
             <select name="teloBlockade"><option value="loses">loses</option><option value="draw">draws</option></select>
           </label>

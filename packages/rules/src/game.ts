@@ -145,6 +145,7 @@ export class Game {
       // Records name the 9 x 5 game "sivy" (Fanoron-tsivy); the code keeps the identifier 'tsivy'.
       Variant: this.start.variant === 'tsivy' ? 'sivy' : this.start.variant,
       Vela: this.start.vela ? 'yes' : 'no',
+      ...(this.start.variant === 'telo' && this.options.teloStart === 'rows' ? { Setup: 'rows' } : {}),
       ...tags,
       Result: res,
     };

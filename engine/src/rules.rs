@@ -63,6 +63,10 @@ pub struct Rules {
     /// Fanoron-telo (three in a row): a player who cannot move loses (spec section 10).
     /// `false` makes it a draw; used by the strategy study to compare.
     pub telo_blockade_loses: bool,
+    /// Fanoron-telo (three in a row): start with each side's three stones already on its own
+    /// back row (White a1-b1-c1, Black a3-b3-c3) and no placement phase (Heritiana, 2026-12-05).
+    /// The starting rows never count as a line. Default off (empty board, placement first).
+    pub telo_rows_start: bool,
 }
 
 impl Rules {
@@ -91,6 +95,7 @@ impl Default for Rules {
             telo_no_center_opening: false,
             telo_line_needs_moved: true,
             telo_blockade_loses: true,
+            telo_rows_start: false,
         }
     }
 }
