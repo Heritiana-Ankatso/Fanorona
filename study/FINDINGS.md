@@ -258,7 +258,7 @@ Paired games from the same random openings, each side playing both colours, dept
 
 ### First moves
 
-Opening tables (first move, results, best and worst replies) from all 2.4 million self-play games, by depth: [openings.md](results/openings.md). The games themselves are too large for the repository and go in the `selfplay-data` release, together with the games played on Heritiana's laptop.
+Opening tables (first move, results, best and worst replies) from all 2.4 million self-play games, by depth: [openings.md](results/openings.md). The games themselves are too large for the repository and are planned for a `selfplay-data` release, together with the games played on Heritiana's laptop.
 
 Deep engine searches of every first move (240 seconds each, [first-moves.txt](results/first-moves.txt))
 and the depth-4 self-play agree with each other and with the published solution of Schadd et al.
