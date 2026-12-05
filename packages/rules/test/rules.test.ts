@@ -148,12 +148,18 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     expect(toFen(parseFen('w1b/3/3 w 0 2 -'))).toBe('w1b/3/3 w 0 2 -');
     expect(positionKey(parseFen('w1b/3/3 w 0 2 -'))).not.toBe(positionKey(parseFen('W1B/3/3 w 0 2 -')));
   });
-  it('lets a blocked player lose or draw, as teloBlockadeLoses says', () => {
+  it('lets a blocked player lose, draw or win, as teloBlockade says', () => {
     const fen = 'w2/BW1/BBW b 0 240 -';
     expect(new Game({ fen }).result).toEqual({ winner: 1, reason: 'blockade' });
-    expect(new Game({ fen, options: { teloBlockadeLoses: false } }).result).toEqual({ winner: 0, reason: 'blockade' });
-    // The general blockadeLoses option does not affect telo.
-    expect(new Game({ fen, options: { blockadeLoses: false } }).result).toEqual({ winner: 1, reason: 'blockade' });
+    expect(new Game({ fen, options: { teloBlockade: 'draw' } }).result).toEqual({ winner: 0, reason: 'blockade' });
+    expect(new Game({ fen, options: { teloBlockade: 'win' } }).result).toEqual({ winner: 2, reason: 'blockade' });
+    // The general blockade option does not affect telo.
+    expect(new Game({ fen, options: { blockade: 'draw' } }).result).toEqual({ winner: 1, reason: 'blockade' });
+  });
+  it('reads settings saved with the older boolean blockade options', () => {
+    expect(withDefaults({ blockadeLoses: false }).blockade).toBe('draw');
+    expect(withDefaults({ teloBlockadeLoses: true }).teloBlockade).toBe('lose');
+    expect(withDefaults({}).blockade).toBe('lose');
   });
   it('can start with the stones on the back rows (teloStart rows)', () => {
     const g = new Game({ variant: 'telo', options: { teloStart: 'rows' } });
@@ -169,6 +175,20 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     expect(any.result).toBeNull();
     for (const t of ['a1-a2', 'c3-c2', 'a2-a1']) any.play(parseLegal(any.position, any.options, t)!);
     expect(any.result).toEqual({ winner: 1, reason: 'three-in-a-row' });
+  });
+  it('has its own repetition setting and a move limit', () => {
+    const cycle = ['a1-a2', 'c3-c2', 'a2-a1', 'c2-c3'];
+    const play = (options: Partial<ReturnType<typeof withDefaults>>) => {
+      const g = new Game({ variant: 'telo', options: { teloStart: 'rows', ...options } });
+      let ply = 0;
+      while (!g.result && ply < 200) g.play(parseLegal(g.position, g.options, cycle[ply++ % 4])!);
+      return [g.result?.reason, ply];
+    };
+    expect(play({})).toEqual(['repetition', 10]);
+    expect(play({ repetitionDraw: 0 })).toEqual(['repetition', 10]);
+    expect(play({ teloRepetitionDraw: 5 })).toEqual(['repetition', 18]);
+    expect(play({ teloRepetitionDraw: 0, teloMoveLimit: 4 })).toEqual(['move-limit', 8]);
+    expect(play({ teloRepetitionDraw: 0 })).toEqual(['move-limit', 60]);
   });
   it('can forbid the first stone on b2', () => {
     const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
@@ -213,6 +233,12 @@ describe('vela', () => {
     for (const m of g.legalMoves()) {
       const after = applyMove(g.position, m, g.options).position;
       expect(legalMoves(after, g.options).some((x) => x.type === 'move' && x.steps[0].cap)).toBe(true);
+    }
+  });
+  it('a vela side that cannot leave a capture loses, whatever the blockade rule', () => {
+    const fen = '4BBBBB/5BBBB/9/9/W8 b 0 20 vB';
+    for (const blockade of ['lose', 'draw', 'win'] as const) {
+      expect(new Game({ fen, options: { blockade } }).result).toEqual({ winner: 1, reason: 'vela' });
     }
   });
   it('smith style: attacker takes one stone per move; vela side leaves a capture', () => {

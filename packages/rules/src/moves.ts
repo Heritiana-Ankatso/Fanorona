@@ -100,6 +100,19 @@ function hasCapture(pos: Position, board: Uint8Array, color: Color): boolean {
 }
 
 /** True if the side to move must capture this turn (used by the UI). */
+/**
+ * Vela phase 1, vela side to move and bound to leave a capture: it has non-capturing steps, but none leaves
+ * the attacker a capture. It then loses, whatever the blockade rule says.
+ */
+export function velaCannotLeaveCapture(pos: Position, opts: RuleOptions): boolean {
+  if (!velaPhase1(pos, opts) || pos.turn !== pos.vela) return false;
+  const mustLeave = opts.velaStyle === 'smith' ? opts.velaNoCapture === 'vela-loses' : opts.velaMustLeaveCapture;
+  if (!mustLeave) return false;
+  const steps: Move[] = [];
+  simpleSteps(pos, steps);
+  return steps.length > 0;
+}
+
 export function mustCapture(pos: Position, opts: RuleOptions): boolean {
   if (isTeloRow(pos, opts)) return false;
   if (velaPhase1(pos, opts) && pos.turn === pos.vela) return false;

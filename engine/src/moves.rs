@@ -362,6 +362,25 @@ pub fn generate(pos: &Position, rules: &Rules, out: &mut Vec<Move>) {
     }
 }
 
+/// Vela phase 1, vela side to move and bound to leave a capture: it has non-capturing steps,
+/// but none leaves the attacker a capture. That loses whatever the blockade rule says.
+pub fn vela_cannot_leave_capture(pos: &Position, rules: &Rules) -> bool {
+    let must_leave = match rules.vela_style {
+        VelaStyle::NoCapture => rules.vela_must_leave_capture,
+        VelaStyle::Smith => true,
+    };
+    if !must_leave {
+        return false;
+    }
+    if pos.vela_phase1(rules) != Some(pos.stm) {
+        return false;
+    }
+    let g = pos.variant.geometry();
+    let mut v = Vec::new();
+    gen_paika(g, pos.us(), g.all & !pos.occupied(), &mut v);
+    !v.is_empty()
+}
+
 fn gen_paika(g: &Geometry, us: u64, empty: u64, out: &mut Vec<Move>) {
     let mut b = us;
     while b != 0 {

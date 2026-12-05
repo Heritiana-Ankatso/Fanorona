@@ -1,7 +1,7 @@
 /**
  * A game with history: legal play, undo, repetition and end-of-game detection (spec section 8).
  */
-import { applyMove, hasThreeInRow, isTeloRow, legalMoves, movesEqual, type Move } from './moves.js';
+import { applyMove, hasThreeInRow, isTeloRow, legalMoves, movesEqual, velaCannotLeaveCapture, type Move } from './moves.js';
 import { toPointPath, toStored } from './notation.js';
 import { countStones, other, parseFen, positionKey, startFen, toFen, type Color, type Position } from './position.js';
 import { withDefaults, type RuleOptions, type Variant } from './options.js';
@@ -9,6 +9,10 @@ import { withDefaults, type RuleOptions, type Variant } from './options.js';
 export type EndReason =
   | 'all-captured'
   | 'blockade'
+  /** Fanoron-telo: each player made teloMoveLimit moves without a winner. */
+  | 'move-limit'
+  /** Vela phase 1: the vela side has steps, but none leaves the attacker a capture. */
+  | 'vela'
   | 'three-in-a-row'
   | 'repetition'
   | 'no-capture-limit'
@@ -43,8 +47,13 @@ export function positionResult(pos: Position, opts: RuleOptions, moves = legalMo
     if (countStones(pos, other(pos.turn)) === 0) return { winner: pos.turn, reason: 'all-captured' };
   }
   if (moves.length === 0) {
-    const loses = isTeloRow(pos, opts) ? opts.teloBlockadeLoses : opts.blockadeLoses;
-    return { winner: loses ? other(pos.turn) : 0, reason: 'blockade' };
+    if (velaCannotLeaveCapture(pos, opts)) return { winner: other(pos.turn), reason: 'vela' };
+    const rule = isTeloRow(pos, opts) ? opts.teloBlockade : opts.blockade;
+    const winner = rule === 'lose' ? other(pos.turn) : rule === 'win' ? pos.turn : 0;
+    return { winner, reason: 'blockade' };
+  }
+  if (isTeloRow(pos, opts) && opts.teloMoveLimit > 0 && pos.moveNumber > opts.teloMoveLimit) {
+    return { winner: 0, reason: 'move-limit' };
   }
   if (!isTeloRow(pos, opts) && opts.noCaptureLimit > 0 && pos.noCapture >= opts.noCaptureLimit) {
     return { winner: 0, reason: 'no-capture-limit' };
@@ -128,11 +137,12 @@ export class Game {
     const pos = this.position;
     const r = positionResult(pos, this.options);
     if (r) return r;
-    if (this.options.repetitionDraw > 0) {
+    const rep = isTeloRow(pos, this.options) ? this.options.teloRepetitionDraw : this.options.repetitionDraw;
+    if (rep > 0) {
       const key = this.keys[this.keys.length - 1];
       let n = 0;
       for (const k of this.keys) if (k === key) n++;
-      if (n >= this.options.repetitionDraw) return { winner: 0, reason: 'repetition' };
+      if (n >= rep) return { winner: 0, reason: 'repetition' };
     }
     return null;
   }

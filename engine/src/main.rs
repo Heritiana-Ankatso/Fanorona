@@ -67,9 +67,15 @@ fn study_main(args: &[String]) {
     let num = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     match arg(0) {
         "telo" => {
-            // study telo [blockade-draws] [rows] [any-line]
+            // study telo [blockade-draws|blockade-wins] [rows] [any-line]
             let rules = fanorona_engine::rules::Rules {
-                telo_blockade_loses: !args.iter().any(|a| a == "blockade-draws"),
+                telo_blockade: if args.iter().any(|a| a == "blockade-draws") {
+                    fanorona_engine::rules::Blockade::Draw
+                } else if args.iter().any(|a| a == "blockade-wins") {
+                    fanorona_engine::rules::Blockade::Win
+                } else {
+                    fanorona_engine::rules::Blockade::Lose
+                },
                 telo_rows_start: args.iter().any(|a| a == "rows"),
                 telo_line_needs_moved: !args.iter().any(|a| a == "any-line"),
                 ..Default::default()
@@ -93,9 +99,15 @@ fn study_main(args: &[String]) {
         }
         "telo-horizon" => {
             // study telo-horizon <full-moves> [laka]
-            // study telo-horizon <full-moves> [laka] [blockade-draws]
+            // study telo-horizon <full-moves> [laka] [blockade-draws|blockade-wins]
             let rules = fanorona_engine::rules::Rules {
-                telo_blockade_loses: !args.iter().any(|a| a == "blockade-draws"),
+                telo_blockade: if args.iter().any(|a| a == "blockade-draws") {
+                    fanorona_engine::rules::Blockade::Draw
+                } else if args.iter().any(|a| a == "blockade-wins") {
+                    fanorona_engine::rules::Blockade::Win
+                } else {
+                    fanorona_engine::rules::Blockade::Lose
+                },
                 ..Default::default()
             };
             let laka = args.iter().any(|a| a == "laka");
