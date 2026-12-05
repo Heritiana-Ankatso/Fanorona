@@ -42,7 +42,10 @@ export function positionResult(pos: Position, opts: RuleOptions, moves = legalMo
     if (countStones(pos, pos.turn) === 0) return { winner: other(pos.turn), reason: 'all-captured' };
     if (countStones(pos, other(pos.turn)) === 0) return { winner: pos.turn, reason: 'all-captured' };
   }
-  if (moves.length === 0) return { winner: opts.blockadeLoses ? other(pos.turn) : 0, reason: 'blockade' };
+  if (moves.length === 0) {
+    const loses = isTeloRow(pos, opts) ? opts.teloBlockadeLoses : opts.blockadeLoses;
+    return { winner: loses ? other(pos.turn) : 0, reason: 'blockade' };
+  }
   if (!isTeloRow(pos, opts) && opts.noCaptureLimit > 0 && pos.noCapture >= opts.noCaptureLimit) {
     return { winner: 0, reason: 'no-capture-limit' };
   }

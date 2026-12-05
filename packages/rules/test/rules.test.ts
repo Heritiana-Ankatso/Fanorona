@@ -148,6 +148,13 @@ describe('Fanoron-telo (three in a row, D8 default)', () => {
     expect(toFen(parseFen('w1b/3/3 w 0 2 -'))).toBe('w1b/3/3 w 0 2 -');
     expect(positionKey(parseFen('w1b/3/3 w 0 2 -'))).not.toBe(positionKey(parseFen('W1B/3/3 w 0 2 -')));
   });
+  it('lets a blocked player lose or draw, as teloBlockadeLoses says', () => {
+    const fen = 'w2/BW1/BBW b 0 240 -';
+    expect(new Game({ fen }).result).toEqual({ winner: 1, reason: 'blockade' });
+    expect(new Game({ fen, options: { teloBlockadeLoses: false } }).result).toEqual({ winner: 0, reason: 'blockade' });
+    // The general blockadeLoses option does not affect telo.
+    expect(new Game({ fen, options: { blockadeLoses: false } }).result).toEqual({ winner: 1, reason: 'blockade' });
+  });
   it('can forbid the first stone on b2', () => {
     const g = new Game({ variant: 'telo', options: { teloNoCenterOpening: true } });
     expect(g.legalMoves().length).toBe(8);

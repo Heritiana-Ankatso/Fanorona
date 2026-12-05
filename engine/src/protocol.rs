@@ -229,6 +229,10 @@ impl Engine {
                 r.telo_line_needs_moved
             ),
             format!(
+                "option name teloBlockadeLoses type check default {}",
+                r.telo_blockade_loses
+            ),
+            format!(
                 "option name edgePenalty type spin default {} min 0 max 100",
                 crate::eval::EDGE_PENALTY
             ),
@@ -284,6 +288,7 @@ impl Engine {
                 self.rules.vela_threshold_sivy = num()? as u32
             }
             "velathresholddimy" => self.rules.vela_threshold_dimy = num()? as u32,
+            "teloblockadeloses" => self.rules.telo_blockade_loses = bool_opt(&value)?,
             "edgepenalty" => self.searcher.eval.edge = -(num()?.min(100) as i32),
             "ownbook" => self.searcher.own_book = bool_opt(&value)?,
             "telolineneedsmoved" => self.rules.telo_line_needs_moved = bool_opt(&value)?,
@@ -431,6 +436,7 @@ FEP commands (one per line; responses end with the line shown in brackets):
                                     noCaptureLimit, teloVariant, velaThresholdSivy,
                                     velaThresholdDimy, velaStyle, velaMustLeaveCapture,
                                     teloNoCenterOpening, teloLineNeedsMoved,
+                                    teloBlockadeLoses,
                                     edgePenalty, ownBook
   newgame [sivy|dimy|telo]         start position, clears the hash table
   position startpos [variant] [moves <m1> <m2> ...]

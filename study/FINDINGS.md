@@ -42,6 +42,13 @@ Fanoron-telo line rule: a line wins only when all three of its stones have moved
 The solved game, with the moved-stones rule, is a **draw**, and every first placement and every
 reply to it is a draw too ([telo.txt](results/telo.txt)).
 
+**A blocked player: loses or draws.** Both rules are kept as an option (Heritiana, 5 December
+2026; engine and app option `teloBlockadeLoses`, default: loses). The game is a draw under
+either rule, every first placement and reply stays a draw, and only 504 of the 146,486
+reachable unfinished positions change result between them
+([telo-blockade-draws.txt](results/telo-blockade-draws.txt)). The lookahead results below
+hold under both. *Proven.*
+
 ### How far ahead must a player look?
 
 A player who looks N moves ahead (a move is one turn by each player, as in chess) and rejects
@@ -77,14 +84,14 @@ Every position where all moves lose at once, by pattern:
 | --- | --- |
 | One threat the loser cannot reach in time | 4,088 |
 | Laka forced out, opponent takes the Laka | 608 |
-| Blockade (no legal move; it loses under the current rule) | 512 |
+| Blockade (no legal move; a loss under the default rule, a draw under the other) | 512 |
 | Double threat | 448 |
 | Every move opens a line, Laka not involved | 224 |
 
 In simulated games where a careful loser resists to the end, the winner holds the Laka in
 62–74% of final positions. So the Laka is central to winning even when the final blow is
-not a forced Laka exit. Under the current rule (a blocked player loses), many deep traps end
-in a blockade; whether that rule matches traditional play is an open question.
+not a forced Laka exit. When a blocked player loses, some deep traps end in a blockade; when
+it draws, those traps no longer win.
 
 ### Worked example: Heritiana against level 3
 
@@ -192,7 +199,6 @@ losses, observed for the rest.*
 
 ## What is not settled yet
 
-- Whether a fully blocked player loses in Fanoron-telo, as the current rules say.
 - The self-play statistics at low depth mostly describe weak play; first-move rankings change
   with depth. Stronger, longer runs (depth 6 and up) should follow.
 - The value of exposure in the evaluation at equal thinking time, since it costs search speed.

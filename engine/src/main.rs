@@ -66,7 +66,14 @@ fn study_main(args: &[String]) {
     let arg = |i: usize| args.get(i).map(|s| s.as_str()).unwrap_or("");
     let num = |i: usize, d: u64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
     match arg(0) {
-        "telo" => print!("{}", study::telo_report()),
+        "telo" => {
+            // study telo [blockade-draws]
+            let rules = fanorona_engine::rules::Rules {
+                telo_blockade_loses: !args.iter().any(|a| a == "blockade-draws"),
+                ..Default::default()
+            };
+            print!("{}", study::telo_report(rules))
+        }
         "telo-annotate" => {
             // study telo-annotate "<moves in either notation>"
             let mv = fanorona_engine::protocol::split_moves(&args[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>());

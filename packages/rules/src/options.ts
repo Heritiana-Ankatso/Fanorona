@@ -46,6 +46,8 @@ export interface RuleOptions {
   teloNoCenterOpening: boolean;
   /** Fanoron-telo (three in a row): a line wins only when all three stones have moved since they were placed. Default on (decided 2026-12-04). */
   teloLineNeedsMoved: boolean;
+  /** Fanoron-telo (three in a row): a player who cannot move loses (true, default) or the game is drawn (false). Both stay available (Heritiana, 2026-12-05). */
+  teloBlockadeLoses: boolean;
 }
 
 export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
@@ -63,6 +65,7 @@ export const DEFAULT_OPTIONS: Readonly<RuleOptions> = Object.freeze({
   teloVariant: 'row',
   teloNoCenterOpening: false,
   teloLineNeedsMoved: true,
+  teloBlockadeLoses: true,
 });
 
 export function withDefaults(opts?: Partial<RuleOptions>): RuleOptions {
