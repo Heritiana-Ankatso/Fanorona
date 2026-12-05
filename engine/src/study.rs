@@ -2222,3 +2222,189 @@ pub fn telo_patterns(rules: Rules) -> String {
     }
     o
 }
+
+// ---------------------------------------------------------------------------------------------
+// Evaluation swings: replay recorded games and score every position, to find the moves that
+// win or lose a lot (patterns for teaching).
+
+fn mv_text(m: &Move, g: &Geometry) -> String {
+    format!("{}:{}", m.path(g), m.captured.count_ones())
+}
+
+/// Score every position of the games in `games` (lines of a self-play games file) at a fixed
+/// depth. Writes one line per position: game id, ply, FEN, move played, score for the side to
+/// move, principal variation (moves as `path:stones captured`).
+pub fn swings(
+    variant: Variant,
+    games: &[String],
+    depth: i32,
+    threads: usize,
+    out: &mut dyn Write,
+    mut progress: impl FnMut(usize),
+) -> std::io::Result<()> {
+    let rules = Rules::default();
+    let g = variant.geometry();
+    let (tx, rx) = mpsc::sync_channel::<String>(256);
+    std::thread::scope(|scope| -> std::io::Result<()> {
+        for t in 0..threads {
+            let tx = tx.clone();
+            scope.spawn(move || {
+                let mut searcher = Searcher::new(16);
+                searcher.own_book = false;
+                let mut i = t;
+                while i < games.len() {
+                    let f: Vec<&str> = games[i].split('\t').collect();
+                    let mut text = String::new();
+                    if f.len() >= 5 {
+                        let mut game = Game::new(Position::startpos(variant, false), rules);
+                        searcher.clear();
+                        for (ply, ms) in f[4].split_whitespace().enumerate() {
+                            if game.outcome() != Outcome::Ongoing {
+                                break;
+                            }
+                            let m = match find_move_in(&game, ms) {
+                                Some(m) => m,
+                                None => break,
+                            };
+                            let mut pv: Vec<Move> = Vec::new();
+                            let r = searcher.go(
+                                &game,
+                                Limits { depth: Some(depth), noise: Some(0), ..Default::default() },
+                                |info| pv = info.pv.clone(),
+                            );
+                            let pvt: Vec<String> = pv.iter().map(|x| mv_text(x, g)).collect();
+                            text.push_str(&format!(
+                                "{}\t{}\t{}\t{}\t{}\t{}\n",
+                                f[0],
+                                ply,
+                                game.pos.to_fen(),
+                                mv_text(&m, g),
+                                r.score,
+                                pvt.join(" ")
+                            ));
+                            game.play(&m);
+                        }
+                    }
+                    if tx.send(text).is_err() {
+                        return;
+                    }
+                    i += threads;
+                }
+            });
+        }
+        drop(tx);
+        let mut n = 0;
+        for text in rx {
+            out.write_all(text.as_bytes())?;
+            n += 1;
+            if n % 100 == 0 {
+                progress(n);
+            }
+        }
+        Ok(())
+    })
+}
+
+fn find_move_in(game: &Game, s: &str) -> Option<Move> {
+    crate::moves::find_move(&game.pos, &game.rules, s).ok()
+}
+
+/// Score every legal move of sampled positions (one in `every` plies of each game) at a fixed
+/// depth. One line per position: game id, ply, FEN, then one field per move:
+/// `move:captured score pv...` (pv after that move, moves as `path:captured`), best first.
+pub fn shots(
+    variant: Variant,
+    games: &[String],
+    depth: i32,
+    every: usize,
+    threads: usize,
+    out: &mut dyn Write,
+    mut progress: impl FnMut(usize),
+) -> std::io::Result<()> {
+    let rules = Rules::default();
+    let g = variant.geometry();
+    let (tx, rx) = mpsc::sync_channel::<String>(256);
+    std::thread::scope(|scope| -> std::io::Result<()> {
+        for t in 0..threads {
+            let tx = tx.clone();
+            scope.spawn(move || {
+                let mut searcher = Searcher::new(16);
+                searcher.own_book = false;
+                let mut rng: u64 = 0x2545F4914F6CDD1D ^ (t as u64 + 1);
+                let mut i = t;
+                while i < games.len() {
+                    let f: Vec<&str> = games[i].split('\t').collect();
+                    let mut text = String::new();
+                    if f.len() >= 5 {
+                        let off = (xorshift(&mut rng) % every as u64) as usize;
+                        let mut game = Game::new(Position::startpos(variant, false), rules);
+                        for (ply, ms) in f[4].split_whitespace().enumerate() {
+                            if game.outcome() != Outcome::Ongoing {
+                                break;
+                            }
+                            let m = match find_move_in(&game, ms) {
+                                Some(m) => m,
+                                None => break,
+                            };
+                            let legal = game.legal();
+                            if ply % every == off && legal.len() > 1 {
+                                let mut fields: Vec<(i32, String)> = Vec::new();
+                                for lm in &legal {
+                                    let mut child = game.clone();
+                                    child.play(lm);
+                                    let (sc, pvt) = if child.outcome() != Outcome::Ongoing {
+                                        (match child.outcome() {
+                                            Outcome::Win(c, _) if c == game.pos.stm => 99_000,
+                                            Outcome::Win(_, _) => -99_000,
+                                            _ => 0,
+                                        }, String::new())
+                                    } else {
+                                        searcher.clear();
+                                        let mut pv: Vec<Move> = Vec::new();
+                                        let r = searcher.go(
+                                            &child,
+                                            Limits { depth: Some(depth - 1), noise: Some(0), ..Default::default() },
+                                            |info| pv = info.pv.clone(),
+                                        );
+                                        let sc = if pv.is_empty() && child.legal().len() == 1 {
+                                            // forced reply: search after it
+                                            let reply = child.legal()[0];
+                                            let mut c2 = child.clone();
+                                            c2.play(&reply);
+                                            let mut pv2: Vec<Move> = Vec::new();
+                                            let r2 = searcher.go(&c2, Limits { depth: Some(depth - 1), noise: Some(0), ..Default::default() }, |info| pv2 = info.pv.clone());
+                                            pv = std::iter::once(reply).chain(pv2).collect();
+                                            if c2.outcome() != Outcome::Ongoing { 0 } else { r2.score }
+                                        } else {
+                                            -r.score
+                                        };
+                                        (sc, pv.iter().map(|x| mv_text(x, g)).collect::<Vec<_>>().join(" "))
+                                    };
+                                    fields.push((sc, format!("{} {} {}", mv_text(lm, g), sc, pvt)));
+                                }
+                                fields.sort_by(|a, b| b.0.cmp(&a.0));
+                                let fs: Vec<String> = fields.into_iter().map(|x| x.1).collect();
+                                text.push_str(&format!("{}\t{}\t{}\t{}\t{}\n", f[0], ply, game.pos.to_fen(), mv_text(&m, g), fs.join("\t")));
+                            }
+                            game.play(&m);
+                        }
+                    }
+                    if tx.send(text).is_err() {
+                        return;
+                    }
+                    i += threads;
+                }
+            });
+        }
+        drop(tx);
+        let mut n = 0;
+        for text in rx {
+            out.write_all(text.as_bytes())?;
+            n += 1;
+            if n % 200 == 0 {
+                progress(n);
+            }
+        }
+        Ok(())
+    })
+}

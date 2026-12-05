@@ -172,6 +172,30 @@ fn study_main(args: &[String]) {
             })
             .expect("write");
         }
+        "swings" => {
+            // study swings <variant> <games.tsv> <depth> <max-games> <out>
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let text = std::fs::read_to_string(arg(2)).expect("games file");
+            let lines: Vec<String> = text.lines().take(num(4, 1000) as usize).map(|s| s.to_string()).collect();
+            let mut o = std::io::BufWriter::new(std::fs::File::create(arg(5)).expect("out file"));
+            let t0 = std::time::Instant::now();
+            study::swings(v, &lines, num(3, 6) as i32, threads, &mut o, |n| {
+                eprintln!("{n} games, {:.0}s", t0.elapsed().as_secs_f64())
+            })
+            .expect("write");
+        }
+        "shots" => {
+            // study shots <variant> <games.tsv> <depth> <max-games> <every-k-plies> <out>
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let text = std::fs::read_to_string(arg(2)).expect("games file");
+            let lines: Vec<String> = text.lines().take(num(4, 1000) as usize).map(|s| s.to_string()).collect();
+            let mut o = std::io::BufWriter::new(std::fs::File::create(arg(6)).expect("out file"));
+            let t0 = std::time::Instant::now();
+            study::shots(v, &lines, num(3, 6) as i32, num(5, 10) as usize, threads, &mut o, |n| {
+                eprintln!("{n} games, {:.0}s", t0.elapsed().as_secs_f64())
+            })
+            .expect("write");
+        }
         "evalmatch" => {
             // study evalmatch <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]
             use fanorona_engine::eval::EvalParams;
