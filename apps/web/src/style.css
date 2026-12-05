@@ -428,6 +428,28 @@ a.learn-link svg { width: 20px; height: 20px; }
 a.learn-link:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); }
 @media (max-width: 520px) { a.learn-link span { display: none; } a.learn-link { padding: 9px 12px; } }
 
+/* ------------------------------------------------------------------ updates */
+.about { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 0; }
+.about > span { display: flex; flex-direction: column; }
+.about b { font-weight: 600; font-size: .98rem; }
+.about small { color: var(--muted); font-size: .82rem; }
+.update-notes { max-height: min(40dvh, 320px); overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; margin-bottom: 14px; font-size: .92rem; }
+.update-notes:empty { display: none; }
+.update-notes ul { padding-left: 18px; margin: 10px 0; }
+.update-notes li { margin: 6px 0; }
+.update-notes p { margin: 10px 0; }
+.update-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.update-progress[hidden], .update-help[hidden] { display: none; }
+.update-progress progress { flex: 1; height: 10px; accent-color: var(--select); }
+.update-help { font-size: .88rem; }
+#update-sub { margin: -8px 0 12px; }
+.reload-banner {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow); width: max-content; max-width: calc(100vw - 24px);
+}
+.reload-banner[hidden] { display: none; }
+
 /* ------------------------------------------------------------------ saved games */
 .games { width: min(620px, calc(100vw - 24px)); }
 .games form { display: flex; flex-direction: column; max-height: calc(100dvh - 70px); }
