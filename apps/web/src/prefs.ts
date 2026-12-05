@@ -8,6 +8,8 @@ export interface Prefs {
   haptics: boolean;
   anim: 'slow' | 'normal' | 'fast' | 'off';
   theme: 'system' | 'light' | 'dark';
+  /** Android app: look for a newer release when the app starts. */
+  autoUpdate: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -18,6 +20,7 @@ export const DEFAULT_PREFS: Prefs = {
   haptics: true,
   anim: 'normal',
   theme: 'system',
+  autoUpdate: true,
 };
 
 /** Pause per step when the computer's move is shown. */
