@@ -1,0 +1,51 @@
+# The complete Fanoron-telo database
+
+Rules: engine defaults (a line wins only when all three of its stones have moved; a player with no legal move loses; repetition is a draw).
+
+149150 positions can be reached from the empty board. Every one is in the table with its exact result.
+
+Positions by stones on the board (side to move's result):
+
+stones	positions	win	draw	loss	of which game over
+0	1	0	1	0	0
+1	9	0	9	0	0
+2	72	0	72	0	0
+3	252	0	252	0	0
+4	756	0	756	0	0
+5	1260	36	1224	0	0
+6	146800	49584	82112	15104	2664
+
+Longest forced win: 11 plies. Longest a lost position can be resisted: 10 plies.
+
+With perfect play on both sides (every move keeps the draw), 74774 positions can occur; the drawing positions form cycles, so a perfectly played game never ends by itself and is ended by the repetition rule.
+
+Number of different move sequences from the empty board, by length in plies (exact up to the precision shown; positions may repeat), and how many games end at that ply, by a completed line or by leaving the opponent no legal move:
+
+plies	sequences still going	ended by a line	ended by a blockade
+1	9	0	0
+2	72	0	0
+3	504	0	0
+4	3024	0	0
+5	15120	0	0
+6	60192	0	288
+7	240480	0	1440
+8	921312	0	3168
+9	3651840	0	11520
+10	14646528	0	48384
+11	57526560	1020384	179136
+12	225156960	3921984	592128
+13	871467840	30795264	1855584
+14	3382511328	116978976	6683328
+16	49597069824	2413690560	73350432
+20	10222706563200	692696119968	8526633120
+24	2.031e15	160620200274528	985985850528
+28	3.953e17	3.395e16	114768087121152
+32	7.598e19	6.842e18	1.346e16
+36	1.449e22	1.343e21	1.588e18
+40	2.751e24	2.593e23	1.881e20
+
+Games in which no position ever repeats (estimated from 3000000 random such games, Knuth's method; the spread of such estimates is wide, so read only the order of magnitude):
+
+- ending in a win: about 1.3e90 (standard error 1.2e90)
+- all of them (ending in a win, or when every move would repeat a position): about 1.3e90 (standard error 1.2e90)
+- longest seen: 164 plies

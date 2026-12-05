@@ -76,6 +76,13 @@ fn study_main(args: &[String]) {
             };
             print!("{}", study::telo_report(rules))
         }
+        "telo-db" => {
+            // study telo-db <table.tsv> [walks] [seed]
+            match study::telo_database(arg(1), num(2, 200_000), num(3, 7)) {
+                Ok(t) => print!("{t}"),
+                Err(e) => eprintln!("{e}"),
+            }
+        }
         "telo-annotate" => {
             // study telo-annotate "<moves in either notation>"
             let mv = fanorona_engine::protocol::split_moves(&args[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>());

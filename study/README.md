@@ -11,6 +11,7 @@ The findings are in [FINDINGS.md](FINDINGS.md).
 | `FINDINGS.md` | Principles found so far, with the evidence for each |
 | `analyse.py` | Turns a self-play run into a Markdown report (results, first moves, material, feature model, point values, capture habits) |
 | `pst.py` | Fits point values (a piece-square table) from self-play samples, for `evalmatch` |
+| `telo/` | The complete Fanoron-telo database (`telo.txt`, every position with its exact result) and `explorer.html` to browse it |
 | `results/` | Reports: self-play runs, tablebases, Fanoron-telo, evaluation matches, deep first-move searches |
 | `games/` | Game databases (one game per line: id, result, how it ended, plies, moves in point path) |
 
@@ -21,6 +22,8 @@ All tools are subcommands of the engine (`cd engine && cargo build --release`) a
 ```sh
 E=engine/target/release/fanorona-engine
 
+# Fanoron-telo: the complete position database and game counts
+$E study telo-db /tmp/telo.tsv 3000000 11 > study/results/telo-database.txt
 # Fanoron-telo: every position, by phase
 $E study telo > study/results/telo.txt
 

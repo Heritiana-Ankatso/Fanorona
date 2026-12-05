@@ -58,6 +58,24 @@ plies); safe replies exist to every first move. Without the moved-stones rule, W
 once by stepping a corner stone out and back (a1-a2, any reply, a2-a1), which completes the
 back row with a moved stone ([telo-rows-any-line.txt](results/telo-rows-any-line.txt)). *Proven.*
 
+### The complete telo database
+
+All 149,150 positions that can arise from the empty board are in [telo/telo.txt](telo/telo.txt),
+each with its exact result and distance to the end. One line per position: nine characters
+for the board (a1 b1 c1 a2 … c3; `W`/`B` a stone that has moved, `w`/`b` one not yet moved
+since placement, `.` empty), the side to move (`w`/`b`), its result (`W`in, `D`raw, `L`oss)
+and the number of plies to the end with best play. [telo/explorer.html](telo/explorer.html)
+lets you play through it in a browser. Summary: [telo-database.txt](results/telo-database.txt).
+
+- The longest forced win takes 11 plies (6 moves of the winner).
+- With perfect play only 74,774 of the positions can occur, and they form cycles: a perfect
+  game never ends by itself.
+- **There is no finite list of every game.** Without the repetition rule there are infinitely
+  many. With it, the number is finite but astronomical: 60,480 ways to place the stones (288
+  of which leave White with no legal move), 57.5 million different games 11 plies long, and
+  2.8 × 10^24 at 40 plies. Games in which no position ever repeats number very roughly
+  10^80 to 10^110. The database of positions is the part that can be complete, and it is.
+
 ### How far ahead must a player look?
 
 A player who looks N moves ahead (a move is one turn by each player, as in chess) and rejects

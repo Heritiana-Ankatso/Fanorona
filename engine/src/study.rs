@@ -1598,3 +1598,287 @@ pub fn telo_horizon_rate(
     }
     (rate[0], rate[1])
 }
+
+// ---------------------------------------------------------------------------------------------
+// The complete Fanoron-telo database
+
+/// Board of a telo position as nine characters, a1 b1 c1 a2 ... c3: `W`/`B` a stone that has
+/// moved, `w`/`b` one not yet moved since it was placed, `.` empty.
+fn telo_board(w: u64, b: u64, unmoved: u64) -> String {
+    (0..9)
+        .map(|i| {
+            let bit = 1u64 << i;
+            let u = unmoved & bit != 0;
+            if w & bit != 0 {
+                if u {
+                    'w'
+                } else {
+                    'W'
+                }
+            } else if b & bit != 0 {
+                if u {
+                    'b'
+                } else {
+                    'B'
+                }
+            } else {
+                '.'
+            }
+        })
+        .collect()
+}
+
+/// Write every reachable telo position with its exact value to `out` (tab-separated: board,
+/// side to move, result for the side to move W/D/L, plies to the end with best play) and
+/// return a report: counts, distances, the size of the game tree, and estimates of the
+/// number of games without a repeated position.
+pub fn telo_database(out: &str, walks: u64, seed: u64) -> std::io::Result<String> {
+    use crate::solve::Value;
+    use std::collections::HashMap;
+    let s = crate::solve::solve(false);
+    let rules = s.rules;
+    let start = Position::startpos(Variant::Telo, false);
+
+    // The position graph, in discovery order (start = 0).
+    type K = (u64, u64, u64, u8);
+    let key = |p: &Position| (p.bb[0], p.bb[1], p.unmoved, p.stm.idx() as u8);
+    let mut index: HashMap<K, usize> = HashMap::new();
+    let mut pos: Vec<Position> = vec![start];
+    let mut kids: Vec<Vec<usize>> = Vec::new();
+    index.insert(key(&start), 0);
+    let mut buf = Vec::new();
+    let mut i = 0;
+    while i < pos.len() {
+        let p = pos[i];
+        let mut ch = Vec::new();
+        let v = s.value(&p);
+        if !matches!(v, Value::Win(0) | Value::Loss(0)) {
+            generate(&p, &rules, &mut buf);
+            for m in &buf {
+                let c = p.make(m);
+                let id = *index.entry(key(&c)).or_insert_with(|| {
+                    pos.push(c);
+                    pos.len() - 1
+                });
+                ch.push(id);
+            }
+        }
+        kids.push(ch);
+        i += 1;
+    }
+    let n = pos.len();
+    let val: Vec<Value> = pos.iter().map(|p| s.value(p)).collect();
+    // Game over because the side to move has no legal move (rather than a completed line).
+    let blocked: Vec<bool> = (0..n)
+        .map(|i| {
+            kids[i].is_empty() && {
+                generate(&pos[i], &rules, &mut buf);
+                matches!(
+                    crate::game::position_outcome(&pos[i], &rules, &buf),
+                    Outcome::Win(_, "blockade")
+                )
+            }
+        })
+        .collect();
+
+    // Table file.
+    let mut f = std::io::BufWriter::new(std::fs::File::create(out)?);
+    writeln!(f, "board\tto_move\tresult\tplies")?;
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|&i| {
+        let p = &pos[i];
+        (
+            (p.bb[0] | p.bb[1]).count_ones(),
+            telo_board(p.bb[0], p.bb[1], p.unmoved),
+            p.stm.idx(),
+        )
+    });
+    for &i in &order {
+        let p = &pos[i];
+        let (r, d) = match val[i] {
+            Value::Win(d) => ('W', d),
+            Value::Loss(d) => ('L', d),
+            Value::Draw => ('D', 0),
+        };
+        writeln!(
+            f,
+            "{}\t{}\t{}\t{}",
+            telo_board(p.bb[0], p.bb[1], p.unmoved),
+            if p.stm == Color::White { 'w' } else { 'b' },
+            r,
+            d
+        )?;
+    }
+    f.flush()?;
+
+    let mut o = String::new();
+    o.push_str("# The complete Fanoron-telo database\n\n");
+    o.push_str(&format!(
+        "Rules: engine defaults (a line wins only when all three of its stones have moved; a \
+         player with no legal move loses; repetition is a draw).\n\n{n} positions can be \
+         reached from the empty board. Every one is in the table with its exact result.\n\n"
+    ));
+    // Counts by stones on the board and value.
+    o.push_str("Positions by stones on the board (side to move's result):\n\nstones\tpositions\twin\tdraw\tloss\tof which game over\n");
+    for k in 0..=6u32 {
+        let (mut t, mut w, mut d, mut l, mut e) = (0, 0, 0, 0, 0);
+        for i in 0..n {
+            if (pos[i].bb[0] | pos[i].bb[1]).count_ones() != k {
+                continue;
+            }
+            t += 1;
+            match val[i] {
+                Value::Win(x) => {
+                    w += 1;
+                    e += (x == 0) as u32
+                }
+                Value::Loss(x) => {
+                    l += 1;
+                    e += (x == 0) as u32
+                }
+                Value::Draw => d += 1,
+            }
+        }
+        o.push_str(&format!("{k}\t{t}\t{w}\t{d}\t{l}\t{e}\n"));
+    }
+    let max_win = val
+        .iter()
+        .filter_map(|v| match v {
+            Value::Win(d) => Some(*d),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    let max_loss = val
+        .iter()
+        .filter_map(|v| match v {
+            Value::Loss(d) => Some(*d),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    o.push_str(&format!(
+        "\nLongest forced win: {max_win} plies. Longest a lost position can be resisted: {max_loss} plies.\n"
+    ));
+
+    // Optimal play: both sides keep the value of the position.
+    let mut seen = vec![false; n];
+    let mut stack = vec![0usize];
+    seen[0] = true;
+    while let Some(i) = stack.pop() {
+        for &c in &kids[i] {
+            let keeps = match (val[i], val[c]) {
+                (Value::Draw, Value::Draw) => true,
+                (Value::Win(d), Value::Loss(e)) => e + 1 == d,
+                (Value::Loss(d), Value::Win(e)) => e + 1 == d,
+                _ => false,
+            };
+            if keeps && !seen[c] {
+                seen[c] = true;
+                stack.push(c);
+            }
+        }
+    }
+    o.push_str(&format!(
+        "\nWith perfect play on both sides (every move keeps the draw), {} positions can occur; \
+         the drawing positions form cycles, so a perfectly played game never ends by itself \
+         and is ended by the repetition rule.\n",
+        seen.iter().filter(|&&x| x).count()
+    ));
+
+    // Exact counts of move sequences (positions may repeat) by length, and decisive games.
+    let plies = 40usize;
+    let mut cur = vec![0f64; n];
+    cur[0] = 1.0;
+    o.push_str("\nNumber of different move sequences from the empty board, by length in plies \
+                (exact up to the precision shown; positions may repeat), and how many games end at that ply, by a completed line or by leaving the opponent no legal move:\n\nplies\tsequences still going\tended by a line\tended by a blockade\n");
+    for len in 1..=plies {
+        let mut next = vec![0f64; n];
+        let (mut line, mut block) = (0f64, 0f64);
+        for i in 0..n {
+            if cur[i] == 0.0 {
+                continue;
+            }
+            for &c in &kids[i] {
+                if kids[c].is_empty() {
+                    if blocked[c] {
+                        block += cur[i];
+                    } else {
+                        line += cur[i];
+                    }
+                } else {
+                    next[c] += cur[i];
+                }
+            }
+        }
+        cur = next;
+        let going: f64 = cur.iter().sum();
+        let fmt = |x: f64| {
+            if x < 1e15 {
+                format!("{x:.0}")
+            } else {
+                format!("{x:.3e}")
+            }
+        };
+        if len <= 14 || len % 4 == 0 {
+            o.push_str(&format!(
+                "{len}\t{}\t{}\t{}\n",
+                fmt(going),
+                fmt(line),
+                fmt(block)
+            ));
+        }
+    }
+
+    // Games without a repeated position: Knuth's estimator over random self-avoiding games.
+    let mut rng = seed | 1;
+    let (mut sum_w, mut sum_w2, mut sum_a, mut sum_a2) = (0f64, 0f64, 0f64, 0f64);
+    let mut longest = 0usize;
+    let mut on_path = vec![false; n];
+    for _ in 0..walks {
+        let mut path = vec![0usize];
+        on_path[0] = true;
+        let mut weight = 1f64;
+        let won;
+        loop {
+            let i = *path.last().unwrap();
+            if kids[i].is_empty() {
+                won = true;
+                break;
+            }
+            let free: Vec<usize> = kids[i].iter().copied().filter(|&c| !on_path[c]).collect();
+            // Duplicate children (two moves to the same position) count once per move.
+            if free.is_empty() {
+                won = false;
+                break;
+            }
+            weight *= free.len() as f64;
+            let c = free[(xorshift(&mut rng) % free.len() as u64) as usize];
+            on_path[c] = true;
+            path.push(c);
+        }
+        longest = longest.max(path.len() - 1);
+        for &p in &path {
+            on_path[p] = false;
+        }
+        let ww = if won { weight } else { 0.0 };
+        sum_w += ww;
+        sum_w2 += ww * ww;
+        sum_a += weight;
+        sum_a2 += weight * weight;
+    }
+    let w = walks as f64;
+    let se = |s: f64, s2: f64| ((s2 / w - (s / w).powi(2)).max(0.0) / w).sqrt();
+    o.push_str(&format!(
+        "\nGames in which no position ever repeats (estimated from {walks} random such games, \
+         Knuth's method; the spread of such estimates is wide, so read only the order of \
+         magnitude):\n\n- ending in a win: about {:.1e} (standard error {:.1e})\n- all of them \
+         (ending in a win, or when every move would repeat a position): about {:.1e} (standard \
+         error {:.1e})\n- longest seen: {longest} plies\n",
+        sum_w / w,
+        se(sum_w, sum_w2),
+        sum_a / w,
+        se(sum_a, sum_a2)
+    ));
+    Ok(o)
+}
