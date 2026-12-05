@@ -145,6 +145,211 @@ fn study_main(args: &[String]) {
                 None => println!("no loss in 100000 games"),
             }
         }
+        "tb-build" => {
+            // study tb-build <dimy|sivy> <max-stones> <dir> [blockade-draws|blockade-wins]
+            use fanorona_engine::egtb as dimy;
+            let rules = dimy::TbRules { blockade: blockade_arg(args) };
+            let t0 = std::time::Instant::now();
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::build(v, num(2, 6) as usize, rules, threads, |l| eprintln!("{l}"));
+            eprintln!("total {:.1}s", t0.elapsed().as_secs_f64());
+            tb.save(arg(3)).expect("save tables");
+            print!("{}", dimy::report(&tb));
+        }
+        "tb-measure" => {
+            // study tb-measure <dimy|sivy> <dir> <max-stones> <positions> <node-limit> [configs...]
+            // configs: full no-sym no-merge no-etc no-order no-tt plain
+            use fanorona_engine::egtb as dimy;
+            let rules = dimy::TbRules { blockade: blockade_arg(args) };
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::Tablebase::load(v, arg(2), rules, num(3, 7) as usize).expect("load");
+            // Only positions with at most this many stones (env TB_MEASURE_MAX, default all).
+            let max_measure: u32 = std::env::var("TB_MEASURE_MAX").ok().and_then(|s| s.parse().ok()).unwrap_or(64);
+            // positions: a number (random games) or games.tsv[:every] (moves in column 5, every Nth position)
+            let positions = if let Ok(n) = arg(4).parse::<usize>() {
+                dimy::sample_positions(v, n, 9, 12345)
+            } else {
+                let (file, every) = arg(4).split_once(':').map(|(f, e)| (f, e.parse().unwrap_or(50))).unwrap_or((arg(4), 50usize));
+                let text = std::fs::read_to_string(file).expect("games file");
+                let mut out = Vec::new();
+                let mut k = 0usize;
+                for line in text.lines() {
+                    let Some(moves) = line.split('\t').nth(4) else { continue };
+                    let mut g = fanorona_engine::game::Game::new(
+                        fanorona_engine::position::Position::startpos(v, false),
+                        fanorona_engine::rules::Rules::default(),
+                    );
+                    for m in moves.split_whitespace() {
+                        if g.play_str(m).is_err() || g.outcome() != fanorona_engine::game::Outcome::Ongoing {
+                            break;
+                        }
+                        if g.pos.occupied().count_ones() > 9 && g.pos.occupied().count_ones() <= max_measure {
+                            k += 1;
+                            if k % every == 0 {
+                                out.push(g.pos);
+                            }
+                        }
+                    }
+                }
+                out
+            };
+            let limit = num(5, 2_000_000);
+            let _ = max_measure;
+            println!("tables up to {} stones, {} positions with more stones, node limit {}", tb.max_stones, positions.len(), limit);
+            println!("config\tproven\twin\tdraw\tloss\tnodes_total\tnodes_median\tnodes_max\tseconds");
+            let names: Vec<&str> = if args.len() > 6 { args[6..].iter().map(|s| s.as_str()).collect() } else { vec!["full"] };
+            for name in names {
+                let mut cfg = dimy::SolverConfig::default();
+                match name {
+                    "no-sym" => cfg.symmetry = false,
+                    "no-merge" => cfg.merge_children = false,
+                    "no-etc" => cfg.etc = false,
+                    "no-order" => cfg.ordering = false,
+                    "no-tt" => cfg.tt = false,
+                    "plain" => cfg = dimy::SolverConfig { tt: false, symmetry: false, merge_children: false, etc: false, ordering: false },
+                    _ => {}
+                }
+                let t0 = std::time::Instant::now();
+                let (mut proven, mut w, mut d, mut l) = (0, 0, 0, 0);
+                let mut nodes: Vec<u64> = Vec::new();
+                for p in &positions {
+                    let mut s = dimy::Solver::new(&tb, cfg);
+                    s.node_limit = limit;
+                    let v = s.value(p, 200);
+                    nodes.push(s.nodes);
+                    if let Some(v) = v {
+                        proven += 1;
+                        match v { dimy::Wdl::Win => w += 1, dimy::Wdl::Draw => d += 1, dimy::Wdl::Loss => l += 1 }
+                    }
+                }
+                let total: u64 = nodes.iter().sum();
+                nodes.sort();
+                println!("{name}\t{proven}\t{w}\t{d}\t{l}\t{total}\t{}\t{}\t{:.1}", nodes[nodes.len() / 2], nodes[nodes.len() - 1], t0.elapsed().as_secs_f64());
+            }
+        }
+        "tb-verify" => {
+            // study tb-verify <dimy|sivy> <dir> <big-max> <small-max> <samples-per-table>
+            // Solve positions of the big tables with the proof search on the small ones; compare.
+            use fanorona_engine::egtb as dimy;
+            let rules = dimy::TbRules { blockade: blockade_arg(args) };
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let big = dimy::Tablebase::load(v, arg(2), rules, num(3, 9) as usize).expect("load");
+            let small = dimy::Tablebase::load(v, arg(2), rules, num(4, 6) as usize).expect("load");
+            let per = num(5, 200);
+            let tpl = fanorona_engine::position::Position::startpos(v, false);
+            let mut seed = 0x9E3779B97F4A7C15u64;
+            let (mut agree, mut differ, mut unproven, mut nodes) = (0u64, 0u64, 0u64, 0u64);
+            for total in small.max_stones + 1..=big.max_stones {
+                for a in 1..total {
+                    let b = total - a;
+                    let sz = big.size(a, b);
+                    for _ in 0..per {
+                        seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17;
+                        let (us, them) = big.unindex(seed % sz, a, b);
+                        let mut p = tpl;
+                        p.bb = [us, them];
+                        p.stm = fanorona_engine::position::Color::White;
+                        p.fullmove = 40;
+                        let truth = big.probe(us, them).unwrap();
+                        let mut s = dimy::Solver::new(&small, dimy::SolverConfig::default());
+                        s.node_limit = 5_000_000;
+                        let got = s.value(&p, 200);
+                        nodes += s.nodes;
+                        let want = if truth > 0 { dimy::Wdl::Win } else if truth < 0 { dimy::Wdl::Loss } else { dimy::Wdl::Draw };
+                        match got {
+                            None => unproven += 1,
+                            Some(g) if g == want => agree += 1,
+                            Some(g) => { differ += 1; println!("DIFFER {a}-{b} {} got {} want {}", p.to_fen(), g.name(), want.name()); }
+                        }
+                    }
+                }
+            }
+            println!("agree {agree} differ {differ} unproven {unproven} nodes {nodes}");
+        }
+        "tb-check" => {
+            // study tb-check <dimy|sivy> <dir> <max-stones> <depth> <FEN...>: plain full-width
+            // minimax with table leaves (no cache, no pruning) - an independent check of tb-solve.
+            use fanorona_engine::egtb as dimy;
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::Tablebase::load(v, arg(2), dimy::TbRules { blockade: blockade_arg(args) }, num(3, 9) as usize).expect("load");
+            let pos = fanorona_engine::position::Position::from_fen(&args[5..].join(" ")).expect("FEN");
+            // 2 = unknown
+            fn mm(p: &fanorona_engine::position::Position, tb: &dimy::Tablebase, d: u32, nodes: &mut u64) -> i8 {
+                *nodes += 1;
+                if (p.occupied().count_ones() as usize) <= tb.max_stones {
+                    return tb.probe(p.us(), p.them()).unwrap().signum() as i8;
+                }
+                let mut buf = Vec::new();
+                fanorona_engine::moves::generate(p, &fanorona_engine::rules::Rules::default(), &mut buf);
+                if buf.is_empty() { return -1; }
+                if d == 0 { return 2; }
+                let (mut best, mut unknown) = (-1i8, false);
+                for m in &buf {
+                    let c = mm(&p.make(m), tb, d - 1, nodes);
+                    if c == 2 { unknown = true; continue; }
+                    best = best.max(-c);
+                    if best == 1 { return 1; }
+                }
+                if unknown { 2 } else { best }
+            }
+            let mut buf = Vec::new();
+            fanorona_engine::moves::generate(&pos, &fanorona_engine::rules::Rules::default(), &mut buf);
+            let g = pos.variant.geometry();
+            for d in 1..=num(4, 6) as u32 {
+                let mut nodes = 0;
+                let vals: Vec<String> = buf.iter().map(|m| {
+                    let c = mm(&pos.make(m), &tb, d - 1, &mut nodes);
+                    format!("{}={}", m.path(g), match c { 2 => "?", 1 => "loss", 0 => "draw", _ => "win" })
+                }).collect();
+                println!("depth {d} nodes {nodes}: {}", vals.join(" "));
+            }
+        }
+        "tb-bundle" => {
+            // study tb-bundle <dimy|sivy> <dir> <max-stones> <out-file> [blockade-...]: one file
+            // for the app (WebAssembly `tb_load`) or for TablebasePath. Builds if <dir> has none.
+            use fanorona_engine::egtb as dimy;
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let rules = dimy::TbRules { blockade: blockade_arg(args) };
+            let max = num(3, 6) as usize;
+            let mut tb = dimy::Tablebase::load(v, arg(2), rules, max).expect("load");
+            if tb.max_stones < max {
+                tb = dimy::build(v, max, rules, threads, |l| eprintln!("{l}"));
+            }
+            std::fs::write(arg(4), tb.to_bundle()).expect("write bundle");
+        }
+        "tb-solve" => {
+            // study tb-solve <dimy|sivy> <dir> <max-stones> <seconds> <FEN or moves from the start...>
+            use fanorona_engine::egtb as dimy;
+            let rules = dimy::TbRules { blockade: blockade_arg(args) };
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::Tablebase::load(v, arg(2), rules, num(3, 8) as usize).expect("load");
+            let rest: Vec<&str> = args[5..].iter().map(|s| s.as_str()).filter(|a| !a.starts_with("blockade-")).collect();
+            let pos = if rest.len() > 2 && rest[0].contains('/') {
+                fanorona_engine::position::Position::from_fen(&rest.join(" ")).expect("FEN")
+            } else {
+                let mut g = fanorona_engine::game::Game::new(
+                    fanorona_engine::position::Position::startpos(v, false),
+                    fanorona_engine::rules::Rules::default(),
+                );
+                for m in fanorona_engine::protocol::split_moves(&rest) {
+                    g.play_str(&m).expect("move");
+                }
+                g.pos
+            };
+            println!("{}\ntables up to {} stones", pos.to_fen(), tb.max_stones);
+            let mut s = dimy::Solver::new(&tb, dimy::SolverConfig::default());
+            s.deadline = fanorona_engine::clock::now_ms() + 1000.0 * num(4, 10) as f64;
+            let t0 = std::time::Instant::now();
+            let v = s.analyse(&pos, 200);
+            let g = pos.variant.geometry();
+            for mv in &v {
+                println!("{}\t{}", mv.mv.path(g), mv.value.map(|w| w.name()).unwrap_or("?"));
+            }
+            println!(
+                "nodes {} cache {} merged {} etc {} tb-probes {} time {:.1}s",
+                s.nodes, s.cache_len(), s.merged, s.etc_hits, s.tb_hits, t0.elapsed().as_secs_f64()
+            );
+        }
         "tablebase" => {
             let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
             let max = num(2, 4) as usize;
@@ -218,5 +423,16 @@ fn study_main(args: &[String]) {
              study selfplay <variant> <games> <depth> <noise> <random-plies> <sample-permille> <games-file> <samples-file> [seed] | \
              study evalmatch <variant> <depth|Nms> <pairs> <random-plies> <evalA> <evalB> [seed]"
         ),
+    }
+}
+
+fn blockade_arg(args: &[String]) -> fanorona_engine::rules::Blockade {
+    use fanorona_engine::rules::Blockade;
+    if args.iter().any(|a| a == "blockade-draws") {
+        Blockade::Draw
+    } else if args.iter().any(|a| a == "blockade-wins") {
+        Blockade::Win
+    } else {
+        Blockade::Lose
     }
 }

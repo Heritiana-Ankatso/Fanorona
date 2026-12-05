@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "tables": "mkdir -p public/tables && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle dimy none 6 public/tables/dimy-6.ftb && gzip -9 -f public/tables/dimy-6.ftb"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.7",

@@ -2,6 +2,7 @@
 //! engine with strength levels, and the FEP text protocol.
 
 pub mod clock;
+pub mod egtb;
 pub mod eval;
 pub mod game;
 pub mod geometry;

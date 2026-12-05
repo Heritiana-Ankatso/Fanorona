@@ -39,6 +39,17 @@ export class FanoronaEngine {
     return this.decoder.decode(new Uint8Array(this.exports.memory.buffer, out, len));
   }
 
+  /**
+   * Load endgame tables (a bundle from `fanorona-engine study tb-bundle`, as bytes).
+   * Returns the largest number of stones covered, or 0 if the bytes are not a bundle.
+   */
+  loadTables(bytes) {
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const ptr = this.exports.fep_alloc(data.length);
+    new Uint8Array(this.exports.memory.buffer, ptr, data.length).set(data);
+    return this.exports.tb_load(ptr, data.length);
+  }
+
   /** The move from a "bestmove ..." line, or null for "bestmove none". */
   static bestmove(reply) {
     const line = reply.split('\n').find((l) => l.startsWith('bestmove '));

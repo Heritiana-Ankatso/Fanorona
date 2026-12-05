@@ -191,6 +191,11 @@ saved it. The ending is the forced Laka exit in its pure form.
 
 ## Endgames (tablebases)
 
+Tables now reach **9 stones in dimy** (1.6 billion positions) and **6 stones in Sivy**
+([tablebase-dimy-9.txt](results/tablebase-dimy-9.txt), [tablebase-sivy-6.txt](results/tablebase-sivy-6.txt)).
+With the proof search on top of them, every dimy position tested from real games with 10 or
+more stones was solved exactly ([dimy-exact.md](results/dimy-exact.md)).
+
 The 9×5 tables reproduce the published figures exactly: with 2 stones each, the side to move
 wins 57.0%, draws 35.2% and loses 7.7% of positions (Schadd et al. 2008: 57.0 / 35.2 / 7.8).
 This validates the move generator and the tables.
@@ -278,11 +283,11 @@ d3-e3A and f2-e3A keep the balance; the other three give Black about two thirds 
 Schadd et al. found d3-e3A and f2-e3A to be draws and e2-e3A likely lost for White. *Observed,
 matches published proof.*
 
-**Fanoron-dimy**: b3-c3W, c2-c3A and d2-c3A are **proven losses** for White (Black mates in
-11, 23 and 13 plies). b3-c3A leaves Black three stones ahead (score 306) at depth 29. Only **b2-c3A** holds
-(score 4 at depth 30, almost certainly a draw), and it also scores 0.878 for White in
-depth-4 self-play while the other first moves lose almost every game. *Proven for the three
-losses, observed for the rest.*
+**Fanoron-dimy is a draw, and b2-c3A is White's only first move that does not lose.**
+c2-c3A, d2-c3A, b3-c3A and b3-c3W are all **proven losses** for White. The engine's proof
+search on 7-stone endgame tables settles this in about a second ([dimy-exact.md](results/dimy-exact.md));
+it agrees with Schadd et al. (5×5 is a draw). b2-c3A also scores 0.878 for White in depth-4
+self-play while the other first moves lose almost every game. *Proven.*
 
 ## What is not settled yet
 
