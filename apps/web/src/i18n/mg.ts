@@ -397,4 +397,5 @@ export const MG: Record<string, string> = {
   "Endgame tables up to {n} stones ({mb} MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato {n} ({mb} MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
   "Endgame tables up to 5 stones (13 MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 5 (13 MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
   "Fanoron-tsivy endgames": "Fiafaran'ny Fanoron-tsivy",
+  "Loses with best play": "Mampresy raha milalao tsara indrindra",
 };

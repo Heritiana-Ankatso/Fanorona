@@ -665,6 +665,30 @@ function renderBoard(): void {
     }
   }
 
+  // Analysis on: a cross on stones and steps whose every move is proven to lose.
+  const lose = human ? provenLosingNow() : null;
+  if (lose) {
+    const legal = game.legalMoves();
+    const allLose = (ms: Move[]) => ms.length > 0 && ms.every((m) => lose.has(toStored(game.position, m)));
+    const cross = (c: number, big: boolean) => {
+      const [x, y] = xy(c);
+      const d = R * (big ? 0.62 : 0.3);
+      const cx = big ? x : x + R * 0.62;
+      const cy = big ? y : y - R * 0.62;
+      return `<g class="losing-mark"><title>${t('Loses with best play')}</title><circle cx="${cx}" cy="${cy}" r="${d * 1.25}"/><path d="M${cx - d * 0.6} ${cy - d * 0.6}L${cx + d * 0.6} ${cy + d * 0.6}M${cx + d * 0.6} ${cy - d * 0.6}L${cx - d * 0.6} ${cy + d * 0.6}"/></g>`;
+    };
+    if (!partial) {
+      const from = new Set(legal.flatMap((m) => (m.type === 'move' ? [m.from] : [])));
+      for (const c of from) if (allLose(legal.filter((m) => m.type === 'move' && m.from === c))) parts.push(cross(c, false));
+      for (const m of legal) if (m.type === 'drop' && lose.has(toStored(game.position, m))) parts.push(cross(m.to, true));
+    } else {
+      for (const st of ns.steps) {
+        const ms = legal.filter((m) => sameStart(m, partial!.from, partial!.steps) && m.steps.length > partial!.steps.length && m.steps[partial!.steps.length].dir === st.dir);
+        if (allLose(ms)) parts.push(cross(st.to, false));
+      }
+    }
+  }
+
   // Engine's best move (analysis on).
   const bp = bestPath(pos);
   if (bp) {
@@ -1146,6 +1170,14 @@ function renderGraph(view: AnalysisView, at: number): void {
 }
 
 /** Points of the engine's best move in the position on the board, for the arrow. */
+/** Stored moves proven to lose in the live position (analysis on), or null. */
+function provenLosingNow(): Set<string> | null {
+  if (!showAnalysis || viewPly !== null || animPos) return null;
+  const e = analysisView()?.evals[game.history.length];
+  const list = provenLosing(e?.proof);
+  return list.length ? new Set(list) : null;
+}
+
 function bestPath(pos: Position): number[] | null {
   if (!showAnalysis || partial?.steps.length || animPos) return null;
   const at = viewPly ?? game.history.length;

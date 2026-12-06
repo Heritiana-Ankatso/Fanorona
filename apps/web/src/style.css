@@ -393,6 +393,9 @@ select, input[type='number'] { border: 1px solid var(--line); background: var(--
 .j-blunder { color: #d0312d; font-weight: 700; }
 .moves .mv i { font-style: normal; font-weight: 700; font-size: 12px; }
 .best-path { fill: none; stroke: var(--select); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 16; opacity: .9; }
+.losing-mark { pointer-events: none; }
+.losing-mark circle { fill: #b3261e; opacity: .92; }
+.losing-mark path { stroke: #fff; stroke-width: 4; stroke-linecap: round; fill: none; }
 .best-end { fill: none; stroke: var(--select); stroke-width: 5; opacity: .9; }
 
 /* Record dialog */
