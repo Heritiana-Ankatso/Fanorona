@@ -127,6 +127,28 @@ Best and worst replies (at least 200 games), score for White:
 | f2-e3A | d5-d4A | 0.327 | c3-d4W | 0.646 |
 | e2-e3A | f4-e5W | 0.098 | f4-e5W | 0.098 |
 
+### Depth 3, second run (1,000,000 games)
+
+Run on a laptop, 2026-12-06 (the games stay private; only these totals are published). Same ranking and scores as the 200,000-game run above, within a percentage point: the depth-3 picture is stable.
+
+| First move | Games | White wins | Draws | Black wins | White score |
+| --- | --- | --- | --- | --- | --- |
+| d2-e3A | 200,496 | 44.4% | 44.8% | 10.8% | 0.668 |
+| d3-e3A | 199,888 | 34.6% | 48.4% | 16.9% | 0.588 |
+| d3-e3W | 199,491 | 18.2% | 40.1% | 41.7% | 0.383 |
+| f2-e3A | 200,311 | 22.0% | 27.6% | 50.3% | 0.358 |
+| e2-e3A | 199,814 | 2.2% | 14.6% | 83.2% | 0.095 |
+
+Best and worst replies (at least 200 games), score for White:
+
+| First move | Best reply for Black | Score | Worst reply for Black | Score |
+| --- | --- | --- | --- | --- |
+| d2-e3A | g4-g5W-f4A-g3A | 0.658 | g4-g5W-f4A | 0.671 |
+| d3-e3A | f4-f3A | 0.588 | c3-d3A | 0.626 |
+| d3-e3W | d4-c3A | 0.370 | b4-c3A | 0.507 |
+| f2-e3A | d5-d4A | 0.329 | c3-d4W | 0.635 |
+| e2-e3A | f4-e5W | 0.095 | f4-e5W | 0.095 |
+
 ### Depth 4 (18,721 games)
 
 | First move | Games | White wins | Draws | Black wins | White score |
