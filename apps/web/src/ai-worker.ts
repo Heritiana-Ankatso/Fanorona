@@ -6,6 +6,7 @@
  */
 import { parseFen, parseLegal, type RuleOptions } from '@fanorona/rules';
 import { chooseMove, type SearchResult } from './ai';
+import { bestTableBytes } from './tables';
 import { FanoronaEngine } from '../../../engine/wasm/fanorona-engine.js';
 import wasmUrl from '../../../engine/wasm/fanorona_engine.wasm?url';
 
@@ -33,23 +34,14 @@ function loadEngine(): Promise<FanoronaEngine | null> {
 }
 
 /**
- * Fanoron-dimy endgame tables up to 6 stones (about 5 MB, built by CI into public/tables).
- * With them the engine plays dimy perfectly in practice from levels 7 up: it proves which
- * moves win, draw or lose and never plays a proven losing move. Without them it builds
- * 5-stone tables itself, which proves fewer positions in time.
+ * Fanoron-dimy endgame tables: up to 7 stones when downloaded in Settings, else the
+ * 6 stones shipped with the app (src/tables.ts). With them the engine plays dimy
+ * perfectly in practice from levels 7 up: it proves which moves win, draw or lose and
+ * never plays a proven losing move. Without them it builds 5-stone tables itself.
  */
 function loadTables(e: FanoronaEngine): Promise<number> {
-  tables ??= fetch(new URL('tables/dimy-6.ftb.gz', self.location.href))
-    .then(async (r) => {
-      if (!r.ok) return 0;
-      let bytes = new Uint8Array(await r.arrayBuffer());
-      // Some servers unpack .gz files on the way (Content-Encoding: gzip), others don't.
-      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-      }
-      return e.loadTables(bytes);
-    })
+  tables ??= bestTableBytes(self.location.href)
+    .then((bytes) => (bytes ? e.loadTables(bytes) : 0))
     .catch(() => 0);
   return tables;
 }

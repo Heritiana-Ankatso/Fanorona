@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { Game, loadRecord, toFen } from '@fanorona/rules';
 import { analyse, judge, scoreText, type PositionEval } from '../src/analysis';
 // @ts-expect-error plain JS module without types
@@ -45,3 +47,39 @@ describe('game analysis', () => {
     expect(verdicts.every((v) => v !== null)).toBe(true);
   }, 30000);
 });
+
+describe('proven results (proof search)', () => {
+  it('parses the engine reply to "exact"', async () => {
+    const { parseExact, provenLosing, pvOfReply } = await import('../src/analysis');
+    const p = parseExact('move b2 9A\tpath b2-c3A\tvalue draw\nmove c2 8A\tpath c2-c3A\tvalue loss\nmove d2 7A\tpath d2-c3A\tvalue unknown\nexact unknown\n');
+    expect(p).toEqual({ value: null, moves: { 'b2 9A': 'draw', 'c2 8A': 'loss' } });
+    expect(provenLosing(p!)).toEqual(['c2 8A']);
+    expect(provenLosing({ value: 'loss', moves: { 'c2 8A': 'loss' } })).toEqual([]);
+    expect(pvOfReply('info depth 3 score cp 10 nodes 5 time 1 pv b2 9A c4 1W d2 7A\nbestmove b2 9A\n')).toEqual(['b2 9A', 'c4 1W', 'd2 7A']);
+    expect(pvOfReply('info depth 1 score cp 0 nodes 5 time 1 pv @b2 @a1\n')).toEqual(['@b2', '@a1']);
+  });
+
+  // Needs the 6-stone tables (npm run tables -w apps/web); skipped without them.
+  const tables = new URL('../public/tables/dimy-6.ftb.gz', import.meta.url);
+  it.skipIf(!existsSync(tables))('proves the dimy first moves that lose, and calls such a move a losing move', async () => {
+    const e = await engine();
+    (e as unknown as { loadTables(b: Uint8Array): number }).loadTables(gunzipSync(readFileSync(tables)));
+    const g = new Game({ variant: 'dimy' });
+    g.play(g.legalMoves().find((m) => require_path(g, m) === 'c2-c3A')!);
+    const moves = g.history.map((h) => h.stored);
+    const turns = [g.start.turn, ...g.history.map((h) => h.after.turn)] as (1 | 2)[];
+    const evals: PositionEval[] = [];
+    analyse((l) => e.command(l), { startFen: toFen(g.start), moves, options: { ...g.options }, movetimeMs: 50, exactMs: 20000, fromPly: 0 }, (p) => evals.push(p), false);
+    const proof = evals[0].proof!;
+    expect(proof.moves['b2 9A']).toBe('draw');
+    expect(proof.moves['c2 8A']).toBe('loss');
+    const v = judge(evals, moves, turns, false);
+    expect(v[0]?.proven).toBe('loss');
+    expect(v[0]?.judgement).toBe('blunder');
+  }, 120000);
+});
+
+import { toPointPath, type Move } from '@fanorona/rules';
+function require_path(g: Game, m: Move): string {
+  return toPointPath(g.position, m);
+}

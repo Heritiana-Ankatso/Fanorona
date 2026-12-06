@@ -13,7 +13,18 @@ let worker: Worker | null = null;
 let nextId = 1;
 const pending = new Map<number, (r: SearchResult | null) => void>();
 
+/** New endgame tables were downloaded or removed: start a fresh worker for the next move. */
+let staleWorker = false;
+export function tablesChanged(): void {
+  staleWorker = true;
+}
+
 function getWorker(): Worker {
+  if (worker && staleWorker && pending.size <= 1) { // only the request being sent
+    worker.terminate();
+    worker = null;
+  }
+  staleWorker = false;
   if (!worker) {
     worker = new Worker(new URL('./ai-worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e: MessageEvent<{ id: number; result: SearchResult | null; source?: string }>) => {
