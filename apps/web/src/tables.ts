@@ -4,7 +4,7 @@
  * - Shipped with the app (built by CI into public/tables): dimy up to 6 stones (5 MB),
  *   Sivy up to 4 stones (0.6 MB).
  * - Optional downloads from Settings, kept in the Cache API on this device: dimy up to
- *   7 stones (30 MB; proves the dimy start in 2.5 s instead of 9 s) and Sivy up to
+ *   7 stones (11 MB; proves the dimy start in 2.5 s instead of 9 s) and Sivy up to
  *   5 stones (13 MB; proves more Sivy endgames).
  *
  * Works in the page (download, remove) and in the workers (load the best tables there).
@@ -28,7 +28,7 @@ export interface TableSet {
 }
 
 export const TABLE_SETS: Record<TableGame, TableSet> = {
-  dimy: { base: 'dimy-6.ftb.gz', full: 'dimy-7.ftb.gz', stones: 7, mb: 30 },
+  dimy: { base: 'dimy-6.ftb.gz', full: 'dimy-7.ftb.gz', stones: 7, mb: 11 },
   tsivy: { base: 'sivy-4.ftb.gz', full: 'sivy-5.ftb.gz', stones: 5, mb: 13 },
 };
 
@@ -97,7 +97,7 @@ export async function downloadFullTables(g: TableGame, onProgress: (f: number) =
       const bytes = await fetchWithProgress(url, set.mb, onProgress, signal);
       // Check it really is a table bundle before keeping it (an app shell may answer with a page).
       const raw = await gunzip(bytes);
-      if (raw.length < 7 || String.fromCharCode(...raw.subarray(0, 4)) !== 'FTB1' || raw[4] !== (g === 'dimy' ? 1 : 2) || raw[6] < set.stones) throw new Error('bad-file');
+      if (raw.length < 7 || !['FTB1', 'FTB2'].includes(String.fromCharCode(...raw.subarray(0, 4))) || raw[4] !== (g === 'dimy' ? 1 : 2) || raw[6] < set.stones) throw new Error('bad-file');
       const cache = await caches.open(CACHE);
       await cache.put(keyOf(g), new Response(bytes as BlobPart, { headers: { 'content-type': 'application/octet-stream' } }));
       onProgress(1);

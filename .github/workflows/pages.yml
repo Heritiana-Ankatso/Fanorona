@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       # Endgame tables shipped with the app: dimy up to 6 stones (5 MB), Sivy up to 4 (0.6 MB).
       - run: npm run tables -w apps/web
-      # Optional downloads: dimy up to 7 stones (about 30 MB) and Sivy up to 5 (13 MB) from Settings (src/tables.ts),
+      # Optional downloads: dimy up to 7 stones (about 11 MB, compact) and Sivy up to 5 (13 MB) from Settings (src/tables.ts),
       # for the website and the Android app. Not shipped inside the APK.
       - run: npm run tables:full -w apps/web
       - run: npm run build
