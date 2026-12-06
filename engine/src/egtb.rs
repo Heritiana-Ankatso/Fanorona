@@ -1458,7 +1458,13 @@ mod compact_tests {
     /// of the smaller tables.
     #[test]
     fn compact_bundle_matches_full() {
-        let full = Tablebase::build_here(Variant::Dimy, 4, TbRules { blockade: Blockade::Lose });
+        let full = Tablebase::build_here(
+            Variant::Dimy,
+            4,
+            TbRules {
+                blockade: Blockade::Lose,
+            },
+        );
         let c = Tablebase::from_bundle(&full.to_compact_bundle(3)).expect("compact");
         assert_eq!(c.dtm_max, 3);
         for total in 2..=4usize {

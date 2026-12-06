@@ -338,7 +338,10 @@ impl Searcher {
                 if win.is_some() && tb.wdl_only(root.occupied().count_ones() as usize) {
                     let mut conv = crate::egtb::Solver::new(
                         &tb,
-                        crate::egtb::SolverConfig { wdl_exact: false, ..Default::default() },
+                        crate::egtb::SolverConfig {
+                            wdl_exact: false,
+                            ..Default::default()
+                        },
                     );
                     conv.deadline = start + budget * 1.6;
                     let cv = conv.analyse(&root, 200);
