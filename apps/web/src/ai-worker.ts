@@ -6,7 +6,7 @@
  */
 import { parseFen, parseLegal, type RuleOptions } from '@fanorona/rules';
 import { chooseMove, type SearchResult } from './ai';
-import { bestTableBytes } from './tables';
+import { bestTableBytes, tableGame, type TableGame } from './tables';
 import { FanoronaEngine } from '../../../engine/wasm/fanorona-engine.js';
 import wasmUrl from '../../../engine/wasm/fanorona_engine.wasm?url';
 
@@ -24,7 +24,6 @@ export interface AiRequest {
 }
 
 let engine: Promise<FanoronaEngine | null> | null = null;
-let tables: Promise<number> | null = null;
 
 function loadEngine(): Promise<FanoronaEngine | null> {
   engine ??= FanoronaEngine.load(new URL(wasmUrl, self.location.href))
@@ -34,16 +33,20 @@ function loadEngine(): Promise<FanoronaEngine | null> {
 }
 
 /**
- * Fanoron-dimy endgame tables: up to 7 stones when downloaded in Settings, else the
- * 6 stones shipped with the app (src/tables.ts). With them the engine plays dimy
- * perfectly in practice from levels 7 up: it proves which moves win, draw or lose and
- * never plays a proven losing move. Without them it builds 5-stone tables itself.
+ * Endgame tables (src/tables.ts): the downloaded ones when present, else the ones shipped
+ * with the app. With them the engine plays dimy perfectly in practice from levels 7 up:
+ * it proves which moves win, draw or lose and never plays a proven losing move.
  */
-function loadTables(e: FanoronaEngine): Promise<number> {
-  tables ??= bestTableBytes(self.location.href)
-    .then((bytes) => (bytes ? e.loadTables(bytes) : 0))
-    .catch(() => 0);
-  return tables;
+const tables = new Map<TableGame, Promise<number>>();
+function loadTables(e: FanoronaEngine, g: TableGame): Promise<number> {
+  let p = tables.get(g);
+  if (!p) {
+    p = bestTableBytes(g, self.location.href)
+      .then((bytes) => (bytes ? e.loadTables(bytes) : 0))
+      .catch(() => 0);
+    tables.set(g, p);
+  }
+  return p;
 }
 
 function engineMove(e: FanoronaEngine, req: AiRequest): string | null {
@@ -56,20 +59,14 @@ function engineMove(e: FanoronaEngine, req: AiRequest): string | null {
   return FanoronaEngine.bestmove(e.command(`go level ${req.level}`));
 }
 
-/** 5 x 5 board (Fanoron-dimy): five ranks of five points. */
-function isDimy(fen: string): boolean {
-  const ranks = fen.split(' ')[0].split('/');
-  const width = ranks[0].replace(/\d/g, (d) => '.'.repeat(Number(d))).length;
-  return ranks.length === 5 && width === 5;
-}
-
 self.onmessage = async (ev: MessageEvent<AiRequest>) => {
   const req = ev.data;
   let result: SearchResult | null = null;
   let source = 'engine';
   const e = await loadEngine();
-  // Strong dimy play: wait for the tables (fetched once, then cached by the service worker).
-  if (e && req.level >= 7 && isDimy(req.fen)) await loadTables(e);
+  // Strong play: wait for the tables (fetched once, then cached by the service worker).
+  const g = tableGame(req.fen);
+  if (e && req.level >= 7 && g) await loadTables(e, g);
   if (e) {
     try {
       const move = engineMove(e, req);

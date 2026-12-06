@@ -348,8 +348,6 @@ export const FR: Record<string, string> = {
   "Remove": "Retirer",
   "Download": "Télécharger",
   "Perfect Fanoron-dimy": "Fanoron-dimy parfait",
-  "Endgame tables up to 7 stones are on this device.": "Les tables de finales jusqu'à 7 pierres sont sur cet appareil.",
-  "Endgame tables up to 7 stones ({n} MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 7 pierres ({n} Mo) : l'ordinateur et l'analyse prouvent plus de positions",
   "Endgame tables up to 7 stones (30 MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 7 pierres (30 Mo) : l'ordinateur et l'analyse prouvent plus de positions",
   "Downloading… {n}%": "Téléchargement… {n} %",
   "Endgame tables ready: used from the next computer move and analysis.": "Tables de finales prêtes : utilisées dès le prochain coup de l'ordinateur et la prochaine analyse.",
@@ -390,4 +388,8 @@ export const FR: Record<string, string> = {
   "{side} to move. Press ▶ to play the move.": "{side} au trait. Appuyez sur ▶ pour jouer le coup.",
   "{side} to move. Press ▶ to play the moves.": "{side} au trait. Appuyez sur ▶ pour jouer les coups.",
   "{side} to play": "{side} joue",
+  "Endgame tables up to {n} stones are on this device.": "Les tables de finales jusqu'à {n} pierres sont sur cet appareil.",
+  "Endgame tables up to {n} stones ({mb} MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à {n} pierres ({mb} Mo) : l'ordinateur et l'analyse prouvent plus de positions",
+  "Endgame tables up to 5 stones (13 MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 5 pierres (13 Mo) : l'ordinateur et l'analyse prouvent plus de positions",
+  "Fanoron-tsivy endgames": "Finales de Fanoron-tsivy",
 };

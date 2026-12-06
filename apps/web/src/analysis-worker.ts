@@ -6,13 +6,13 @@
 import { FanoronaEngine } from '../../../engine/wasm/fanorona-engine.js';
 import wasmUrl from '../../../engine/wasm/fanorona_engine.wasm?url';
 import { analyse, type AnalysisRequest, type PositionEval } from './analysis';
-import { bestTableBytes } from './tables';
+import { bestTableBytes, type TableGame } from './tables';
 
 export interface AnalysisJob extends AnalysisRequest {
   /** Fanoron-telo (three in a row): the engine answers from its solved table. */
   telo: boolean;
-  /** Fanoron-dimy: load the endgame tables first, for the proof search. */
-  dimy?: boolean;
+  /** Load this game's endgame tables first, for the proof search. */
+  tables?: TableGame;
 }
 
 export type AnalysisMessage =
@@ -27,8 +27,8 @@ self.onmessage = async (ev: MessageEvent<AnalysisJob>) => {
   try {
     const engine = await FanoronaEngine.load(new URL(wasmUrl, self.location.href));
     if (!engine.command('fep').includes('fepok')) throw new Error('The engine did not start.');
-    if (job.dimy) {
-      const bytes = await bestTableBytes(self.location.href);
+    if (job.tables) {
+      const bytes = await bestTableBytes(job.tables, self.location.href);
       if (bytes) engine.loadTables(bytes);
     }
     analyse((line) => engine.command(line), job, (e) => post({ type: 'position', eval: e }), job.telo);

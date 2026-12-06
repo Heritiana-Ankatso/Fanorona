@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tables": "mkdir -p public/tables && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle dimy none 6 public/tables/dimy-6.ftb && gzip -9 -f public/tables/dimy-6.ftb",
-    "tables:full": "mkdir -p public/tables && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle dimy none 7 public/tables/dimy-7.ftb && gzip -9 -f public/tables/dimy-7.ftb"
+    "tables": "mkdir -p public/tables && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle dimy none 6 public/tables/dimy-6.ftb && gzip -9 -f public/tables/dimy-6.ftb && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle sivy none 4 public/tables/sivy-4.ftb && gzip -9 -f public/tables/sivy-4.ftb",
+    "tables:full": "mkdir -p public/tables && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle dimy none 7 public/tables/dimy-7.ftb && gzip -9 -f public/tables/dimy-7.ftb && cargo run --release --manifest-path ../../engine/Cargo.toml -- study tb-bundle sivy none 5 public/tables/sivy-5.ftb && gzip -9 -f public/tables/sivy-5.ftb"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.7",

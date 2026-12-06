@@ -10,7 +10,7 @@ import { LANGS, lang, setLang, t, tn, translateDom, type Lang } from './i18n';
 const tr = t;
 import { cancelSearch, requestMove, startAnalysis, tablesChanged } from './engine-client';
 import { patternOf, PATTERN_LESSON, PATTERN_TEXT, type Pattern } from './patterns';
-import { downloadFullTables, FULL_TABLES_MB, hasFullTables, removeFullTables } from './tables';
+import { downloadFullTables, hasFullTables, removeFullTables, TABLE_SETS, type TableGame } from './tables';
 import {
   accuracy, completeScores, judge, JUDGEMENT_TEXT, knowsDistance, provenLosing, scoreSentence, scoreText, whiteBar,
   type MoveVerdict, type PositionEval, type Score,
@@ -972,7 +972,7 @@ function ensureAnalysis(): void {
       exactFirstMs: game.start.variant === 'dimy' ? 10000 : undefined,
       fromPly: from,
       telo: st.exact,
-      dimy: game.start.variant === 'dimy',
+      tables: game.start.variant === 'dimy' || game.start.variant === 'tsivy' ? game.start.variant : undefined,
     },
     (e) => {
       if (analysis !== st) return;
@@ -1709,53 +1709,57 @@ function openSettings(): void {
   (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
   ($('#share-switch') as HTMLElement).hidden = !sharingAvailable();
   (f.elements.namedItem('share') as HTMLInputElement).checked = shareState().choice === 'yes';
-  void refreshTablesRow();
+  void refreshTablesRow('dimy');
+  void refreshTablesRow('tsivy');
   ($('#settings-dialog') as HTMLDialogElement).showModal();
 }
 
 // ---------------------------------------------------------------- endgame tables download
 
-let tablesDownload: AbortController | null = null;
+const tablesDownload = new Map<TableGame, AbortController>();
+const tableRow = (g: TableGame) => $(`#tables-row-${g}`);
 
-async function refreshTablesRow(): Promise<void> {
-  const btn = $('#btn-tables') as HTMLButtonElement;
-  const status = $('#tables-status');
-  if (tablesDownload) return;
-  const have = await hasFullTables();
-  btn.textContent = have ? t('Remove') : t('Download');
-  status.textContent = have
-    ? t('Endgame tables up to 7 stones are on this device.')
-    : t('Endgame tables up to 7 stones ({n} MB): the computer and the analysis prove more positions', { n: FULL_TABLES_MB });
+async function refreshTablesRow(g: TableGame): Promise<void> {
+  if (tablesDownload.has(g)) return;
+  const row = tableRow(g);
+  const have = await hasFullTables(g);
+  const n = TABLE_SETS[g].stones;
+  (row.querySelector('button') as HTMLButtonElement).textContent = have ? t('Remove') : t('Download');
+  (row.querySelector('[data-status]') as HTMLElement).textContent = have
+    ? t('Endgame tables up to {n} stones are on this device.', { n })
+    : t('Endgame tables up to {n} stones ({mb} MB): the computer and the analysis prove more positions', { n, mb: TABLE_SETS[g].mb });
 }
 
-async function toggleTables(): Promise<void> {
-  const btn = $('#btn-tables') as HTMLButtonElement;
-  const status = $('#tables-status');
-  if (tablesDownload) {
-    tablesDownload.abort();
+async function toggleTables(g: TableGame): Promise<void> {
+  const row = tableRow(g);
+  const btn = row.querySelector('button') as HTMLButtonElement;
+  const status = row.querySelector('[data-status]') as HTMLElement;
+  const running = tablesDownload.get(g);
+  if (running) {
+    running.abort();
     return;
   }
-  if (await hasFullTables()) {
-    await removeFullTables();
+  if (await hasFullTables(g)) {
+    await removeFullTables(g);
     tablesChanged();
     if (analysis && !analysis.running) analysis = null;
-    void refreshTablesRow();
+    void refreshTablesRow(g);
     return;
   }
   const ctl = new AbortController();
-  tablesDownload = ctl;
+  tablesDownload.set(g, ctl);
   btn.textContent = t('Cancel');
   try {
-    await downloadFullTables((f) => {
+    await downloadFullTables(g, (f) => {
       status.textContent = t('Downloading… {n}%', { n: Math.round(f * 100) });
     }, ctl.signal);
     tablesChanged();
-    tablesDownload = null;
-    await refreshTablesRow();
+    tablesDownload.delete(g);
+    await refreshTablesRow(g);
     toast(t('Endgame tables ready: used from the next computer move and analysis.'));
   } catch {
-    tablesDownload = null;
-    await refreshTablesRow();
+    tablesDownload.delete(g);
+    await refreshTablesRow(g);
     if (!ctl.signal.aborted) status.textContent = t('The download failed. Check the connection and try again.');
   }
 }
@@ -2001,7 +2005,7 @@ function init(): void {
     settings.options = tmp;
   });
   $('#settings-form').addEventListener('change', readSettings);
-  $('#btn-tables').addEventListener('click', () => void toggleTables());
+  for (const g of ['dimy', 'tsivy'] as const) tableRow(g).querySelector('button')!.addEventListener('click', () => void toggleTables(g));
 
   const result = $('#result-dialog') as HTMLDialogElement;
   // After a game, ask once about sharing games for the study (only when a receiver is set up).
