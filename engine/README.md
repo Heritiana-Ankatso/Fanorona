@@ -171,10 +171,16 @@ b2-c3A is the only first move that does not lose**. Measurements: [../study/resu
   and any `blockade` rule; they are not used during the vela restriction or a single-step
   first move. Repetition counts as a draw; a table win is only trusted if it ends within the
   `noCaptureLimit`.
+- A compact bundle (`dtm-<n>`, format `FTB2`) keeps distances up to n stones and stores the
+  larger tables as win/draw/loss, two bits per position: the 7-stone dimy bundle is 11 MB
+  gzipped instead of 30. The proof search uses those results as they are; inside such a
+  table the engine converts a win by proving again until a capture reaches the tables with
+  distances (80 of 80 random won 7-stone positions converted against perfect defence).
 
 ```sh
 fanorona-engine study tb-build dimy 9 tables/          # 1.6 billion positions, 13 min on 4 cores
 fanorona-engine study tb-bundle dimy tables/ 6 dimy-6.ftb   # one file for the app
+fanorona-engine study tb-bundle dimy tables/ 7 dimy-7.ftb dtm-6   # compact: 7 stones as win/draw/loss
 fanorona-engine study tb-solve dimy tables/ 7 10            # every first move, 10 s budget
 fanorona-engine study tb-verify dimy tables/ 9 4 300        # proof search vs. bigger tables
 fanorona-engine study tb-measure dimy tables/ 6 games.tsv:300 1000000 full no-sym no-tt

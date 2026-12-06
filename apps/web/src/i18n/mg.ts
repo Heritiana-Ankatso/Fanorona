@@ -353,7 +353,7 @@ export const MG: Record<string, string> = {
   "Remove": "Esory",
   "Download": "Alaina",
   "Perfect Fanoron-dimy": "Fanoron-dimy tonga lafatra",
-  "Endgame tables up to 7 stones (30 MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 7 (30 MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
+  "Endgame tables up to 7 stones (11 MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 7 (11 MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
   "Downloading… {n}%": "Maka… {n}%",
   "Endgame tables ready: used from the next computer move and analysis.": "Vonona ny tabilaon'ny farany: ampiasaina manomboka amin'ny fihetsiky ny solosaina sy fandinihana manaraka.",
   "The download failed. Check the connection and try again.": "Tsy nahomby ny fakana. Jereo ny fifandraisana dia andramo indray.",

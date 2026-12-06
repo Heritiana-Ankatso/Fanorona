@@ -206,7 +206,7 @@ fn study_main(args: &[String]) {
                     "no-etc" => cfg.etc = false,
                     "no-order" => cfg.ordering = false,
                     "no-tt" => cfg.tt = false,
-                    "plain" => cfg = dimy::SolverConfig { tt: false, symmetry: false, merge_children: false, etc: false, ordering: false },
+                    "plain" => cfg = dimy::SolverConfig { tt: false, symmetry: false, merge_children: false, etc: false, ordering: false, wdl_exact: true },
                     _ => {}
                 }
                 let t0 = std::time::Instant::now();
@@ -305,7 +305,7 @@ fn study_main(args: &[String]) {
             }
         }
         "tb-bundle" => {
-            // study tb-bundle <dimy|sivy> <dir> <max-stones> <out-file> [blockade-...]: one file
+            // study tb-bundle <dimy|sivy> <dir> <max-stones> <out-file> [blockade-...] [dtm-<n>]: one file
             // for the app (WebAssembly `tb_load`) or for TablebasePath. Builds if <dir> has none.
             use fanorona_engine::egtb as dimy;
             let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
@@ -315,7 +315,13 @@ fn study_main(args: &[String]) {
             if tb.max_stones < max {
                 tb = dimy::build(v, max, rules, threads, |l| eprintln!("{l}"));
             }
-            std::fs::write(arg(4), tb.to_bundle()).expect("write bundle");
+            // Optional: dtm-<n> keeps distances only up to n stones (compact bundle).
+            let dtm = args.iter().find_map(|a| a.strip_prefix("dtm-")).and_then(|n| n.parse::<usize>().ok());
+            let bytes = match dtm {
+                Some(n) if n < tb.max_stones => tb.to_compact_bundle(n),
+                _ => tb.to_bundle(),
+            };
+            std::fs::write(arg(4), bytes).expect("write bundle");
         }
         "tb-solve" => {
             // study tb-solve <dimy|sivy> <dir> <max-stones> <seconds> <FEN or moves from the start...>

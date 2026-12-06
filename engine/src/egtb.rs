@@ -237,6 +237,9 @@ pub struct Tablebase {
     pub tables: Vec<Vec<Option<Vec<u8>>>>,
     /// Longest win in plies seen per table (exact up to 126).
     pub longest: Vec<Vec<u16>>,
+    /// Tables up to this many stones hold distances (one byte per position); larger
+    /// ones, from a compact bundle, hold only win/draw/loss (two bits per position).
+    pub dtm_max: usize,
 }
 
 /// Template position for move generation.
@@ -270,6 +273,7 @@ impl Tablebase {
                 .map(|_| (0..=max_stones).map(|_| None).collect())
                 .collect(),
             longest: vec![vec![0; max_stones + 1]; max_stones + 1],
+            dtm_max: max_stones,
         }
     }
     pub fn size(&self, a: usize, b: usize) -> u64 {
@@ -300,7 +304,24 @@ impl Tablebase {
             return Some(1);
         }
         let t = self.tables.get(a)?.get(b)?.as_ref()?;
-        Some(unpack(t[self.index(us, them) as usize]))
+        let i = self.index(us, them) as usize;
+        if a + b > self.dtm_max {
+            // Win/draw/loss only: a win or loss "in 0 plies" (the distance is unknown).
+            return Some(match t[i >> 2] >> ((i & 3) * 2) & 3 {
+                1 => 1,
+                2 => -1,
+                _ => 0,
+            });
+        }
+        Some(unpack(t[i]))
+    }
+    /// The tables hold the distance to the end for positions with this many stones.
+    pub fn has_distance(&self, stones: usize) -> bool {
+        stones <= self.dtm_max
+    }
+    /// Positions with this many stones are in a win/draw/loss-only table.
+    pub fn wdl_only(&self, stones: usize) -> bool {
+        stones > self.dtm_max && stones <= self.max_stones
     }
     pub fn covers(&self, stones: usize) -> bool {
         stones <= self.max_stones
@@ -686,6 +707,10 @@ pub struct SolverConfig {
     pub etc: bool,
     /// Order moves by the heuristic evaluation (only changes speed, never results).
     pub ordering: bool,
+    /// Answer from win/draw/loss-only tables (compact bundles). Off: positions there are
+    /// searched until a capture reaches the tables with distances, so the depth of a
+    /// proven win measures progress (used to convert a win inside such a table).
+    pub wdl_exact: bool,
 }
 
 impl Default for SolverConfig {
@@ -696,6 +721,7 @@ impl Default for SolverConfig {
             merge_children: true,
             etc: true,
             ordering: true,
+            wdl_exact: true,
         }
     }
 }
@@ -837,7 +863,8 @@ impl<'a> Solver<'a> {
     /// Exact value from the tables or the end of the game, if available.
     #[inline]
     fn exact(&mut self, us: u64, them: u64) -> Option<i16> {
-        if (us | them).count_ones() as usize <= self.tb.max_stones {
+        let stones = (us | them).count_ones() as usize;
+        if stones <= self.tb.max_stones && (self.cfg.wdl_exact || self.tb.has_distance(stones)) {
             self.tb_hits += 1;
             return self.tb.probe(us, them);
         }
@@ -1356,9 +1383,40 @@ impl Tablebase {
         out
     }
 
-    /// Read a bundle written by `to_bundle`.
+    /// A smaller bundle: `FTB2`, the same header plus `dtm_max`, then the tables up to
+    /// `dtm_max` stones as in `to_bundle` and the larger ones as win/draw/loss, two bits
+    /// per position (0 draw, 1 win, 2 loss; position i in byte i / 4, bits 2 (i % 4)).
+    /// The 7-stone Fanoron-dimy bundle shrinks from 30 MB to 11 MB (gzip).
+    pub fn to_compact_bundle(&self, dtm_max: usize) -> Vec<u8> {
+        let mut out = b"FTB2".to_vec();
+        out.extend_from_slice(&self.to_bundle()[4..7]);
+        out.push(dtm_max as u8);
+        for total in 2..=self.max_stones {
+            for a in 1..total {
+                let t = self.tables[a][total - a].as_ref().expect("table");
+                if total <= dtm_max {
+                    out.extend_from_slice(t);
+                } else {
+                    let mut packed = vec![0u8; t.len().div_ceil(4)];
+                    for (i, &s) in t.iter().enumerate() {
+                        let w = match unpack(s) {
+                            0 => 0u8,
+                            v if v > 0 => 1,
+                            _ => 2,
+                        };
+                        packed[i >> 2] |= w << ((i & 3) * 2);
+                    }
+                    out.extend_from_slice(&packed);
+                }
+            }
+        }
+        out
+    }
+
+    /// Read a bundle written by `to_bundle` or `to_compact_bundle`.
     pub fn from_bundle(bytes: &[u8]) -> Result<Tablebase, String> {
-        if bytes.len() < 7 || &bytes[..4] != b"FTB1" {
+        let compact = bytes.len() >= 8 && &bytes[..4] == b"FTB2";
+        if bytes.len() < 7 || !(compact || &bytes[..4] == b"FTB1") {
             return Err("not a table bundle".into());
         }
         let variant = match bytes[4] {
@@ -1375,14 +1433,47 @@ impl Tablebase {
         let max = bytes[6] as usize;
         let mut tb = Tablebase::empty(variant, max, TbRules { blockade });
         let mut at = 7;
+        if compact {
+            tb.dtm_max = (bytes[7] as usize).min(max);
+            at = 8;
+        }
         for total in 2..=max {
             for a in 1..total {
-                let sz = tb.size(a, total - a) as usize;
+                let n = tb.size(a, total - a) as usize;
+                let sz = if total > tb.dtm_max { n.div_ceil(4) } else { n };
                 let t = bytes.get(at..at + sz).ok_or("table bundle is cut short")?;
                 tb.tables[a][total - a] = Some(t.to_vec());
                 at += sz;
             }
         }
         Ok(tb)
+    }
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+
+    /// A compact bundle answers win/draw/loss like the full one, and keeps the distances
+    /// of the smaller tables.
+    #[test]
+    fn compact_bundle_matches_full() {
+        let full = Tablebase::build_here(Variant::Dimy, 4, TbRules { blockade: Blockade::Lose });
+        let c = Tablebase::from_bundle(&full.to_compact_bundle(3)).expect("compact");
+        assert_eq!(c.dtm_max, 3);
+        for total in 2..=4usize {
+            for a in 1..total {
+                let b = total - a;
+                for idx in 0..full.size(a, b) {
+                    let (us, them) = full.unindex(idx, a, b);
+                    let (f, v) = (full.probe(us, them).unwrap(), c.probe(us, them).unwrap());
+                    if total <= 3 {
+                        assert_eq!(f, v);
+                    } else {
+                        assert_eq!(f.signum(), v.signum());
+                    }
+                }
+            }
+        }
     }
 }

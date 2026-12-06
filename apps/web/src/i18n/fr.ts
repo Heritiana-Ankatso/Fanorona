@@ -348,7 +348,7 @@ export const FR: Record<string, string> = {
   "Remove": "Retirer",
   "Download": "Télécharger",
   "Perfect Fanoron-dimy": "Fanoron-dimy parfait",
-  "Endgame tables up to 7 stones (30 MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 7 pierres (30 Mo) : l'ordinateur et l'analyse prouvent plus de positions",
+  "Endgame tables up to 7 stones (11 MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 7 pierres (11 Mo) : l'ordinateur et l'analyse prouvent plus de positions",
   "Downloading… {n}%": "Téléchargement… {n} %",
   "Endgame tables ready: used from the next computer move and analysis.": "Tables de finales prêtes : utilisées dès le prochain coup de l'ordinateur et la prochaine analyse.",
   "The download failed. Check the connection and try again.": "Le téléchargement a échoué. Vérifiez la connexion et réessayez.",

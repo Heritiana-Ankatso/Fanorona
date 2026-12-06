@@ -330,7 +330,30 @@ impl Searcher {
                 solver.deadline = start + budget;
                 let verdicts = solver.analyse(&root, 200);
                 self.exact_cache = solver.into_cache();
-                let (win, keep) = crate::egtb::choose(&verdicts);
+                let (mut win, mut keep) = crate::egtb::choose(&verdicts);
+                // In a win/draw/loss-only table the proof says which moves win but not which
+                // make progress. Prove again, searching until a capture reaches the tables
+                // with distances: the quickest such win makes progress. If that runs out of
+                // time, keep the winning moves and let the normal search pick one.
+                if win.is_some() && tb.wdl_only(root.occupied().count_ones() as usize) {
+                    let mut conv = crate::egtb::Solver::new(
+                        &tb,
+                        crate::egtb::SolverConfig { wdl_exact: false, ..Default::default() },
+                    );
+                    conv.deadline = start + budget * 1.6;
+                    let cv = conv.analyse(&root, 200);
+                    let (cwin, _) = crate::egtb::choose(&cv);
+                    if cwin.is_some() {
+                        win = cwin;
+                    } else {
+                        keep = verdicts
+                            .iter()
+                            .filter(|v| v.value == Some(crate::egtb::Wdl::Win))
+                            .map(|v| v.mv)
+                            .collect();
+                        win = None;
+                    }
+                }
                 self.last_exact = verdicts;
                 if let Some(m) = win {
                     let d = self
@@ -752,6 +775,11 @@ impl Searcher {
                 && !(pos.opening_single_step && pos.fullmove == 1)
             {
                 if let Some(v) = tb.probe(pos.us(), pos.them()) {
+                    if v != 0 && !tb.has_distance(pos.occupied().count_ones() as usize) {
+                        // Win/draw/loss table without distances: a sure result, but the
+                        // search must still find the way, so not a mate score.
+                        return if v > 0 { TB_EDGE } else { -TB_EDGE };
+                    }
                     let d = (v.abs() - 1) as i32;
                     let fits = rules.no_capture_limit == 0
                         || (pos.halfmove as i32 + d) < rules.no_capture_limit as i32;
