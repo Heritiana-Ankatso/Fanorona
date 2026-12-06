@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       # Fanoron-dimy endgame tables (6 stones, about 5 MB) for the computer player.
       - run: npm run tables -w apps/web
+      # The 7-stone tables (about 30 MB): an optional download from Settings (src/tables.ts),
+      # for the website and the Android app. Not shipped inside the APK.
+      - run: npm run tables:full -w apps/web
       - run: npm run build
       - uses: actions/configure-pages@v5
         with:

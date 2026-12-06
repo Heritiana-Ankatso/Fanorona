@@ -1,12 +1,13 @@
 // Offline support. Pages (HTML) come from the network first, so a reload shows the newest version,
 // and from the cache when offline or slow. Other files (named by content hash) come from the cache
 // first and are refreshed in the background. version.json is never cached: it tells an open page
-// that a newer version is out.
-const CACHE = 'fanorona-v9';
+// that a newer version is out. Only caches named fanorona-v* belong to this worker: the app keeps
+// its downloaded endgame tables in 'fanorona-tables-v1'.
+const CACHE = 'fanorona-v10';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('fanorona-v') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -49,6 +50,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/version.json')) return; // straight to the network
+  // The optional 7-stone tables (30 MB) are kept by the app itself (src/tables.ts), not here.
+  if (url.pathname.endsWith('/dimy-7.ftb.gz')) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) return networkFirst(req, cache);

@@ -8,9 +8,11 @@ import { LEVEL_NAMES, levelName } from './levels';
 import { LANGS, lang, setLang, t, tn, translateDom, type Lang } from './i18n';
 /** Same as t, for functions with a local variable named t. */
 const tr = t;
-import { cancelSearch, requestMove, startAnalysis } from './engine-client';
+import { cancelSearch, requestMove, startAnalysis, tablesChanged } from './engine-client';
+import { patternOf, PATTERN_LESSON, PATTERN_TEXT, type Pattern } from './patterns';
+import { downloadFullTables, FULL_TABLES_MB, hasFullTables, removeFullTables } from './tables';
 import {
-  accuracy, completeScores, judge, JUDGEMENT_TEXT, scoreSentence, scoreText, whiteBar,
+  accuracy, completeScores, judge, JUDGEMENT_TEXT, knowsDistance, provenLosing, scoreSentence, scoreText, whiteBar,
   type MoveVerdict, type PositionEval, type Score,
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
@@ -897,6 +899,8 @@ interface AnalysisView {
   evals: (PositionEval | undefined)[];
   scores: (Score | null)[];
   verdicts: (MoveVerdict | null)[];
+  /** Tactical pattern behind each move (Learn: Patterns to watch), when one fits. */
+  patterns: (Pattern | null)[];
   turns: (1 | 2)[];
   exact: boolean;
 }
@@ -906,13 +910,39 @@ function analysisView(): AnalysisView | null {
   const span = analysedSpan();
   const t = turns();
   const evals = Array.from({ length: game.history.length + 1 }, (_, i) => (i < span ? analysis!.evals[i] : undefined));
+  const verdicts = judge(evals, game.history.map((h) => h.stored), t, analysis.exact);
   return {
     evals,
     scores: completeScores(evals, t),
-    verdicts: judge(evals, game.history.map((h) => h.stored), t, analysis.exact),
+    verdicts,
+    patterns: verdicts.map((v, i) => (v ? movePattern(v, i, evals) : null)),
     turns: t,
     exact: analysis.exact,
   };
+}
+
+/** Pattern names are cached per move: the rules core replays a few moves for each. */
+const patternCache = new Map<string, Pattern | null>();
+
+function movePattern(v: MoveVerdict, i: number, evals: (PositionEval | undefined)[]): Pattern | null {
+  if (game.start.variant === 'telo' || v.judgement === 'only') return null;
+  const h = game.history[i];
+  const bad = ['mistake', 'blunder', 'missed-win'].includes(v.judgement);
+  const good = v.judgement === 'best' || v.judgement === 'good';
+  const replyLine = evals[i + 1]?.pv ?? [];
+  const bestLine = evals[i]?.pv ?? [];
+  const key = [toFen(h.before), h.stored, v.judgement, replyLine.join(','), bestLine.join(',')].join('|');
+  if (!patternCache.has(key)) {
+    let pat: Pattern | null = null;
+    try {
+      pat = patternOf({ pos: h.before, opts: game.options, played: h.stored, replyLine, bestLine, bad, good });
+    } catch {
+      pat = null;
+    }
+    if (patternCache.size > 2000) patternCache.clear();
+    patternCache.set(key, pat);
+  }
+  return patternCache.get(key)!;
 }
 
 const analysisExact = () => game.start.variant === 'telo' && game.options.teloVariant === 'row';
@@ -936,8 +966,13 @@ function ensureAnalysis(): void {
       moves,
       options: { ...game.options },
       movetimeMs: game.start.variant === 'tsivy' ? 400 : 250,
+      // Proof search: which moves win, draw or lose for sure (dimy with tables, Sivy endgames).
+      exactMs: game.start.variant === 'dimy' ? 700 : game.start.variant === 'tsivy' ? 150 : 0,
+      // The dimy start needs about 9 s with the shipped tables, 2.5 s with the 7-stone ones.
+      exactFirstMs: game.start.variant === 'dimy' ? 10000 : undefined,
       fromPly: from,
       telo: st.exact,
+      dimy: game.start.variant === 'dimy',
     },
     (e) => {
       if (analysis !== st) return;
@@ -973,7 +1008,7 @@ function shownMove(pos: Position, stored: string | null): string {
 }
 
 function judgementName(v: MoveVerdict, view: AnalysisView): string {
-  if (v.judgement === 'blunder' && view.exact) return t('Losing move');
+  if (v.judgement === 'blunder' && (view.exact || v.proven === 'loss')) return t('Losing move');
   return t(JUDGEMENT_TEXT[v.judgement].name);
 }
 
@@ -995,8 +1030,9 @@ function renderAnalysis(): void {
   const w = whiteBar(score, shownTurn);
   bar.style.setProperty('--w', String(w === null ? 0.5 : (w + 1) / 2));
   bar.classList.toggle('unknown', w === null);
-  $('#eval-text').textContent = scoreText(score, shownTurn, view.exact) || '…';
-  bar.title = scoreSentence(score, shownTurn, view.exact);
+  const provenDraw = view.evals[at]?.proof?.value === 'draw';
+  $('#eval-text').textContent = provenDraw ? '=' : scoreText(score, shownTurn, view.exact, knowsDistance(game.start.variant)) || '…';
+  bar.title = scoreSentence(score, shownTurn, view.exact, knowsDistance(game.start.variant));
 
   // Progress.
   const done = view.evals.filter(Boolean).length;
@@ -1018,14 +1054,19 @@ function renderAnalysis(): void {
       let t = `<b>${label}${mark && v.judgement !== 'best' ? ' ' + mark : ''}</b> <span class="j-${v.judgement}">${judgementName(v, view)}</span>`;
       if (v.best && v.best !== pm.stored && v.judgement !== 'only' && v.judgement !== 'best') t += '. ' + tr('Best was {m}', { m: `<b>${shownMove(pm.before, v.best)}</b>` });
       lines.push(t + '.');
+      if (v.proven === 'loss' && v.judgement === 'blunder') lines.push(tr('Proven: this move loses with best play.'));
+      const pat = view.patterns[at - 1];
+      if (pat) lines.push(`<a class="pattern" href="learn.html#${PATTERN_LESSON[pat]}">${tr(PATTERN_TEXT[pat])}</a>`);
     } else lines.push(`<b>${label}</b>`);
   }
   const e = view.evals[at];
   if (e?.over === undefined && score) {
-    let t = scoreSentence(score, shownTurn, view.exact);
+    // A proven value (below) replaces the engine's estimate.
+    let t = e?.proof?.value ? '' : scoreSentence(score, shownTurn, view.exact, knowsDistance(game.start.variant));
     const pos = at === 0 ? game.start : game.history[at - 1].after;
-    if (e?.best) t += ' ' + tr('Best move: {m}.', { m: `<b>${shownMove(pos, e.best)}</b>` });
+    if (e?.best) t += (t ? ' ' : '') + tr('Best move: {m}.', { m: `<b>${shownMove(pos, e.best)}</b>` });
     lines.push(t);
+    if (e?.proof) lines.push(proofText(e.proof, pos));
   } else if (e?.over !== undefined) {
     lines.push(e.over === 0 ? tr('The game is drawn.') : tr('{name} has won.', { name: colorName(e.over as Color) }));
   } else if (analysis?.running) lines.push(tr('Waiting for the engine…'));
@@ -1042,6 +1083,24 @@ function renderAnalysis(): void {
   });
   $('#an-summary').innerHTML =
     `<table><thead><tr><th></th><th title="${tr('Accuracy')}">${tr('Acc.')}</th><th title="${tr('Inaccuracies')}">?!</th><th title="${tr('Mistakes and missed wins')}">?</th><th title="${tr(view.exact ? 'Losing moves' : 'Blunders')}">??</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+/** What the proof search proved in a position: its value, and the moves that lose for sure. */
+function proofText(p: NonNullable<PositionEval['proof']>, pos: Position): string {
+  const parts: string[] = [];
+  if (p.value === 'draw') parts.push(tr('Proven: a draw with best play.'));
+  else if (p.value) {
+    const whiteWins = (p.value === 'win') === (pos.turn === WHITE);
+    parts.push(tr(whiteWins ? 'Proven: White wins with best play.' : 'Proven: Black wins with best play.'));
+  }
+  const losing = provenLosing(p);
+  if (losing.length) {
+    const names = losing.map((m) => shownMove(pos, m)).sort();
+    const shown = names.slice(0, 8).map((n) => `<b>${n}</b>`).join(', ');
+    const more = names.length > 8 ? ' ' + tr('and {n} more', { n: names.length - 8 }) : '';
+    parts.push(`<span class="losing">${tn(losing.length, 'A move that loses here with best play: {list}.', 'Moves that lose here with best play: {list}.', { list: shown + more })}</span>`);
+  }
+  return parts.join(' ');
 }
 
 function renderGraph(view: AnalysisView, at: number): void {
@@ -1650,7 +1709,55 @@ function openSettings(): void {
   (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
   ($('#share-switch') as HTMLElement).hidden = !sharingAvailable();
   (f.elements.namedItem('share') as HTMLInputElement).checked = shareState().choice === 'yes';
+  void refreshTablesRow();
   ($('#settings-dialog') as HTMLDialogElement).showModal();
+}
+
+// ---------------------------------------------------------------- endgame tables download
+
+let tablesDownload: AbortController | null = null;
+
+async function refreshTablesRow(): Promise<void> {
+  const btn = $('#btn-tables') as HTMLButtonElement;
+  const status = $('#tables-status');
+  if (tablesDownload) return;
+  const have = await hasFullTables();
+  btn.textContent = have ? t('Remove') : t('Download');
+  status.textContent = have
+    ? t('Endgame tables up to 7 stones are on this device.')
+    : t('Endgame tables up to 7 stones ({n} MB): the computer and the analysis prove more positions', { n: FULL_TABLES_MB });
+}
+
+async function toggleTables(): Promise<void> {
+  const btn = $('#btn-tables') as HTMLButtonElement;
+  const status = $('#tables-status');
+  if (tablesDownload) {
+    tablesDownload.abort();
+    return;
+  }
+  if (await hasFullTables()) {
+    await removeFullTables();
+    tablesChanged();
+    if (analysis && !analysis.running) analysis = null;
+    void refreshTablesRow();
+    return;
+  }
+  const ctl = new AbortController();
+  tablesDownload = ctl;
+  btn.textContent = t('Cancel');
+  try {
+    await downloadFullTables((f) => {
+      status.textContent = t('Downloading… {n}%', { n: Math.round(f * 100) });
+    }, ctl.signal);
+    tablesChanged();
+    tablesDownload = null;
+    await refreshTablesRow();
+    toast(t('Endgame tables ready: used from the next computer move and analysis.'));
+  } catch {
+    tablesDownload = null;
+    await refreshTablesRow();
+    if (!ctl.signal.aborted) status.textContent = t('The download failed. Check the connection and try again.');
+  }
 }
 
 function readSettings(): void {
@@ -1894,6 +2001,7 @@ function init(): void {
     settings.options = tmp;
   });
   $('#settings-form').addEventListener('change', readSettings);
+  $('#btn-tables').addEventListener('click', () => void toggleTables());
 
   const result = $('#result-dialog') as HTMLDialogElement;
   // After a game, ask once about sharing games for the study (only when a receiver is set up).

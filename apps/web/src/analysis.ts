@@ -22,6 +22,38 @@ export interface PositionEval {
   legal: number;
   /** Game over by the rules here: winner 1 (White), 2 (Black) or 0 (draw). */
   over?: 0 | 1 | 2;
+  /** Engine's best line (stored notation), its best move first. */
+  pv?: string[];
+  /** What the proof search proved here (Fanoron-dimy with endgame tables, Fanoron-tsivy endgames). */
+  proof?: Proof;
+}
+
+export type Wdl = 'win' | 'draw' | 'loss';
+
+/** Proven values, for the side to move. A move missing from `moves` is not proven either way. */
+export interface Proof {
+  /** Value of the position, when proven. */
+  value: Wdl | null;
+  /** Stored move -> proven value for the side playing it. */
+  moves: Record<string, Wdl>;
+}
+
+/** Parse the reply to "exact": "move b2 9A\tpath b2-c3A\tvalue draw" lines, then "exact draw". */
+export function parseExact(reply: string): Proof | null {
+  const end = /^exact (win|draw|loss|unknown)\s*$/m.exec(reply);
+  if (!end) return null;
+  const moves: Record<string, Wdl> = {};
+  for (const line of reply.split('\n')) {
+    const m = /^move ([^\t]+)\t.*\tvalue (win|draw|loss)/.exec(line);
+    if (m) moves[m[1].trim()] = m[2] as Wdl;
+  }
+  return { value: end[1] === 'unknown' ? null : (end[1] as Wdl), moves };
+}
+
+/** Stored moves proven to lose, when at least one move is not proven to lose. */
+export function provenLosing(p: Proof | undefined): string[] {
+  if (!p || p.value === 'loss') return [];
+  return Object.entries(p.moves).filter(([, v]) => v === 'loss').map(([m]) => m);
 }
 
 export interface AnalysisRequest {
@@ -34,6 +66,10 @@ export interface AnalysisRequest {
   movetimeMs: number;
   /** First position to score (earlier ones are already known). Default 0. */
   fromPly?: number;
+  /** Time for the proof search per position ("exact"); 0 or missing: none. */
+  exactMs?: number;
+  /** Time for the proof search in the first position scored (it stops early once proven). */
+  exactFirstMs?: number;
 }
 
 export function parseScore(text: string): Score | null {
@@ -46,6 +82,21 @@ export function parseScore(text: string): Score | null {
 export function scoreOfReply(reply: string): Score | null {
   const lines = reply.split('\n').filter((l) => l.startsWith('info '));
   return lines.length ? parseScore(lines[lines.length - 1]) : null;
+}
+
+/** Best line of the last "info" line of a "go" reply. */
+export function pvOfReply(reply: string): string[] {
+  const lines = reply.split('\n').filter((l) => l.startsWith('info '));
+  const m = lines.length ? / pv (.*)$/.exec(lines[lines.length - 1]) : null;
+  if (!m) return [];
+  // Stored moves are "<point> <steps>" (two words), or "@<point>" for a drop.
+  const w = m[1].trim().split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < w.length; i++) {
+    if (w[i].startsWith('@')) out.push(w[i]);
+    else if (i + 1 < w.length) out.push(`${w[i]} ${w[++i]}`);
+  }
+  return out;
 }
 
 export function bestOfReply(reply: string): string | null {
@@ -80,7 +131,14 @@ export function analyse(
     const legal = Number(/legal (\d+)/.exec(cmd('legal'))?.[1] ?? 0);
     // Level 10 has no randomness; Fanoron-telo answers from the solved table.
     const reply = cmd(telo ? 'go level 10' : `go level 10 movetime ${req.movetimeMs}`);
-    onPosition({ ply, score: legal > 1 ? scoreOfReply(reply) : null, best: bestOfReply(reply), legal });
+    const ev: PositionEval = { ply, score: legal > 1 ? scoreOfReply(reply) : null, best: bestOfReply(reply), legal, pv: pvOfReply(reply) };
+    if (req.exactMs && legal > 1) {
+      // More time for the first position: what it proves is kept for the positions after it.
+      const ms = ply === (req.fromPly ?? 0) ? (req.exactFirstMs ?? req.exactMs * 4) : req.exactMs;
+      const proof = parseExact(cmd(`exact movetime ${ms}`));
+      if (proof && (proof.value || Object.keys(proof.moves).length)) ev.proof = proof;
+    }
+    onPosition(ev);
   }
 }
 
@@ -96,6 +154,8 @@ export interface MoveVerdict {
   loss: number;
   /** Engine's best move in the position before, stored notation. */
   best: string | null;
+  /** Proven value of the move for its player (proof search), when known. */
+  proven?: Wdl;
 }
 
 /** Steepness of the curve from a material score to an expected result. 100 = one stone. */
@@ -168,6 +228,19 @@ export function judge(
     else if (loss >= 0.1) judgement = 'mistake';
     else if (loss >= 0.05) judgement = 'inaccuracy';
     else judgement = loss < 0.01 ? 'best' : 'good';
+    // What the proof search proved overrides the estimate.
+    const p = e.proof;
+    const proven = p?.moves[mv];
+    if (p && proven) {
+      const bestProven = p.value ?? (Object.values(p.moves).includes('win') ? 'win' : null);
+      if (proven === 'loss' && p.value !== 'loss') {
+        judgement = 'blunder';
+        return { ply: i, judgement, loss: Math.max(loss, bestValue), best, proven };
+      }
+      else if (proven === 'draw' && bestProven === 'win') judgement = 'missed-win';
+      else if (proven === 'win' || proven === p.value) judgement = mv === best || judgement === 'best' ? 'best' : 'good';
+      return { ply: i, judgement, loss, best, proven };
+    }
     return { ply: i, judgement, loss, best };
   });
 }
@@ -187,8 +260,14 @@ export function whiteBar(s: Score | null, turn: 1 | 2): number | null {
   return turn === 1 ? e : -e;
 }
 
+/**
+ * In Fanoron-dimy a forced win is found by the proof search, which counts the moves
+ * only until the endgame tables take over: the distance is not the length of the win.
+ */
+export const knowsDistance = (variant: string) => variant !== 'dimy';
+
 /** Short score text from White's side: "+1.4", "−0.6", "0.0", "#3" / "−#3" (forced win in 3 moves), "=" (exact draw). */
-export function scoreText(s: Score | null, turn: 1 | 2, exact: boolean): string {
+export function scoreText(s: Score | null, turn: 1 | 2, exact: boolean, distance = true): string {
   if (!s) return '';
   const w = turn === 1 ? s : negate(s);
   if (w.kind === 'cp') {
@@ -196,18 +275,19 @@ export function scoreText(s: Score | null, turn: 1 | 2, exact: boolean): string 
     const v = w.n / 100;
     return v === 0 ? '0.0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
   }
-  const moves = Math.max(1, Math.ceil(w.n / 2));
+  const moves = distance ? Math.max(1, Math.ceil(w.n / 2)) : '';
   return w.kind === 'win' ? `#${moves}` : `−#${moves}`;
 }
 
 /** Sentence for the score: "White wins with best play in 3 moves", "Draw with best play", "White is ahead by 1.4 stones". */
-export function scoreSentence(s: Score | null, turn: 1 | 2, exact: boolean): string {
+export function scoreSentence(s: Score | null, turn: 1 | 2, exact: boolean, distance = true): string {
   if (!s) return '';
   const w = turn === 1 ? s : negate(s);
   if (w.kind !== 'cp') {
     const white = w.kind === 'win';
     const moves = Math.ceil(w.n / 2);
     if (!moves) return t(white ? 'White has won.' : 'Black has won.');
+    if (!distance) return t(white ? 'White wins with best play.' : 'Black wins with best play.');
     return tn(moves, white ? 'White wins with best play, in {n} move.' : 'Black wins with best play, in {n} move.',
       white ? 'White wins with best play, in {n} moves.' : 'Black wins with best play, in {n} moves.');
   }
