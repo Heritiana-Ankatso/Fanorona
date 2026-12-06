@@ -392,4 +392,5 @@ export const FR: Record<string, string> = {
   "Endgame tables up to {n} stones ({mb} MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à {n} pierres ({mb} Mo) : l'ordinateur et l'analyse prouvent plus de positions",
   "Endgame tables up to 5 stones (13 MB): the computer and the analysis prove more positions": "Tables de finales jusqu'à 5 pierres (13 Mo) : l'ordinateur et l'analyse prouvent plus de positions",
   "Fanoron-tsivy endgames": "Finales de Fanoron-tsivy",
+  "Loses with best play": "Perd avec le meilleur jeu",
 };
