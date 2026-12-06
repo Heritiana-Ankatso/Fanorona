@@ -10,7 +10,8 @@ was established:
 The data: Fanoron-telo solved completely; endgame tablebases for every Fanoron-dimy position
 with up to 7 stones (77 million positions) and every Fanoron-tsivy position with up to 5
 stones (40 million); 2.4 million self-play games (1,000,000 each of dimy and Sivy at depth 1,
-200,000 each at depth 2, 20,000 dimy and 18,721 Sivy at depth 4); deep engine searches of
+200,000 each at depth 2, 20,000 dimy and 258,721 Sivy at depth 4; the 240,000 Sivy depth-4 games
+played on Heritiana's laptop are counted in the opening tables only, the games stay private); deep engine searches of
 every first move; and paired engine matches. How to reproduce everything is in
 [README.md](README.md). The raw reports are in [results/](results/).
 
@@ -263,7 +264,7 @@ Paired games from the same random openings, each side playing both colours, dept
 
 ### First moves
 
-Opening tables (first move, results, best and worst replies) from all 2.6 million cloud self-play games, by depth (now including 200,000 Sivy games at depth 3): [openings.md](results/openings.md). The games themselves are too large for the repository and are planned for a `selfplay-data` release, together with the games played on Heritiana's laptop.
+Opening tables (first move, results, best and worst replies) from all 3.8 million self-play games, by depth (including 1,000,000 Sivy games at depth 3 and 258,721 at depth 4, most of them played on Heritiana's laptop): [openings.md](results/openings.md). The app's opening explorer uses the same 258,721 Sivy depth-4 games. The games themselves stay private; only totals are published.
 
 Deep engine searches of every first move (240 seconds each, [first-moves.txt](results/first-moves.txt))
 and the depth-4 self-play agree with each other and with the published solution of Schadd et al.
@@ -271,15 +272,17 @@ and the depth-4 self-play agree with each other and with the published solution 
 **Fanoron-tsivy** (score for Black after White's first move, in hundredths of a stone; negative
 favours White):
 
-| First move | Deep search | Depth | White score in depth-4 self-play |
+| First move | Deep search | Depth | White score in depth-4 self-play (258,721 games) |
 | --- | --- | --- | --- |
-| d3-e3A | -4 | 14 | 0.814 |
-| f2-e3A | -8 | 14 | 0.659 |
-| d2-e3A | +70 | 13 | 0.497 |
-| d3-e3W | +69 | 14 | 0.340 |
-| e2-e3A | +71 | 17 | 0.271 |
+| d3-e3A | -4 | 14 | 0.826 |
+| f2-e3A | -8 | 14 | 0.759 |
+| d2-e3A | +70 | 13 | 0.434 |
+| d3-e3W | +69 | 14 | 0.354 |
+| e2-e3A | +71 | 17 | 0.348 |
 
 d3-e3A and f2-e3A keep the balance; the other three give Black about two thirds of a stone.
+With 14 times more depth-4 games the gap is clearer: f2-e3A rose from 0.659 (18,721 games) to
+0.759, and the three weaker moves all score 0.35-0.43.
 Schadd et al. found d3-e3A and f2-e3A to be draws and e2-e3A likely lost for White. *Observed,
 matches published proof.*
 
@@ -311,6 +314,15 @@ within one stone, at least 6 stones (9,051 dimy, 12,210 Sivy). *Observed.*
 | **Bait** (sacrifice lure) refutes the losing move | 0.7% | 3% |
 | **Bait** among positions with a single winning move (3+ stones) | 25% (38 of 39 take the capturing stone back) | rare at depth 6 |
 | **Greedy capture**: the unique biggest capture loses 3+ stones | 26% | 5.5% |
+
+**More Sivy baits (2026-12-06).** The same scoring at depth 6 on 2,200 of the new laptop games
+(depth 4, 21,891 balanced positions; [patterns-sivy-d4.txt](results/patterns-sivy-d4.txt)): 33
+positions with a single move that wins 3+ stones, 4 of them baits (12%), all four taking back the
+stone that made the forced capture. A looser search (best move offers a stone, the forced capture is
+answered by a chain of 3+, and the next best move is at least 1.5 stones worse) found 10 Sivy baits,
+most of them late in the game with 3 to 6 stones a side, where a bait often wins outright. Four
+became new Learn puzzles (bait-sivy-2 to bait-sivy-5). Sivy baits stay much rarer than dimy baits
+(12% against 25% of single winning moves). *Observed.*
 
 Taught in the app's Learn section, part "Patterns to watch" (puzzles checked by the rules test
 with a material search). Positions come from the private self-play games; only single positions

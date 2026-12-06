@@ -1,0 +1,20 @@
+shots on 2,200 Sivy depth-4 laptop games (depth 6, every 6th ply)
+Balanced positions (material within one stone): 21891
+
+Positions with a single move that wins 3+ stones: 33
+  other                 22  66.7%
+  big-capture            6  18.2%
+  bait                   4  12.1%
+  quiet-threat           1   3.0%
+  bait shots where the capturing stone is taken back: 4
+
+Moves that lose 3+ stones compared with the best move: 35520
+  step-in            28123  79.2%
+  door                  27   0.1%
+  other-capture         68   0.2%
+  bait                 245   0.7%
+  deeper              7057  19.9%
+  through-vacated     6039  17.0%
+
+Positions where one capture is biggest: 72; it loses 3+ stones in 6 (8.3%)
+
