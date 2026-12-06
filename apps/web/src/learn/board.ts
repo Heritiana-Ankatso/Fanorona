@@ -2,6 +2,7 @@
  * Small boards for the Learn page: diagrams to step through, and puzzles the reader plays.
  * Drawn with the same SVG classes and colours as the main board (style.css).
  */
+import { t } from '../i18n';
 import {
   applyMove, legalMoves, parseFen, parseLegal, parseSquare, toPointPath, withDefaults,
   type Move, type Position, type RuleOptions,
@@ -159,7 +160,7 @@ export function rich(text: string): string {
 }
 
 function sideName(pos: Position): string {
-  return pos.turn === 1 ? 'White' : 'Black';
+  return pos.turn === 1 ? t('White') : t('Black');
 }
 
 function label(pos: Position, move: string): string {
@@ -212,12 +213,12 @@ export function mountDiagram(parent: HTMLElement, d: Diagram): void {
     nav.append(b);
     return b;
   };
-  const bFirst = mk('⏮', 'Start', () => go(0));
-  const bPrev = mk('◀', 'Previous move', () => go(at - 1));
+  const bFirst = mk('⏮', t('Start'), () => go(0));
+  const bPrev = mk('◀', t('Previous move'), () => go(at - 1));
   const counter = el('span', 'lcount');
   nav.append(counter);
-  const bNext = mk('▶', 'Next move', () => go(at + 1));
-  const bLast = mk('⏭', 'Last move', () => go(states.length - 1));
+  const bNext = mk('▶', t('Next move'), () => go(at + 1));
+  const bLast = mk('⏭', t('Last move'), () => go(states.length - 1));
   fig.append(nav, note);
   if (labels.length > 3) fig.append(moveList);
   function go(i: number): void {
@@ -225,8 +226,8 @@ export function mountDiagram(parent: HTMLElement, d: Diagram): void {
     view.draw(states[at], { marks: at === 0 ? marks : [] });
     bFirst.disabled = bPrev.disabled = at === 0;
     bNext.disabled = bLast.disabled = at === states.length - 1;
-    counter.textContent = at === 0 ? 'Start' : labels[at - 1];
-    const txt = at === 0 ? d.startNote ?? `${sideName(start)} to move. Press ▶ to play the ${labels.length === 1 ? 'move' : 'moves'}.` : d.notes?.[at - 1] || '';
+    counter.textContent = at === 0 ? t('Start') : labels[at - 1];
+    const txt = at === 0 ? d.startNote ?? t(labels.length === 1 ? '{side} to move. Press ▶ to play the move.' : '{side} to move. Press ▶ to play the moves.', { side: sideName(start) }) : d.notes?.[at - 1] || '';
     note.innerHTML = rich(txt);
     moveList.querySelectorAll('.lmv').forEach((b, k) => b.classList.toggle('on', k === at - 1));
   }
@@ -249,23 +250,23 @@ export function mountPuzzle(parent: HTMLElement, pz: Puzzle, solved: boolean, on
   const box = el('figure', 'lpuzzle');
   parent.append(box);
   const head = el('div', 'lp-head');
-  head.innerHTML = `<span class="lp-badge">Your move</span><span class="lp-side ${start.turn === 1 ? 'w' : 'b'}">${sideName(start)} to play</span>`;
+  head.innerHTML = `<span class="lp-badge">${t('Your move')}</span><span class="lp-side ${start.turn === 1 ? 'w' : 'b'}">${t('{side} to play', { side: sideName(start) })}</span>`;
   const prompt = el('p', 'lp-prompt');
   prompt.innerHTML = rich(pz.prompt);
   box.append(head, prompt);
-  const view = new BoardView(box, `Puzzle: ${pz.prompt}`);
+  const view = new BoardView(box, t('Puzzle: {prompt}', { prompt: pz.prompt }));
   const status = el('p', 'lp-status');
   status.setAttribute('aria-live', 'polite');
   const choose = el('div', 'choose');
   choose.hidden = true;
-  const bA = el('button', 'cap-a', 'Approach');
-  const bW = el('button', 'cap-w', 'Withdrawal');
+  const bA = el('button', 'cap-a', t('Approach'));
+  const bW = el('button', 'cap-w', t('Withdrawal'));
   choose.append(bA, bW);
   const actions = el('div', 'lp-actions');
-  const bStop = el('button', 'primary', 'End move');
+  const bStop = el('button', 'primary', t('End move'));
   bStop.hidden = true;
-  const bRetry = el('button', '', 'Try again');
-  const bShow = el('button', '', 'Show the answer');
+  const bRetry = el('button', '', t('Try again'));
+  const bShow = el('button', '', t('Show the answer'));
   actions.append(bStop, bRetry, bShow);
   box.append(status, choose, actions);
   for (const b of [bA, bW, bStop, bRetry, bShow]) b.type = 'button';
@@ -319,13 +320,13 @@ export function mountPuzzle(parent: HTMLElement, pz: Puzzle, solved: boolean, on
       box.classList.remove('wrong');
       status.innerHTML = `<b>✓ ${rich(m.text)}</b>. ${rich(pz.success)}`;
       bShow.hidden = true;
-      bRetry.textContent = 'Play again';
+      bRetry.textContent = t('Play again');
       onSolved();
       if (pz.then?.length) playThen(r.position);
     } else {
       box.classList.add('wrong');
-      status.innerHTML = `<b>${rich(m.text)}</b> is not it. ${rich(pz.hint)}`;
-      bRetry.textContent = 'Try again';
+      status.innerHTML = `${t('{move} is not it.', { move: `<b>${rich(m.text)}</b>` })} ${rich(pz.hint)}`;
+      bRetry.textContent = t('Try again');
     }
   }
 
@@ -369,7 +370,7 @@ export function mountPuzzle(parent: HTMLElement, pz: Puzzle, solved: boolean, on
       if (kinds.size > 1) {
         pendingCap = true;
         choose.hidden = false;
-        status.textContent = 'This step can capture two ways. Choose:';
+        status.textContent = t('This step can capture two ways. Choose:');
         redraw();
         return;
       }
@@ -382,7 +383,7 @@ export function mountPuzzle(parent: HTMLElement, pz: Puzzle, solved: boolean, on
     const exact = now.filter((c) => c.path.length === n);
     const longer = now.filter((c) => c.path.length > n);
     if (exact.length && !longer.length) return finish(exact[0]);
-    if (exact.length && longer.length) status.textContent = 'Continue the chain, or end the move here.';
+    if (exact.length && longer.length) status.textContent = t('Continue the chain, or end the move here.');
     redraw();
   }
 
@@ -397,7 +398,7 @@ export function mountPuzzle(parent: HTMLElement, pz: Puzzle, solved: boolean, on
         caps = [];
         status.textContent = '';
       } else if (start.board[c] === start.turn) {
-        status.textContent = all.length && all[0].caps.some((k) => k) ? 'That stone cannot capture, and capturing is compulsory.' : 'That stone cannot move.';
+        status.textContent = all.length && all[0].caps.some((k) => k) ? t('That stone cannot capture, and capturing is compulsory.') : t('That stone cannot move.');
       }
       redraw();
       return;

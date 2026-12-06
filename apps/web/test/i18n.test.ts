@@ -40,3 +40,26 @@ describe('interface languages', () => {
     for (const v of [...Object.values(FR), ...Object.values(MG)]) expect(v).not.toMatch(/(^|[^-])\btsivy\b/i);
   });
 });
+
+describe('Learn page languages', () => {
+  it('translates every lesson text, keeping moves and markup', async () => {
+    const { LESSONS, PARTS } = await import('../src/learn/content');
+    const { LEARN_FR } = await import('../src/learn/lang-fr');
+    const { LEARN_MG } = await import('../src/learn/lang-mg');
+    const texts = new Set<string>(PARTS);
+    for (const l of LESSONS) {
+      texts.add(l.title);
+      texts.add(l.summary);
+      for (const b of l.blocks as unknown as Record<string, unknown>[]) {
+        for (const k of ['text', 'caption', 'startNote', 'prompt', 'success', 'hint', 'thenNote']) if (typeof b[k] === 'string') texts.add(b[k] as string);
+        for (const k of ['items', 'notes', 'head']) if (Array.isArray(b[k])) for (const x of b[k] as string[]) if (x) texts.add(x);
+        if (Array.isArray(b.rows)) for (const r of b.rows as string[][]) for (const x of r) if (x) texts.add(x);
+      }
+    }
+    const code = (s: string) => (s.match(/`[^`]+`/g) ?? []).sort().join(' ');
+    for (const [name, d] of [['fr', LEARN_FR], ['mg', LEARN_MG]] as const) {
+      expect([...texts].filter((s) => !(s in d)), name).toEqual([]);
+      for (const s of texts) expect(code(d[s]), `${name}: ${s}`).toBe(code(s));
+    }
+  });
+});

@@ -3,6 +3,11 @@ import './learn.css';
 import { applyTheme, loadPrefs } from '../prefs';
 import { LESSONS, PARTS, type Lesson } from './content';
 import { mountDiagram, mountPuzzle, rich } from './board';
+import { lang, t, translateDom } from '../i18n';
+import { localizeLesson, tl } from './localize';
+
+/** Lessons in the interface language; `part` stays English (it groups them), shown through tl. */
+const LOCAL = LESSONS.map(localizeLesson);
 
 const KEY = 'fanorona.learn.v1';
 interface Progress { solved: string[]; last?: string }
@@ -28,13 +33,13 @@ function renderNav(current: string): void {
   const nav = $('#learn-nav');
   const total = LESSONS.flatMap(puzzleIds);
   const done = total.filter((id) => progress.solved.includes(id)).length;
-  let h = `<p class="ln-progress"><b>${done}</b> of ${total.length} puzzles solved</p>`;
+  let h = `<p class="ln-progress">${t('{done} of {n} puzzles solved', { done: `<b>${done}</b>`, n: total.length })}</p>`;
   for (const part of PARTS) {
-    h += `<h2>${part}</h2><ol>`;
-    for (const l of LESSONS.filter((x) => x.part === part)) {
+    h += `<h2>${tl(part)}</h2><ol>`;
+    for (const l of LOCAL.filter((x) => x.part === part)) {
       const ids = puzzleIds(l);
       const all = ids.length > 0 && ids.every((id) => progress.solved.includes(id));
-      h += `<li><a href="#${l.id}"${l.id === current ? ' aria-current="page"' : ''}><span>${l.title}</span>${all ? '<i class="ln-done" title="Puzzles solved">✓</i>' : ''}</a></li>`;
+      h += `<li><a href="#${l.id}"${l.id === current ? ' aria-current="page"' : ''}><span>${l.title}</span>${all ? `<i class="ln-done" title="${t('Puzzles solved')}">✓</i>` : ''}</a></li>`;
     }
     h += '</ol>';
   }
@@ -44,19 +49,19 @@ function renderNav(current: string): void {
 function render(): void {
   const id = location.hash.slice(1);
   const idx = Math.max(0, LESSONS.findIndex((l) => l.id === id));
-  const lesson = LESSONS[idx];
+  const lesson = LOCAL[idx];
   progress.last = lesson.id;
   saveProgress();
   renderNav(lesson.id);
   const art = $('#lesson');
   art.innerHTML = '';
   const head = document.createElement('header');
-  head.innerHTML = `<p class="ls-part">${lesson.part}${GAME_TAG[lesson.game] && !lesson.part.includes(GAME_TAG[lesson.game]) ? ` · ${GAME_TAG[lesson.game]}` : ''}</p><h2>${lesson.title}</h2>`;
+  head.innerHTML = `<p class="ls-part">${tl(lesson.part)}${GAME_TAG[lesson.game] && !lesson.part.includes(GAME_TAG[lesson.game]) ? ` · ${GAME_TAG[lesson.game]}` : ''}</p><h2>${lesson.title}</h2>`;
   art.append(head);
   for (const b of lesson.blocks) {
     switch (b.kind) {
       case 'p': { const e = document.createElement('p'); e.innerHTML = rich(b.text); art.append(e); break; }
-      case 'tip': { const e = document.createElement('aside'); e.className = 'ls-tip'; e.innerHTML = `<b>Tip</b> ${rich(b.text)}`; art.append(e); break; }
+      case 'tip': { const e = document.createElement('aside'); e.className = 'ls-tip'; e.innerHTML = `<b>${t('Tip')}</b> ${rich(b.text)}`; art.append(e); break; }
       case 'list': {
         const e = document.createElement(b.ordered ? 'ol' : 'ul');
         for (const it of b.items) { const li = document.createElement('li'); li.innerHTML = rich(it); e.append(li); }
@@ -80,17 +85,19 @@ function render(): void {
   }
   const pager = document.createElement('nav');
   pager.className = 'ls-pager';
-  pager.setAttribute('aria-label', 'Previous and next lesson');
-  const prev = LESSONS[idx - 1];
-  const next = LESSONS[idx + 1];
+  pager.setAttribute('aria-label', t('Previous and next lesson'));
+  const prev = LOCAL[idx - 1];
+  const next = LOCAL[idx + 1];
   pager.innerHTML =
-    (prev ? `<a class="button" href="#${prev.id}"><small>Previous</small>${prev.title}</a>` : '<span></span>') +
-    (next ? `<a class="button primary" href="#${next.id}"><small>Next</small>${next.title}</a>` : `<a class="button primary" href="./index.html"><small>Done</small>Play a game</a>`);
+    (prev ? `<a class="button" href="#${prev.id}"><small>${t('Previous')}</small>${prev.title}</a>` : '<span></span>') +
+    (next ? `<a class="button primary" href="#${next.id}"><small>${t('Next')}</small>${next.title}</a>` : `<a class="button primary" href="./index.html"><small>${t('Done')}</small>${t('Play a game')}</a>`);
   art.append(pager);
 }
 
 function init(): void {
   applyTheme(loadPrefs());
+  document.documentElement.lang = lang;
+  translateDom();
   if (!location.hash && progress.last && LESSONS.some((l) => l.id === progress.last)) history.replaceState(null, '', `#${progress.last}`);
   render();
   window.addEventListener('hashchange', () => {
