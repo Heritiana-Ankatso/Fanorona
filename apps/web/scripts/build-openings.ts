@@ -4,6 +4,10 @@
  *
  *   npx vite-node apps/web/scripts/build-openings.ts
  *
+ * OPENINGS_SIVY=<file.tsv.gz> (or OPENINGS_DIMY) replaces a variant's games file, e.g. with
+ * a larger private game set that is not in the repository: only the tallies end up in
+ * openings.json, never the games.
+ *
  * For each position reached in the first MAX_PLY plies from the usual start, the moves
  * played there, with how many games each led to and how those games ended.
  * Positions are keyed by positionKey, so transpositions meet.
@@ -17,8 +21,8 @@ const MAX_PLY = 14;
 const MIN_GAMES = 8;
 const root = resolve(__dirname, '../../..');
 const SOURCES: [Variant, string][] = [
-  ['dimy', 'study/games/dimy-depth4-20000.tsv.gz'],
-  ['tsivy', 'study/games/sivy-depth4-18721.tsv.gz'],
+  ['dimy', process.env.OPENINGS_DIMY ?? 'study/games/dimy-depth4-20000.tsv.gz'],
+  ['tsivy', process.env.OPENINGS_SIVY ?? 'study/games/sivy-depth4-18721.tsv.gz'],
 ];
 
 type Tally = [number, number, number]; // white wins, draws, black wins

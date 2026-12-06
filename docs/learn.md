@@ -829,6 +829,84 @@ Answer: **i3-h4**. Black must capture with i4-i3, taking i2. Then h4-g3 withdraw
 
 </details>
 
+More Fanoron-tsivy baits, found in 258,000 games between stronger engines. Near the end of the game a bait often decides it at once.
+
+**Your move** (White to play): Fanoron-tsivy, White to move with three stones against five. No capture is available. Win all five.
+
+```
+5  . . B . . . . . .
+4  . B . . . . B . .
+3  . B . . . W . W .
+2  . . B . . . . W .
+1  . . . . . . . . .
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's g4 stone is waiting. Give it a stone to take, so that it lands next to your f3 stone.
+
+Answer: **h2-g2**. Black must take g2 with g4-g3. Then f3-e3 withdraws from g3 (the stone that just captured), and the same stone runs on: d4 approaches c5, c4 approaches b4, c3 approaches c2 and d3 withdraws from b3. All five black stones in one turn.
+
+</details>
+
+**Your move** (Black to play): Fanoron-tsivy, Black to move. Offer a stone and win five.
+
+```
+5  . . . . . . B B B
+4  . . . . . . . . .
+3  B . . . . W . . .
+2  . . . W W . W W .
+1  . B . . . . W . W
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: White's d2 stone can capture by withdrawing, if you give it something to take. Where would it land, and which of your stones is waiting there?
+
+Answer: **b1-c1**. White must take c1 with d2-e3, withdrawing. Then g5-f4 approaches e3 (the stone that just captured), f4-g3 approaches h2 and i1, and g3-g4 withdraws from g2 and g1: five stones for one.
+
+</details>
+
+**Your move** (White to play): Fanoron-tsivy, White to move, six stones each. Give one stone and take four.
+
+```
+5  . . B . . . . . B
+4  . . B B B . . . .
+3  . . . . . . . B .
+2  . . . . . . W . W
+1  W . W . W . W . .
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's h3 stone can capture only if one of your stones comes within reach. Offer it one so that it lands next to your g2 stone.
+
+Answer: **g1-h1**. Black must take h1 with h3-h2. Then g2-f2 withdraws from h2, f2-e3 approaches d4 and c5, and e3-e2 withdraws from e4: four stones for one.
+
+</details>
+
+**Your move** (White to play): Fanoron-tsivy, White to move. No capture is available. Find the bait that wins three.
+
+```
+5  . B . . . . . B .
+4  . B . . . . . . .
+3  . W . . . . . . .
+2  . W . . B . . . .
+1  W . . . . . W . .
+   a b c d e f g h i
+```
+
+<details><summary>Hint and answer</summary>
+
+Hint: Black's e2 stone can only capture along row 2. Offer it a stone there, and check that your b3 stone can strike afterwards.
+
+Answer: **b2-c2**. Black must take c2 with e2-d2. Then b3-b2 withdraws from b4 and b5, and b2-c2 approaches d2: three stones, and Black has one left.
+
+</details>
+
 > **Tip.** When the opponent has only one capture, you can predict exactly where their stone will land. That is the moment to look for a bait.
 
 <a id="pattern-step-in"></a>

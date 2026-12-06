@@ -1,4 +1,4 @@
-# Opening statistics from 2.6 million self-play games
+# Opening statistics from 3.8 million self-play games
 
 First move chosen at random; later moves by the engine at fixed depth with a little randomness. Low depths describe weak play: compare with the deep searches in FINDINGS.md.
 
@@ -149,23 +149,24 @@ Best and worst replies (at least 200 games), score for White:
 | f2-e3A | d5-d4A | 0.329 | c3-d4W | 0.635 |
 | e2-e3A | f4-e5W | 0.095 | f4-e5W | 0.095 |
 
-### Depth 4 (18,721 games)
+### Depth 4 (258,721 games)
+
+18,721 games from the cloud study plus 240,000 played on a laptop on 2026-12-06 (the games stay private; only these totals are published). The laptop games end in a draw more often (by the 50-move rule or repetition), but the ranking of first moves is the same in both sets. With 14 times more games, f2-e3A is now clearly good for White (0.759, was 0.659), and Black's best defence against d2-e3A is h4-g5W-f4A (0.262).
 
 | First move | Games | White wins | Draws | Black wins | White score |
 | --- | --- | --- | --- | --- | --- |
-| d3-e3A | 3,696 | 77.5% | 7.7% | 14.8% | 0.814 |
-| f2-e3A | 3,774 | 57.2% | 17.5% | 25.3% | 0.659 |
-| d2-e3A | 3,794 | 10.2% | 78.9% | 10.9% | 0.497 |
-| d3-e3W | 3,752 | 6.6% | 54.7% | 38.6% | 0.340 |
-| e2-e3A | 3,705 | 10.1% | 34.1% | 55.8% | 0.271 |
+| d3-e3A | 51,459 | 72.5% | 20.0% | 7.4% | 0.826 |
+| f2-e3A | 51,986 | 64.0% | 23.8% | 12.2% | 0.759 |
+| d2-e3A | 51,989 | 5.7% | 75.3% | 19.0% | 0.434 |
+| d3-e3W | 51,540 | 3.8% | 63.3% | 33.0% | 0.354 |
+| e2-e3A | 51,747 | 7.6% | 54.3% | 38.1% | 0.348 |
 
 Best and worst replies (at least 200 games), score for White:
 
 | First move | Best reply for Black | Score | Worst reply for Black | Score |
 | --- | --- | --- | --- | --- |
-| d3-e3A | f4-f3A | 0.178 | d4-d3A | 0.870 |
-| f2-e3A | d5-d4A | 0.611 | c3-d4W-c5W | 0.747 |
-| d2-e3A | e5-f4A-g5W | 0.470 | f3-f4W-g5W | 0.915 |
-| d3-e3W | d4-d3A-c3W | 0.340 | d4-d3A-c3W | 0.340 |
-| e2-e3A | f4-e5W | 0.271 | f4-e5W | 0.271 |
-
+| d3-e3A | f4-f3A | 0.182 | d4-d3A | 0.830 |
+| f2-e3A | d5-d4A | 0.758 | c3-d4W-c5W | 0.767 |
+| d2-e3A | h4-g5W-f4A | 0.262 | f3-f4W-g5W | 0.915 |
+| d3-e3W | d4-d3A-c3W | 0.354 | d4-d3A-c3W | 0.354 |
+| e2-e3A | f4-e5W | 0.348 | f4-e5W | 0.348 |
