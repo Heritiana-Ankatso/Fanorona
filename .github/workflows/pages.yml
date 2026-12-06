@@ -24,9 +24,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Fanoron-dimy endgame tables (6 stones, about 5 MB) for the computer player.
+      # Endgame tables shipped with the app: dimy up to 6 stones (5 MB), Sivy up to 4 (0.6 MB).
       - run: npm run tables -w apps/web
-      # The 7-stone tables (about 30 MB): an optional download from Settings (src/tables.ts),
+      # Optional downloads: dimy up to 7 stones (about 30 MB) and Sivy up to 5 (13 MB) from Settings (src/tables.ts),
       # for the website and the Android app. Not shipped inside the APK.
       - run: npm run tables:full -w apps/web
       - run: npm run build

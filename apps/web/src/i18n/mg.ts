@@ -353,8 +353,6 @@ export const MG: Record<string, string> = {
   "Remove": "Esory",
   "Download": "Alaina",
   "Perfect Fanoron-dimy": "Fanoron-dimy tonga lafatra",
-  "Endgame tables up to 7 stones are on this device.": "Efa ato amin'ity fitaovana ity ny tabilaon'ny farany hatramin'ny vato 7.",
-  "Endgame tables up to 7 stones ({n} MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 7 ({n} MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
   "Endgame tables up to 7 stones (30 MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 7 (30 MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
   "Downloading… {n}%": "Maka… {n}%",
   "Endgame tables ready: used from the next computer move and analysis.": "Vonona ny tabilaon'ny farany: ampiasaina manomboka amin'ny fihetsiky ny solosaina sy fandinihana manaraka.",
@@ -395,4 +393,8 @@ export const MG: Record<string, string> = {
   "{side} to move. Press ▶ to play the move.": "Anjaran'ny {side}. Tsindrio ▶ hilalaovana ny fihetsika.",
   "{side} to move. Press ▶ to play the moves.": "Anjaran'ny {side}. Tsindrio ▶ hilalaovana ireo fihetsika.",
   "{side} to play": "Anjaran'ny {side}",
+  "Endgame tables up to {n} stones are on this device.": "Efa ato amin'ity fitaovana ity ny tabilaon'ny farany hatramin'ny vato {n}.",
+  "Endgame tables up to {n} stones ({mb} MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato {n} ({mb} MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
+  "Endgame tables up to 5 stones (13 MB): the computer and the analysis prove more positions": "Tabilaon'ny farany hatramin'ny vato 5 (13 MB): maro kokoa ny toerana porofoin'ny solosaina sy ny fandinihana",
+  "Fanoron-tsivy endgames": "Fiafaran'ny Fanoron-tsivy",
 };

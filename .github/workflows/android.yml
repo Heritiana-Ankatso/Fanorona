@@ -33,7 +33,7 @@ jobs:
             apps/web/android/**/*.gradle*
             apps/web/android/**/gradle-wrapper.properties
       - run: npm ci
-      # Fanoron-dimy endgame tables (6 stones, about 5 MB) for the computer player.
+      # Endgame tables shipped with the app: dimy up to 6 stones (5 MB), Sivy up to 4 (0.6 MB).
       - run: npm run tables -w apps/web
       - run: npm run build
       - name: Copy the web app into the Android project
