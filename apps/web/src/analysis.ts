@@ -68,6 +68,8 @@ export interface AnalysisRequest {
   fromPly?: number;
   /** Time for the proof search per position ("exact"); 0 or missing: none. */
   exactMs?: number;
+  /** Time for the proof search in the first position scored (it stops early once proven). */
+  exactFirstMs?: number;
 }
 
 export function parseScore(text: string): Score | null {
@@ -132,7 +134,7 @@ export function analyse(
     const ev: PositionEval = { ply, score: legal > 1 ? scoreOfReply(reply) : null, best: bestOfReply(reply), legal, pv: pvOfReply(reply) };
     if (req.exactMs && legal > 1) {
       // More time for the first position: what it proves is kept for the positions after it.
-      const ms = ply === (req.fromPly ?? 0) ? req.exactMs * 4 : req.exactMs;
+      const ms = ply === (req.fromPly ?? 0) ? (req.exactFirstMs ?? req.exactMs * 4) : req.exactMs;
       const proof = parseExact(cmd(`exact movetime ${ms}`));
       if (proof && (proof.value || Object.keys(proof.moves).length)) ev.proof = proof;
     }

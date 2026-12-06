@@ -968,6 +968,8 @@ function ensureAnalysis(): void {
       movetimeMs: game.start.variant === 'tsivy' ? 400 : 250,
       // Proof search: which moves win, draw or lose for sure (dimy with tables, Sivy endgames).
       exactMs: game.start.variant === 'dimy' ? 700 : game.start.variant === 'tsivy' ? 150 : 0,
+      // The dimy start needs about 9 s with the shipped tables, 2.5 s with the 7-stone ones.
+      exactFirstMs: game.start.variant === 'dimy' ? 10000 : undefined,
       fromPly: from,
       telo: st.exact,
       dimy: game.start.variant === 'dimy',
