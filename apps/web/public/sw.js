@@ -3,7 +3,7 @@
 // first and are refreshed in the background. version.json is never cached: it tells an open page
 // that a newer version is out. Only caches named fanorona-v* belong to this worker: the app keeps
 // its downloaded endgame tables in 'fanorona-tables-v1'.
-const CACHE = 'fanorona-v11';
+const CACHE = 'fanorona-v12';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(
