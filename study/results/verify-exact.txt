@@ -1,0 +1,8 @@
+Distinct balanced positions (material within one stone, 6-7 stones): 14,415
+Positions where the side to move wins: 3654 of 14415 (25.3%, 95% 24.6-26.1%)
+Positions where exactly one move wins: 590 of 14415 (4.1%, 95% 3.8-4.4%)
+  of those, the winning move is a sacrifice (every reply captures more than it did): 21 of 590 (3.6%, 95% 2.3-5.4%)
+  of those, every reply is a capture (the opponent is forced to take): 34 of 590 (5.8%, 95% 4.2-7.9%)
+  of those, the winning move is quiet (captures nothing): 518 of 590 (87.8%, 95% 84.9-90.2%)
+  of those, the winning move captures 2+ stones: 36 of 590 (6.1%, 95% 4.4-8.3%)
+Positions with a unique biggest capture (of 2+ capturing moves): 417; it is not a best move in 20 of 417 (4.8%, 95% 3.1-7.3%)

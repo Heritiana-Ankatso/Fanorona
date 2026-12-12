@@ -60,8 +60,14 @@ if has exposure-shallow; then
 fi
 
 if has exact; then
-  # Exact values of every move of balanced 6-7 stone dimy positions from the 7-stone tables.
+  # Exact values of every move of balanced dimy positions: 6-7 stones straight from the 7-stone
+  # tables, 8-12 and 13-18 stones by the proof search on top of them (all from the fresh games).
   [ -d $W/tb7 ] || $E study tb-build dimy 7 $W/tb7 > $W/tb7.txt
-  $E study tb-moves dimy $W/tb7 7 $W/dimy-d2.tsv 1 6 $W/tbmoves.tsv
-  python3 study/verify_exact.py $W/tbmoves.tsv > $R/verify-exact.txt
+  $E study tb-moves dimy $W/tb7 7 $W/dimy-d2.tsv 1 6 $W/tbm-6-7.tsv
+  $E study solve-moves dimy $W/tb7 7 $W/dimy-d2.tsv 1 8 12 5000000 $W/tbm-8-12.tsv 2>/dev/null
+  $E study solve-moves dimy $W/tb7 7 $W/dimy-d2.tsv 2 13 18 5000000 $W/tbm-13-18.tsv 2>/dev/null
+  for r in 6-7 8-12 13-18; do
+    echo "## dimy, $r stones"; echo
+    python3 study/verify_exact.py $W/tbm-$r.tsv; echo
+  done > $R/verify-exact.txt
 fi

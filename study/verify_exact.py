@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Exact check of the "single winning move" and "greedy capture" findings (dimy, 6-7 stones).
+"""Exact check of the "single winning move" and "greedy capture" findings (dimy).
 
     python3 study/verify_exact.py tb-moves.tsv
 
-Input: `fanorona-engine study tb-moves` (every legal move of balanced positions with 6-7 stones,
+Input: `fanorona-engine study tb-moves` or `solve-moves` (every legal move of balanced positions,
 its exact win/draw/loss for the mover from the endgame tables, the number of replies and the
 fewest stones a reply captures). Counts positions where exactly one move wins and how often that
 move is a sacrifice (every reply captures more stones than the move did; so the mover is behind
@@ -29,6 +29,7 @@ def fmt(k, n):
 
 
 seen = set()
+unproven = 0
 npos = 0
 uniq = []
 greedy = []
@@ -42,6 +43,9 @@ for line in open(sys.argv[1]):
     for x in f[1:]:
         path, cap, val, nrep, minrep = x.split(":")
         mv.append((path, int(cap), int(val), int(nrep), int(minrep)))
+    if any(m[2] == 2 for m in mv):
+        unproven += 1
+        continue
     npos += 1
     best = max(m[2] for m in mv)
     wins = [m for m in mv if m[2] == 1]
@@ -56,7 +60,7 @@ for line in open(sys.argv[1]):
         if len(top) == 1:
             greedy.append(top[0][2] < best)
 
-print(f"Distinct balanced positions (material within one stone, 6-7 stones): {npos:,}")
+print(f"Distinct balanced positions (material within one stone) fully solved: {npos:,} ({unproven} more not proven within the node limit, left out)")
 print(f"Positions where the side to move wins: {fmt(allwin, npos)}")
 print(f"Positions where exactly one move wins: {fmt(len(uniq), npos)}")
 sac = [m for m in uniq if m[4] >= 1 and m[4] > m[1]]
