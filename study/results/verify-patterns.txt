@@ -1,0 +1,39 @@
+/tmp/claude-0/s/052180656543/scratchpad/work/shots-dimy.tsv
+Balanced positions (material within one stone): 1470
+
+Positions with a single move that wins 3+ stones: 125
+  other                114  91.2%
+  big-capture            5   4.0%
+  quiet-threat           4   3.2%
+  bait                   2   1.6%
+  bait shots where the capturing stone is taken back: 1
+
+Moves that lose 3+ stones compared with the best move: 5607
+  step-in             2324  41.4%
+  door                  20   0.4%
+  other-capture         15   0.3%
+  bait                  97   1.7%
+  deeper              3151  56.2%
+  through-vacated      482   8.6%
+
+Positions where one capture is biggest: 30; it loses 3+ stones in 14 (46.7%)
+
+/tmp/claude-0/s/052180656543/scratchpad/work/shots-sivy.tsv
+Balanced positions (material within one stone): 16017
+
+Positions with a single move that wins 3+ stones: 33
+  other                 27  81.8%
+  bait                   4  12.1%
+  quiet-threat           2   6.1%
+  bait shots where the capturing stone is taken back: 4
+
+Moves that lose 3+ stones compared with the best move: 22021
+  step-in            16546  75.1%
+  door                  35   0.2%
+  other-capture         90   0.4%
+  bait                 318   1.4%
+  deeper              5032  22.9%
+  through-vacated     3166  14.4%
+
+Positions where one capture is biggest: 119; it loses 3+ stones in 12 (10.1%)
+
