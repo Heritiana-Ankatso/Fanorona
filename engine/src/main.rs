@@ -323,6 +323,130 @@ fn study_main(args: &[String]) {
             };
             std::fs::write(arg(4), bytes).expect("write bundle");
         }
+        "tb-moves" => {
+            // study tb-moves <dimy|sivy> <dir> <max-stones> <games.tsv> <every> <min-stones> <out>
+            // Exact value (win/draw/loss for the mover) of every legal move of sampled balanced
+            // positions (material within one stone, min-stones..max-stones stones) from recorded
+            // games, with the number of replies and the fewest stones any reply captures.
+            use fanorona_engine::egtb as dimy;
+            use std::io::Write;
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::Tablebase::load(v, arg(2), dimy::TbRules { blockade: blockade_arg(args) }, num(3, 7) as usize).expect("load");
+            let rules = fanorona_engine::rules::Rules::default();
+            let g = v.geometry();
+            let every = num(5, 1).max(1) as usize;
+            let min_stones = num(6, 6) as u32;
+            let text = std::fs::read_to_string(arg(4)).expect("games file");
+            let mut o = std::io::BufWriter::new(std::fs::File::create(arg(7)).expect("out file"));
+            let (mut k, mut buf, mut rbuf) = (0usize, Vec::new(), Vec::new());
+            for line in text.lines() {
+                let Some(moves) = line.split('\t').nth(4) else { continue };
+                let mut game = fanorona_engine::game::Game::new(
+                    fanorona_engine::position::Position::startpos(v, false),
+                    rules,
+                );
+                for m in moves.split_whitespace() {
+                    if game.outcome() != fanorona_engine::game::Outcome::Ongoing || game.play_str(m).is_err() {
+                        break;
+                    }
+                    let p = game.pos;
+                    let (nu, nt) = (p.us().count_ones(), p.them().count_ones());
+                    let n = nu + nt;
+                    if n < min_stones || n as usize > tb.max_stones || (nu as i32 - nt as i32).abs() > 1 {
+                        continue;
+                    }
+                    k += 1;
+                    if k % every != 0 {
+                        continue;
+                    }
+                    fanorona_engine::moves::generate(&p, &rules, &mut buf);
+                    if buf.len() < 2 {
+                        continue;
+                    }
+                    let mut fields = Vec::new();
+                    for mv in &buf {
+                        let c = p.make(mv);
+                        let val = -tb.probe(c.us(), c.them()).unwrap_or(0).signum();
+                        fanorona_engine::moves::generate(&c, &rules, &mut rbuf);
+                        let minrep = rbuf.iter().map(|r| r.captured.count_ones()).min().unwrap_or(0);
+                        fields.push(format!("{}:{}:{}:{}:{}", mv.path(g), mv.captured.count_ones(), val, rbuf.len(), minrep));
+                    }
+                    writeln!(o, "{}\t{}", p.to_fen(), fields.join("\t")).unwrap();
+                }
+            }
+        }
+        "solve-moves" => {
+            // study solve-moves <dimy|sivy> <dir> <table-stones> <games.tsv> <every> <min-stones> <max-stones> <node-limit> <out>
+            // Like tb-moves, but for larger positions: every move is solved exactly with the
+            // proof search on top of the tables (value 2 = not proven within the node limit).
+            use fanorona_engine::egtb as dimy;
+            let v = Variant::parse(arg(1)).unwrap_or(Variant::Dimy);
+            let tb = dimy::Tablebase::load(v, arg(2), dimy::TbRules { blockade: blockade_arg(args) }, num(3, 7) as usize).expect("load");
+            let rules = fanorona_engine::rules::Rules::default();
+            let g = v.geometry();
+            let every = num(5, 1).max(1) as usize;
+            let (lo, hi, limit) = (num(6, 8) as u32, num(7, 12) as u32, num(8, 2_000_000));
+            let text = std::fs::read_to_string(arg(4)).expect("games file");
+            let mut positions = Vec::new();
+            let mut k = 0usize;
+            for line in text.lines() {
+                let Some(moves) = line.split('\t').nth(4) else { continue };
+                let mut game = fanorona_engine::game::Game::new(
+                    fanorona_engine::position::Position::startpos(v, false),
+                    rules,
+                );
+                for m in moves.split_whitespace() {
+                    if game.outcome() != fanorona_engine::game::Outcome::Ongoing || game.play_str(m).is_err() {
+                        break;
+                    }
+                    let p = game.pos;
+                    let (nu, nt) = (p.us().count_ones(), p.them().count_ones());
+                    if nu + nt < lo || nu + nt > hi || (nu as i32 - nt as i32).abs() > 1 {
+                        continue;
+                    }
+                    k += 1;
+                    if k % every == 0 {
+                        positions.push(p);
+                    }
+                }
+            }
+            eprintln!("{} positions", positions.len());
+            let tbr = &tb;
+            let posr = &positions;
+            let outs: Vec<Vec<String>> = std::thread::scope(|sc| {
+                let hs: Vec<_> = (0..threads).map(|t| sc.spawn(move || {
+                    let mut out = Vec::new();
+                    let (mut buf, mut rbuf) = (Vec::new(), Vec::new());
+                    let mut i = t;
+                    while i < posr.len() {
+                        let p = posr[i];
+                        i += threads;
+                        fanorona_engine::moves::generate(&p, &rules, &mut buf);
+                        if buf.len() < 2 { continue; }
+                        let mut s = dimy::Solver::new(tbr, dimy::SolverConfig::default());
+                        s.node_limit = limit;
+                        let vs = s.analyse(&p, 200);
+                        let mut fields = Vec::new();
+                        for mv in &buf {
+                            let val = match vs.iter().find(|x| x.mv.path(g) == mv.path(g)).and_then(|x| x.value) {
+                                Some(dimy::Wdl::Win) => 1,
+                                Some(dimy::Wdl::Draw) => 0,
+                                Some(dimy::Wdl::Loss) => -1,
+                                None => 2,
+                            };
+                            let c = p.make(mv);
+                            fanorona_engine::moves::generate(&c, &rules, &mut rbuf);
+                            let minrep = rbuf.iter().map(|r| r.captured.count_ones()).min().unwrap_or(0);
+                            fields.push(format!("{}:{}:{}:{}:{}", mv.path(g), mv.captured.count_ones(), val, rbuf.len(), minrep));
+                        }
+                        out.push(format!("{}\t{}", p.to_fen(), fields.join("\t")));
+                    }
+                    out
+                })).collect();
+                hs.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            std::fs::write(arg(9), outs.into_iter().flatten().collect::<Vec<_>>().join("\n") + "\n").expect("write");
+        }
         "tb-solve" => {
             // study tb-solve <dimy|sivy> <dir> <max-stones> <seconds> <FEN or moves from the start...>
             use fanorona_engine::egtb as dimy;

@@ -1,0 +1,5 @@
+sivy d4 exposure=10 vs default, 800 pairs, seed 201: A 451 wins, 709 draws, B 440 wins; A scores 0.503 (+2 Elo, +/- 13)
+sivy d4 exposure=20 vs default, 800 pairs, seed 201: A 455 wins, 701 draws, B 444 wins; A scores 0.503 (+2 Elo, +/- 13)
+sivy d4 exposure=40 vs default, 800 pairs, seed 201: A 448 wins, 700 draws, B 452 wins; A scores 0.499 (-1 Elo, +/- 13)
+dimy d4 exposure=15 vs default, 600 pairs, seed 202: A 499 wins, 204 draws, B 497 wins; A scores 0.501 (+1 Elo, +/- 18)
+dimy d4 exposure=40 vs default, 600 pairs, seed 202: A 501 wins, 206 draws, B 493 wins; A scores 0.503 (+2 Elo, +/- 18)

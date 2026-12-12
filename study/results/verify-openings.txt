@@ -1,0 +1,40 @@
+## sivy-d4.tsv: 6,000 games
+
+| First move | Games | White score | 95% interval | Draws | Earlier run (18,721 games, depth 4) |
+| --- | --- | --- | --- | --- | --- |
+| d3-e3A | 1,202 | 0.815 | 0.796 to 0.833 | 13% | 0.814 |
+| f2-e3A | 1,233 | 0.725 | 0.705 to 0.744 | 34% | 0.659 |
+| d2-e3A | 1,183 | 0.407 | 0.388 to 0.427 | 44% | 0.497 |
+| e2-e3A | 1,195 | 0.406 | 0.384 to 0.428 | 42% | 0.271 |
+| d3-e3W | 1,187 | 0.334 | 0.317 to 0.350 | 54% | 0.340 |
+
+Bootstrap probability that the order of the earlier run holds for each neighbouring pair:
+
+- d3-e3A above f2-e3A: 100.0%
+- f2-e3A above d2-e3A: 100.0%
+- d2-e3A above d3-e3W: 100.0%
+- d3-e3W above e2-e3A: 0.0%
+- the full order d3-e3A > f2-e3A > d2-e3A > d3-e3W > e2-e3A: 0.0%
+- both published draws (d3-e3A, f2-e3A) score above all three other moves: 100.0%
+- e2-e3A is the lowest of the five: 0.0%
+
+## sivy-d6.tsv: 500 games
+
+| First move | Games | White score | 95% interval | Draws | Earlier run (18,721 games, depth 4) |
+| --- | --- | --- | --- | --- | --- |
+| f2-e3A | 111 | 0.608 | 0.550 to 0.671 | 50% | 0.659 |
+| d2-e3A | 98 | 0.592 | 0.515 to 0.663 | 41% | 0.497 |
+| e2-e3A | 98 | 0.500 | 0.434 to 0.561 | 57% | 0.271 |
+| d3-e3A | 92 | 0.440 | 0.359 to 0.522 | 40% | 0.814 |
+| d3-e3W | 101 | 0.396 | 0.356 to 0.436 | 79% | 0.340 |
+
+Bootstrap probability that the order of the earlier run holds for each neighbouring pair:
+
+- d3-e3A above f2-e3A: 0.0%
+- f2-e3A above d2-e3A: 64.0%
+- d2-e3A above d3-e3W: 100.0%
+- d3-e3W above e2-e3A: 0.4%
+- the full order d3-e3A > f2-e3A > d2-e3A > d3-e3W > e2-e3A: 0.0%
+- both published draws (d3-e3A, f2-e3A) score above all three other moves: 0.1%
+- e2-e3A is the lowest of the five: 0.3%
+
