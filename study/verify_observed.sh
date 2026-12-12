@@ -34,10 +34,12 @@ fi
 
 if has exposure-selfplay; then
   # The correlational claim again on fresh games (new seeds), same analysis as the old reports.
-  $E study selfplay sivy 6000 2 30 1 20 $W/sivy-d2.tsv $W/sivy-d2.csv 20261213 2>/dev/null
-  $E study selfplay dimy 20000 2 30 1 20 $W/dimy-d2.tsv $W/dimy-d2.csv 20261214 2>/dev/null
-  python3 study/verify_exposure.py sivy $W/sivy-d2.csv $W/sivy-d4.csv > $R/verify-exposure-regression.txt
-  python3 study/verify_exposure.py dimy $W/dimy-d2.csv >> $R/verify-exposure-regression.txt
+  # 15% of positions sampled, so that each phase has thousands of positions.
+  $E study selfplay sivy 6000 2 30 1 150 $W/sivy-d2.tsv $W/sivy-d2.csv 20261213 2>/dev/null
+  $E study selfplay sivy 2500 4 30 1 150 $W/sivy-d4b.tsv $W/sivy-d4b.csv 20261218 2>/dev/null
+  $E study selfplay dimy 20000 2 30 1 150 $W/dimy-d2s.tsv $W/dimy-d2s.csv 20261214 2>/dev/null
+  { python3 study/verify_exposure.py sivy $W/sivy-d2.csv $W/sivy-d4b.csv
+    python3 study/verify_exposure.py dimy $W/dimy-d2s.csv; } > $R/verify-exposure-regression.txt
 fi
 
 if has openings-extra; then
@@ -70,4 +72,14 @@ if has exact; then
     echo "## dimy, $r stones"; echo
     python3 study/verify_exact.py $W/tbm-$r.tsv; echo
   done > $R/verify-exact.txt
+fi
+
+if has patterns; then
+  # Fresh games, then every legal move of every 10th position scored by the engine (the same
+  # depths as the original table: 10 on dimy, 6 on Sivy), classified by study/patterns.py.
+  $E study selfplay dimy 6000 4 30 1 0 $W/dimy-d4f.tsv $W/dimy-d4f.csv 20261217 2>/dev/null
+  $E study shots dimy $W/dimy-d4f.tsv 10 6000 10 $W/shots-dimy.tsv 2>/dev/null
+  head -3000 $W/sivy-d4.tsv > $W/sivy-d4-3000.tsv
+  $E study shots sivy $W/sivy-d4-3000.tsv 6 3000 10 $W/shots-sivy.tsv 2>/dev/null
+  python3 study/patterns.py $W/shots-dimy.tsv $W/shots-sivy.tsv > $R/verify-patterns.txt
 fi
