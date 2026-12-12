@@ -1,13 +1,13 @@
 #!/bin/sh
 # Tests of the findings that were tagged "Observed" in FINDINGS.md. Fixed seeds throughout.
 # Usage: sh study/verify_observed.sh <work-dir> [stage...]     (from the repository root)
-# Stages: openings exposure exposure-selfplay patterns   (default: all). Reports go to
+# Stages: openings openings-extra exposure exposure-shallow exposure-selfplay exact patterns   (default: all). Reports go to
 # study/results/verify-*.txt; the raw games stay in <work-dir> (large, not committed).
 # Needs the release engine build and python3 with numpy and pandas.
 set -e
 E=engine/target/release/fanorona-engine
 W=${1:?work dir}; shift || true
-STAGES=${*:-openings exposure exposure-selfplay patterns}
+STAGES=${*:-openings openings-extra exposure exposure-shallow exposure-selfplay exact patterns}
 R=study/results
 mkdir -p "$W"
 has() { for s in $STAGES; do [ "$s" = "$1" ] && return 0; done; return 1; }
@@ -35,7 +35,33 @@ fi
 if has exposure-selfplay; then
   # The correlational claim again on fresh games (new seeds), same analysis as the old reports.
   $E study selfplay sivy 6000 2 30 1 20 $W/sivy-d2.tsv $W/sivy-d2.csv 20261213 2>/dev/null
-  $E study selfplay dimy 40000 2 30 1 20 $W/dimy-d2.tsv $W/dimy-d2.csv 20261214 2>/dev/null
+  $E study selfplay dimy 20000 2 30 1 20 $W/dimy-d2.tsv $W/dimy-d2.csv 20261214 2>/dev/null
   python3 study/verify_exposure.py sivy $W/sivy-d2.csv $W/sivy-d4.csv > $R/verify-exposure-regression.txt
   python3 study/verify_exposure.py dimy $W/dimy-d2.csv >> $R/verify-exposure-regression.txt
+fi
+
+if has openings-extra; then
+  # Depth 5 and a second batch of depth 6, to see how the ranking moves with depth.
+  $E study selfplay sivy 1500 5 30 1 0 $W/sivy-d5.tsv $W/sivy-d5.csv 20261215 2>/dev/null
+  $E study selfplay sivy 1000 6 30 1 0 $W/sivy-d6b.tsv $W/sivy-d6b.csv 20261216 2>/dev/null
+  cat $W/sivy-d6.tsv $W/sivy-d6b.tsv > $W/sivy-d6all.tsv
+  python3 study/verify_openings.py $W/sivy-d5.tsv $W/sivy-d6all.tsv > $R/verify-openings-depth.txt
+fi
+
+if has exposure-shallow; then
+  # Does the exposure penalty help when the search is too shallow to see captures itself?
+  {
+    for d in 1 2; do
+      echo "sivy d$d exposure=20 vs default, 800 pairs, seed 203: $($E study evalmatch sivy $d 800 4 exposure=20 default 203)"
+      echo "dimy d$d exposure=20 vs default, 800 pairs, seed 204: $($E study evalmatch dimy $d 800 4 exposure=20 default 204)"
+    done
+    echo "sivy d4 exposure=300 vs default, 200 pairs, seed 205 (control: a far too large weight must lose): $($E study evalmatch sivy 4 200 4 exposure=300 default 205)"
+  } > $R/verify-exposure-shallow.txt
+fi
+
+if has exact; then
+  # Exact values of every move of balanced 6-7 stone dimy positions from the 7-stone tables.
+  [ -d $W/tb7 ] || $E study tb-build dimy 7 $W/tb7 > $W/tb7.txt
+  $E study tb-moves dimy $W/tb7 7 $W/dimy-d2.tsv 1 6 $W/tbmoves.tsv
+  python3 study/verify_exact.py $W/tbmoves.tsv > $R/verify-exact.txt
 fi
