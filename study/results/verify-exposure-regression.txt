@@ -1,0 +1,6 @@
+## sivy: sivy-d2.csv (8,945 sampled positions, 4,048 games)
+
+## sivy: sivy-d4.csv (13,862 sampled positions, 4,982 games)
+
+## dimy: dimy-d2.csv (13,207 sampled positions, 8,427 games)
+

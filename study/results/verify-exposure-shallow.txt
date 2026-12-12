@@ -1,0 +1,1 @@
+sivy d1 exposure=20 vs default, 800 pairs, seed 203: A 713 wins, 322 draws, B 565 wins; A scores 0.546 (+32 Elo, +/- 15)
