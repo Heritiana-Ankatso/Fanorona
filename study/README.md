@@ -10,6 +10,7 @@ The findings are in [FINDINGS.md](FINDINGS.md).
 | --- | --- |
 | `FINDINGS.md` | Principles found so far, with the evidence for each |
 | `analyse.py` | Turns a self-play run into a Markdown report (results, first moves, material, feature model, point values, capture habits) |
+| `verify_observed.sh`, `verify_openings.py`, `verify_exposure.py`, `verify_exact.py` | Tests of the findings that were tagged *Observed* (new games, matches, exact table checks); reports in `results/verify-*.txt` |
 | `pst.py` | Fits point values (a piece-square table) from self-play samples, for `evalmatch` |
 | `telo/` | The complete Fanoron-telo database (`telo.txt`, every position with its exact result) and `explorer.html` to browse it |
 | `results/` | Reports: self-play runs, tablebases, Fanoron-telo, evaluation matches, deep first-move searches |

@@ -1,3 +1,6 @@
+Fresh games, same method as the table in FINDINGS.md (balanced = material within one stone, at least 6 stones; every 10th position; dimy depth 10, Sivy depth 6).
+
+### dimy, 6,000 new depth-4 games (seed 20261217, noise 30)
 /tmp/claude-0/s/052180656543/scratchpad/work/shots-dimy.tsv
 Balanced positions (material within one stone): 1470
 
@@ -18,6 +21,48 @@ Moves that lose 3+ stones compared with the best move: 5607
 
 Positions where one capture is biggest: 30; it loses 3+ stones in 14 (46.7%)
 
+### dimy, 5,000 new depth-2 games (seed 20261214, noise 30)
+/tmp/claude-0/s/052180656543/scratchpad/work/shots-dimy-d2.tsv
+Balanced positions (material within one stone): 804
+
+Positions with a single move that wins 3+ stones: 49
+  other                 43  87.8%
+  big-capture            4   8.2%
+  bait-deep              1   2.0%
+  quiet-threat           1   2.0%
+  bait shots where the capturing stone is taken back: 0
+
+Moves that lose 3+ stones compared with the best move: 2682
+  step-in              864  32.2%
+  door                   1   0.0%
+  other-capture         12   0.4%
+  bait                  20   0.7%
+  deeper              1785  66.6%
+  through-vacated      189   7.0%
+
+Positions where one capture is biggest: 10; it loses 3+ stones in 3 (30.0%)
+
+### dimy, first 3,000 of the committed depth-4 games (study/games)
+/tmp/claude-0/s/052180656543/scratchpad/work/shots-dimy-c.tsv
+Balanced positions (material within one stone): 339
+
+Positions with a single move that wins 3+ stones: 25
+  other                 20  80.0%
+  big-capture            4  16.0%
+  bait-deep              1   4.0%
+  bait shots where the capturing stone is taken back: 0
+
+Moves that lose 3+ stones compared with the best move: 671
+  step-in              330  49.2%
+  door                   4   0.6%
+  other-capture          7   1.0%
+  bait                  27   4.0%
+  deeper               303  45.2%
+  through-vacated       80  11.9%
+
+Positions where one capture is biggest: 7; it loses 3+ stones in 6 (85.7%)
+
+### Sivy, 3,000 of the new depth-4 games (seed 20261211), depth-6 scoring
 /tmp/claude-0/s/052180656543/scratchpad/work/shots-sivy.tsv
 Balanced positions (material within one stone): 16017
 

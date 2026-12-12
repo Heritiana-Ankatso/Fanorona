@@ -7,6 +7,11 @@ was established:
 - **Tested**: an engine using the principle beat one without it in paired matches.
 - **Observed**: a pattern in self-play statistics, not yet tested.
 
+Observed findings were tested on 12 December 2026 (new games with new seeds, larger engine
+matches, exact table checks; evidence in the last section, [verify-*.txt](results/)). They now
+carry one of three marks: **Confirmed** (the test reproduced it), **Rejected** (the test
+contradicted it, or it could not be reproduced), **Open** (the test could not decide).
+
 The data: Fanoron-telo solved completely; endgame tablebases for every Fanoron-dimy position
 with up to 7 stones (77 million positions) and every Fanoron-tsivy position with up to 5
 stones (40 million); 2.4 million self-play games (1,000,000 each of dimy and Sivy at depth 1,
@@ -31,12 +36,17 @@ Fanoron-telo line rule: a line wins only when all three of its stones have moved
    what saves draws. *Tested and proven.*
 4. **Stones that can be captured next move are the clearest sign after material**: leave none
    of yours hanging, and count the opponent's.
-   *Observed* (in five of six self-play runs).
+   *Confirmed* as a predictor (3 of 3 new runs, 8 of 9 runs in all). As an engine rule it is
+   *Tested*, and it helps only a shallow search on the 9×5 board (+22 to +32 Elo at depth 1–2);
+   at depth 4 on 9×5 and at every depth on 5×5 it gains nothing (about 0 Elo).
 5. **In small endings, one extra stone usually wins, and having the move is worth almost
    as much.** This contradicts the older rule of thumb that you need more than three extra
    stones. *Proven.*
-6. **Openings matter a lot.** On 9×5, d3-e3A scores best and e2-e3A worst in the strongest
-   self-play, matching the published solution. *Observed, matches published proof.*
+6. **Openings matter a lot.** On 9×5, d3-e3A and f2-e3A, the two first moves proven to draw
+   (Schadd et al.), are the two best in depth-4 self-play, and a deep search agrees. The
+   ranking of the other three, and of all five at depth 5–6, does not hold: e2-e3A is not the
+   worst, and at depth 6 d3-e3A falls to fourth. *Confirmed* for the top two at depth 4 and in
+   deep search; *Rejected* as a general ranking from self-play.
 
 ## Fanoron-telo
 
@@ -242,7 +252,7 @@ effect per standard deviation, Sivy depth 4, middlegame):
 
 Exposure, meaning the stones that can be captured next move (yours or the opponent's), is the
 strongest predictor after material in five of the six runs (in dimy at depth 4 the opponent's largest available capture
-takes that place). The point-value tables fitted from the games put the most valuable points
+takes that place; confirmed on new games, see the last section). The point-value tables fitted from the games put the most valuable points
 near the centre and the least valuable on the edges and corners, on both boards, from the
 middlegame on ([self-play reports](results/)). Opening point values mostly reflect particular
 opening lines and are not reliable.
@@ -282,9 +292,13 @@ favours White):
 
 d3-e3A and f2-e3A keep the balance; the other three give Black about two thirds of a stone.
 With 14 times more depth-4 games the gap is clearer: f2-e3A rose from 0.659 (18,721 games) to
-0.759, and the three weaker moves all score 0.35-0.43.
-Schadd et al. found d3-e3A and f2-e3A to be draws and e2-e3A likely lost for White. *Observed,
-matches published proof.*
+0.759, and the three weaker moves all score 0.35-0.43. Among those three the order is not
+settled: in the 258,721 games e2-e3A (0.348) and d3-e3W (0.354) are level, so e2-e3A is not
+"worst".
+Schadd et al. proved d3-e3A and f2-e3A to be draws; their preliminary results suggest e2-e3A
+is a win for Black, and they could not decide d2-e3A and d3-e3W ("a win for Black or a draw").
+*Confirmed* at depth 4 and by deep search for d3-e3A and f2-e3A; *Rejected* for any further
+ranking, and for depth 5–6 self-play (see the last section).
 
 **Fanoron-dimy is a draw, and b2-c3A is White's only first move that does not lose.**
 c2-c3A, d2-c3A, b3-c3A and b3-c3W are all **proven losses** for White. The engine's proof
@@ -305,7 +319,9 @@ Every legal move of sampled positions from self-play games was scored by the eng
 (`fanorona-engine study shots`: depth 10 on 5×5, depth 6 on 9×5), and the moves that win or lose
 three stones or more were sorted by mechanism with [patterns.py](patterns.py)
 ([patterns-dimy-sivy.txt](results/patterns-dimy-sivy.txt)). Balanced positions only: material
-within one stone, at least 6 stones (9,051 dimy, 12,210 Sivy). *Observed.*
+within one stone, at least 6 stones (9,051 dimy, 12,210 Sivy). Tested on new games on
+12 December: the Sivy rows are *Confirmed*; the dimy rows were *not reproduced* (details in the
+last section).
 
 | Pattern | Fanoron-dimy | Fanoron-tsivy |
 | --- | --- | --- |
@@ -322,8 +338,157 @@ stone that made the forced capture. A looser search (best move offers a stone, t
 answered by a chain of 3+, and the next best move is at least 1.5 stones worse) found 10 Sivy baits,
 most of them late in the game with 3 to 6 stones a side, where a bait often wins outright. Four
 became new Learn puzzles (bait-sivy-2 to bait-sivy-5). Sivy baits stay much rarer than dimy baits
-(12% against 25% of single winning moves). *Observed.*
+(12% against 25% of single winning moves). The Sivy figure (4 of 33) was *Confirmed* on
+new games; the dimy figure of 25% was *Rejected*: it did not reproduce (1.1% in new games).
 
 Taught in the app's Learn section, part "Patterns to watch" (puzzles checked by the rules test
 with a material search). Positions come from the private self-play games; only single positions
 are published, not the games.
+
+## Tests of the Observed findings (12 December 2026)
+
+Every finding tagged *Observed* above was tested again, with new games (seeds 20261211 to
+20261218, none from the earlier runs), larger engine matches, and exact table checks where they
+apply. One script runs all of it: [verify_observed.sh](verify_observed.sh), with
+[verify_openings.py](verify_openings.py), [verify_exposure.py](verify_exposure.py) and
+[verify_exact.py](verify_exact.py); the swing statistics use [patterns.py](patterns.py) as
+before. The raw reports are the `verify-*.txt` files in [results/](results/). The engine
+gained two commands for this: `study tb-moves` and `study solve-moves` (exact value of every
+move of sampled positions, from the endgame tables and the proof search on top of them).
+
+| Finding | Result |
+| --- | --- |
+| Exposure is the strongest predictor after material (five of six runs) | **Confirmed** as a predictor. As an engine rule: helps a shallow Sivy search only |
+| Sivy first moves match the published solution | **Confirmed** for d3-e3A and f2-e3A being the best two at depth 4 and in deep search. **Rejected** for the rest of the ranking and for depth 5–6 |
+| Swing patterns in balanced positions with at least 6 stones | Sivy rows **Confirmed**; dimy rows **not reproduced** |
+| Single winning move is often a bait (dimy 25%) | **Rejected**: 1.1% in new games; exact tables give 3.6% in 6–7 stone endings |
+| Greedy capture is the losing move (dimy 26%, Sivy 5.5%) | **Open**: dimy 42% (29–58%) on 40 positions; Sivy 10% (6–17%) |
+
+The finding the request called "the Telo finding seen in five of six self-play runs" is the
+exposure finding (summary point 4): it is about dimy and Sivy self-play, not Fanoron-telo. The
+telo results above are all *Proven* and need no test.
+
+### 1. Exposure (summary point 4)
+
+*Prediction, new games.* Same linear model as the earlier reports, effect per standard
+deviation, 200 bootstraps over whole games
+([verify-exposure-regression.txt](results/verify-exposure-regression.txt)). Middlegame:
+
+| Run (new games) | Material | Our stones capturable | Their stones capturable |
+| --- | --- | --- | --- |
+| Sivy depth 2, 6,917 positions | +0.287 | -0.230 (3rd) | +0.288 (ties material for 1st) |
+| Sivy depth 4, 3,702 positions | +0.320 (1st in 100% of bootstraps) | -0.214 (2nd) | +0.171 (3rd) |
+| dimy depth 2, 10,591 positions | +0.249 | -0.234 | +0.235 |
+
+In all three, exposure is in the top three and in two of them level with material. Counting the
+six earlier reports (exposure second in Sivy depth 1, 2, 4 and dimy depth 1, 2, but only fourth
+in dimy depth 4), it is in the top three in 8 of 9 runs. One caution: a stone the side to move
+can capture now is partly a move that is available, so some of this is who is to play.
+
+*Does it help an engine?* Paired matches (same random 4-ply openings, both colours), the
+current default engine against the same engine with an exposure penalty
+([verify-exposure-matches.txt](results/verify-exposure-matches.txt),
+[verify-exposure-shallow.txt](results/verify-exposure-shallow.txt)):
+
+| Board | Depth | Penalty per exposed stone | Games | Elo |
+| --- | --- | --- | --- | --- |
+| Sivy | 1 | 20 | 1,600 | +32 ± 15 |
+| Sivy | 2 | 20 | 1,600 | +22 ± 12 |
+| Sivy | 4 | 10 / 20 / 40 | 1,600 each | +2 / +2 / -1 (± 13) |
+| dimy | 1 | 20 | 1,600 | +2 ± 16 |
+| dimy | 2 | 20 | 1,600 | +1 ± 15 |
+| dimy | 4 | 15 / 40 | 1,200 each | +1 / +2 (± 18) |
+| Sivy (control) | 4 | 300 | 400 | -102 ± 27 (a far too large weight loses, so the setting is applied) |
+
+The earlier +30 ± 29 for Sivy depth 4 is within noise of the new +2 ± 13. Reading: a search that
+looks one or two moves ahead gains from the penalty on Sivy, because it cannot see the capture
+itself; a search of four moves already sees it. On 5×5 nothing is gained even at depth 1. The
+advice "leave none hanging" is therefore supported for short-sighted play on the large board;
+whether it helps a human is still **Open**, since no human-like player was tested.
+
+### 2. Sivy first moves against Schadd et al.
+
+New Sivy games, one random first move, then engine play with noise 30 (95% intervals by
+bootstrap over games; [verify-openings.txt](results/verify-openings.txt),
+[verify-openings-depth.txt](results/verify-openings-depth.txt)). White score:
+
+| First move | Depth 4 (6,000 games) | Depth 5 (1,500) | Depth 6 (1,500) | Published (Schadd et al.) |
+| --- | --- | --- | --- | --- |
+| d3-e3A | **0.815** (0.796–0.833) | **0.725** | 0.432 | draw (proven) |
+| f2-e3A | **0.725** (0.705–0.744) | 0.516 | **0.619** | draw (proven) |
+| d2-e3A | 0.407 | 0.478 | 0.607 | undecided |
+| e2-e3A | 0.406 | 0.493 | 0.469 | preliminary: Black wins |
+| d3-e3W | 0.334 | 0.189 | 0.427 | undecided |
+
+- At depth 4 both proven draws score above all three other moves in 100% of bootstraps; this
+  reproduces the earlier table (0.814 and 0.659 then). The deep searches
+  ([first-moves.txt](results/first-moves.txt)) agree: d3-e3A -4 and f2-e3A -8 against about +70 for the rest.
+- The rest of the order is not stable. e2-e3A is **not** the worst: it ties d2-e3A at depth 4,
+  with d3-e3W lowest (e2-e3A is lowest in 0% of bootstraps), and at depth 6 it is third.
+- At depth 5 only d3-e3A is clearly first (both draws above the rest in 68%); at depth 6, d3-e3A
+  falls to fourth (0.432) and the top two are not the two proven draws (0% of bootstraps).
+  Self-play scores describe how the engine at that depth exploits a first move, so they are
+  not a proxy for the game-theoretic value, which the existing deep-search column and
+  the proof already provide. The 40–80% draw rates at depth 6 show games drifting to
+  the no-capture limit, so scores compress toward 0.5.
+- So **d2-e3A and d3-e3W stay undecided** (no test here can settle them, and the paper does
+  not), and the self-play ranking should not be used to say which of the weaker moves loses.
+
+### 3. Swing patterns in balanced positions (the "at least 6 stones" table)
+
+The table counts balanced positions (material within one stone, at least 6 stones). New games,
+the same scoring depths (10 on 5×5, 6 on 9×5), every 10th position
+([verify-patterns.txt](results/verify-patterns.txt)):
+
+| | Sivy old | Sivy new (16,017 positions) | dimy old | dimy new (1,470 / 804 / 339 positions) |
+| --- | --- | --- | --- | --- |
+| Stepping into a chain | 78% | **75%** | 69% | 41% / 32% / 49% |
+| Open door (through the vacated point) | 15% | **14%** | 15% | 9% / 7% / 12% |
+| Bait refutes the losing move | 3% | 1.4% | 0.7% | 1.7% / 0.7% / 4.0% |
+| Moves losing 3+ stones that are "deeper" (no clean pattern) | 18% | 23% | 30% | 56% / 67% / 45% |
+
+(The three dimy columns are 6,000 new depth-4 games, 5,000 new depth-2 games, and 3,000 of the
+committed depth-4 games.) The Sivy mechanism shares reproduce within a few points; "stepping
+into a chain" stays the dominant way to lose 3+ stones there. In dimy it is still the largest named
+pattern, but the mix differs from the earlier table: in two of the three samples the
+"deeper" class is larger than stepping into a chain. The earlier dimy sample came from
+games that are no longer identified, and new dimy games are short (33 plies on average), so
+balanced positions with 6+ stones are three to six times fewer than the 9,051 of the old
+table; the dimy rows are **not reproduced** and stay a description of one sample.
+
+### 4. Single winning move and bait
+
+Engine-scored, new games (positions with exactly one move winning 3+ stones):
+
+| | Old | New |
+| --- | --- | --- |
+| dimy: single winning moves that are baits | 39 of 159 (24.5%, 18.5–31.8%) | 2 of 125, 0 of 49, 0 of 25 (2 of 199 = 1.0%) in the three samples above; one more deeper bait in each of the last two |
+| Sivy: single winning moves that are baits | 4 of 33 (12%) in 2,200 laptop games | 4 of 33 (12.1%, 4.8–27.3%) |
+
+The dimy 25% does not reproduce in any of three new samples (1.1%, 0.3–4.1%, for the two
+new-game samples together) and is **Rejected** as a general rate. The Sivy 12% is
+**Confirmed**, with the caveat that 33 positions is a small sample.
+
+Exact check ([verify-exact.txt](results/verify-exact.txt)): dimy positions with 6 to 7 stones
+are solved exactly by the 7-stone tables. Of 14,415 balanced positions from the new depth-2
+games, 590 (4.1%) have exactly one winning move, and that move is a sacrifice (every reply
+captures more than it did) in 3.6% (2.3–5.4%) and quiet (captures nothing) in 87.8%. Positions
+with 8 to 12 stones, solved by the proof search, gave 14 single-winning-move positions with 1
+sacrifice, but 191 of 411 positions were not provable in the node limit, so those figures are
+biased toward easy positions and prove little. The exact tables cannot reach middlegame
+positions, where the engine-scored baits were said to occur, so this supports only the endgame
+part: baits are rare among winning moves there.
+
+Greedy capture (the unique biggest capture loses 3+ stones): dimy 17 of 40 (42.5%, 28.5–57.8%)
+in new games against 13 of 50 (26.0%); Sivy 12 of 119 (10.1%, 5.9–16.8%) against 12 of 219
+(5.5%, 3.2–9.3%). The samples are too small to separate the old and new figures, so this one
+stays **Open**; in the exact 6–7 stone tables the unique biggest capture was not a best move
+in 4.8% (20 of 417).
+
+### What could still be done
+
+- Depth-6 and deeper first-move runs with 10,000+ games each, to see whether the ranking
+  settles (it did not between depth 4 and 6).
+- A much larger dimy sample of balanced positions (about 10^5 games at depth 1–2), to tell
+  whether the old bait figure came from weaker games.
+- Exposure against human-like players, or at equal thinking time.
