@@ -1,4 +1,6 @@
-Distinct balanced positions (material within one stone, 6-7 stones): 14,415
+## dimy, 6-7 stones
+
+Distinct balanced positions (material within one stone) fully solved: 14,415 (0 more not proven within the node limit, left out)
 Positions where the side to move wins: 3654 of 14415 (25.3%, 95% 24.6-26.1%)
 Positions where exactly one move wins: 590 of 14415 (4.1%, 95% 3.8-4.4%)
   of those, the winning move is a sacrifice (every reply captures more than it did): 21 of 590 (3.6%, 95% 2.3-5.4%)
@@ -6,3 +8,26 @@ Positions where exactly one move wins: 590 of 14415 (4.1%, 95% 3.8-4.4%)
   of those, the winning move is quiet (captures nothing): 518 of 590 (87.8%, 95% 84.9-90.2%)
   of those, the winning move captures 2+ stones: 36 of 590 (6.1%, 95% 4.4-8.3%)
 Positions with a unique biggest capture (of 2+ capturing moves): 417; it is not a best move in 20 of 417 (4.8%, 95% 3.1-7.3%)
+
+## dimy, 8-12 stones
+
+Distinct balanced positions (material within one stone) fully solved: 133 (0 more not proven within the node limit, left out)
+Positions where the side to move wins: 116 of 133 (87.2%, 95% 80.5-91.9%)
+Positions where exactly one move wins: 14 of 133 (10.5%, 95% 6.4-16.9%)
+  of those, the winning move is a sacrifice (every reply captures more than it did): 0 of 14 (0.0%, 95% 0.0-21.5%)
+  of those, every reply is a capture (the opponent is forced to take): 7 of 14 (50.0%, 95% 26.8-73.2%)
+  of those, the winning move is quiet (captures nothing): 0 of 14 (0.0%, 95% 0.0-21.5%)
+  of those, the winning move captures 2+ stones: 12 of 14 (85.7%, 95% 60.1-96.0%)
+Positions with a unique biggest capture (of 2+ capturing moves): 85; it is not a best move in 12 of 85 (14.1%, 95% 8.3-23.1%)
+
+## dimy, 13-18 stones
+
+Distinct balanced positions (material within one stone) fully solved: 36 (3 more not proven within the node limit, left out)
+Positions where the side to move wins: 19 of 36 (52.8%, 95% 37.0-68.0%)
+Positions where exactly one move wins: 1 of 36 (2.8%, 95% 0.5-14.2%)
+  of those, the winning move is a sacrifice (every reply captures more than it did): 0 of 1 (0.0%, 95% 0.0-79.3%)
+  of those, every reply is a capture (the opponent is forced to take): 1 of 1 (100.0%, 95% 20.7-100.0%)
+  of those, the winning move is quiet (captures nothing): 0 of 1 (0.0%, 95% 0.0-79.3%)
+  of those, the winning move captures 2+ stones: 1 of 1 (100.0%, 95% 20.7-100.0%)
+Positions with a unique biggest capture (of 2+ capturing moves): 25; it is not a best move in 5 of 25 (20.0%, 95% 8.9-39.1%)
+
