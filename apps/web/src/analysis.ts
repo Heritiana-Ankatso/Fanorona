@@ -9,7 +9,11 @@
 import { t, tn } from './i18n';
 
 /** Engine score from the side to move: a material estimate in hundredths of a stone, or a forced result in plies. */
-export type Score = { kind: 'cp'; n: number } | { kind: 'win'; n: number } | { kind: 'loss'; n: number };
+export type Score =
+  | { kind: 'cp'; n: number }
+  /** `far`: a proven result whose length is not known (n is only a placeholder). */
+  | { kind: 'win'; n: number; far?: true }
+  | { kind: 'loss'; n: number; far?: true };
 
 export interface PositionEval {
   /** Plies played before this position. */
@@ -36,6 +40,8 @@ export interface Proof {
   value: Wdl | null;
   /** Stored move -> proven value for the side playing it. */
   moves: Record<string, Wdl>;
+  /** Plies to the end of the game with best play, when the endgame tables know it exactly (up to 6 stones). */
+  distance?: number;
 }
 
 /** Parse the reply to "exact": "move b2 9A\tpath b2-c3A\tvalue draw" lines, then "exact draw". */
@@ -47,7 +53,8 @@ export function parseExact(reply: string): Proof | null {
     const m = /^move ([^\t]+)\t.*\tvalue (win|draw|loss)/.exec(line);
     if (m) moves[m[1].trim()] = m[2] as Wdl;
   }
-  return { value: end[1] === 'unknown' ? null : (end[1] as Wdl), moves };
+  const d = /^distance (\d+)\s*$/m.exec(reply);
+  return { value: end[1] === 'unknown' ? null : (end[1] as Wdl), moves, ...(d ? { distance: Number(d[1]) } : {}) };
 }
 
 /** Stored moves proven to lose, when at least one move is not proven to lose. */
@@ -70,6 +77,26 @@ export interface AnalysisRequest {
   exactMs?: number;
   /** Time for the proof search in the first position scored (it stops early once proven). */
   exactFirstMs?: number;
+  /**
+   * Fanoron-dimy with endgame tables: every position is proven (the search goes on, with
+   * more time each round, up to `proofCapMs`) and its score is the proven result only,
+   * never a stone count. A position that is not proven in time has no score.
+   */
+  proofOnly?: boolean;
+  /** Most time spent proving one position when `proofOnly` (default 20 s). */
+  proofCapMs?: number;
+}
+
+/**
+ * The score a proof gives, for the side to move: the proven result, never a stone count.
+ * `plies` is the exact length of the game when the endgame tables know it (up to 6 stones);
+ * elsewhere (7 stones and more are win/draw/loss only) the length is unknown.
+ */
+export function proofScore(value: Wdl | null, plies?: number): Score | null {
+  if (!value) return null;
+  if (value === 'draw') return { kind: 'cp', n: 0 };
+  if (plies !== undefined && plies > 0) return { kind: value, n: plies };
+  return { kind: value, n: 1, far: true };
 }
 
 export function parseScore(text: string): Score | null {
@@ -132,6 +159,11 @@ export function analyse(
     // Level 10 has no randomness; Fanoron-telo answers from the solved table.
     const reply = cmd(telo ? 'go level 10' : `go level 10 movetime ${req.movetimeMs}`);
     const ev: PositionEval = { ply, score: legal > 1 ? scoreOfReply(reply) : null, best: bestOfReply(reply), legal, pv: pvOfReply(reply) };
+    if (req.proofOnly) {
+      proveInto(cmd, req, ply, ev);
+      onPosition(ev);
+      continue;
+    }
     if (req.exactMs && legal > 1) {
       // More time for the first position: what it proves is kept for the positions after it.
       const ms = ply === (req.fromPly ?? 0) ? (req.exactFirstMs ?? req.exactMs * 4) : req.exactMs;
@@ -139,6 +171,33 @@ export function analyse(
       if (proof && (proof.value || Object.keys(proof.moves).length)) ev.proof = proof;
     }
     onPosition(ev);
+  }
+}
+
+/**
+ * Proof-only analysis of one position (Fanoron-dimy): keep proving, with more time each
+ * round (the engine keeps what it proved), until the value is known or the cap is spent.
+ * Fills in the proof, the score (the proven result only) and the best move.
+ */
+function proveInto(cmd: (line: string) => string, req: AnalysisRequest, ply: number, ev: PositionEval): void {
+  const first = ply === (req.fromPly ?? 0);
+  let ms = first ? (req.exactFirstMs ?? (req.exactMs ?? 700) * 4) : (req.exactMs ?? 700);
+  const cap = req.proofCapMs ?? 20000;
+  let spent = 0;
+  let proof: Proof | null = null;
+  while (spent < cap) {
+    ms = Math.min(ms, cap - spent);
+    proof = parseExact(cmd(`exact movetime ${ms}`)) ?? proof;
+    spent += ms;
+    if (proof?.value) break;
+    ms *= 2;
+  }
+  if (proof && (proof.value || Object.keys(proof.moves).length)) ev.proof = proof;
+  // The engine's own score is a stone estimate here: it is replaced by the proven result.
+  ev.score = proofScore(proof?.value ?? null, proof?.distance);
+  if (proof?.value) {
+    // A best move is one that keeps the proven value (the engine's choice first).
+    if (!ev.best || proof.moves[ev.best] !== proof.value) ev.best = Object.entries(proof.moves).find(([, v]) => v === proof.value)?.[0] ?? ev.best;
   }
 }
 
@@ -169,8 +228,8 @@ export function expected(s: Score): number {
 }
 
 export function negate(s: Score): Score {
-  if (s.kind === 'win') return { kind: 'loss', n: s.n + 1 };
-  if (s.kind === 'loss') return { kind: 'win', n: s.n + 1 };
+  if (s.kind === 'win') return s.far ? { kind: 'loss', n: s.n, far: true } : { kind: 'loss', n: s.n + 1 };
+  if (s.kind === 'loss') return s.far ? { kind: 'win', n: s.n, far: true } : { kind: 'win', n: s.n + 1 };
   return { kind: 'cp', n: -s.n };
 }
 
@@ -260,12 +319,6 @@ export function whiteBar(s: Score | null, turn: 1 | 2): number | null {
   return turn === 1 ? e : -e;
 }
 
-/**
- * In Fanoron-dimy a forced win is found by the proof search, which counts the moves
- * only until the endgame tables take over: the distance is not the length of the win.
- */
-export const knowsDistance = (variant: string) => variant !== 'dimy';
-
 /** Short score text from White's side: "+1.4", "−0.6", "0.0", "#3" / "−#3" (forced win in 3 moves), "=" (exact draw). */
 export function scoreText(s: Score | null, turn: 1 | 2, exact: boolean, distance = true): string {
   if (!s) return '';
@@ -275,6 +328,7 @@ export function scoreText(s: Score | null, turn: 1 | 2, exact: boolean, distance
     const v = w.n / 100;
     return v === 0 ? '0.0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
   }
+  if (w.far) return w.kind === 'win' ? '1–0' : '0–1';
   const moves = distance ? Math.max(1, Math.ceil(w.n / 2)) : '';
   return w.kind === 'win' ? `#${moves}` : `−#${moves}`;
 }
@@ -287,7 +341,7 @@ export function scoreSentence(s: Score | null, turn: 1 | 2, exact: boolean, dist
     const white = w.kind === 'win';
     const moves = Math.ceil(w.n / 2);
     if (!moves) return t(white ? 'White has won.' : 'Black has won.');
-    if (!distance) return t(white ? 'White wins with best play.' : 'Black wins with best play.');
+    if (!distance || w.far) return t(white ? 'White wins with best play.' : 'Black wins with best play.');
     return tn(moves, white ? 'White wins with best play, in {n} move.' : 'Black wins with best play, in {n} move.',
       white ? 'White wins with best play, in {n} moves.' : 'Black wins with best play, in {n} moves.');
   }

@@ -150,3 +150,25 @@ fn exact_needs_dimy_or_sivy() {
     let o = run(&mut e, "position startpos telo\nexact");
     assert!(o.contains("error exact needs"));
 }
+
+#[test]
+fn exact_gives_the_distance_where_the_tables_know_it() {
+    // Few stones: the tables hold the exact length of the game. White wins; the distance
+    // (plies, odd for a win of the side to move) comes just before the result.
+    let mut e = Engine::new();
+    let o = run(
+        &mut e,
+        "position fen 5/5/1B3/5/WW1W1 w 0 1 -\nexact movetime 5000",
+    );
+    assert!(o.contains("exact win"), "{o}");
+    let d: u32 = o
+        .lines()
+        .find_map(|l| l.strip_prefix("distance "))
+        .unwrap_or_else(|| panic!("no distance in {o}"))
+        .parse()
+        .unwrap();
+    assert!(d % 2 == 1 && d >= 1, "{o}");
+    // A drawn position has none.
+    let o = run(&mut e, "position startpos dimy\nexact movetime 100");
+    assert!(!o.contains("distance"), "{o}");
+}

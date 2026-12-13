@@ -50,8 +50,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/version.json')) return; // straight to the network
-  // The optional tables (30 and 13 MB) are kept by the app itself (src/tables.ts), not here.
-  if (url.pathname.endsWith('/dimy-7.ftb.gz') || url.pathname.endsWith('/sivy-5.ftb.gz')) return;
+  // The optional Sivy tables (13 MB) are kept by the app itself (src/tables.ts), not here.
+  if (url.pathname.endsWith('/sivy-5.ftb.gz')) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) return networkFirst(req, cache);

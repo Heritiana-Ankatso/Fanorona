@@ -166,7 +166,8 @@ b2-c3A is the only first move that does not lose**. Measurements: [../study/resu
   5 and 3 in WebAssembly), or loaded from `TablebasePath` (a folder of `.tb` files or one
   bundle file). In WebAssembly, `engine.loadTables(bytes)` loads a bundle.
 - **`exact [movetime MS]`** lists every legal move with `value win|draw|loss|unknown`, then
-  `exact <value of the position>`.
+  `exact <value of the position>`. When the tables hold exact distances for the position (up to 6 stones of the
+  7-stone app bundle) a `distance <plies>` line comes just before it.
 - The tables model the default chain rules (`directionRule no-repeat`, chains may stop early)
   and any `blockade` rule; they are not used during the vela restriction or a single-step
   first move. Repetition counts as a draw; a table win is only trusted if it ends within the

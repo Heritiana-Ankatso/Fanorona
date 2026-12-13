@@ -470,6 +470,12 @@ impl Engine {
         } else {
             "unknown"
         };
+        // Where the tables know the exact length of the game, say it (plies, quickest win or slowest loss).
+        if let Some((w, plies)) = self.searcher.table_distance(&game.pos) {
+            if w.name() == word {
+                out.push_str(&format!("distance {plies}\n"));
+            }
+        }
         out.push_str(&format!("exact {word}\n"));
         Ok(())
     }
@@ -551,7 +557,7 @@ FEP commands (one per line; responses end with the line shown in brackets):
   go [level L] [depth D] [movetime MS] [nodes N]   [bestmove <move> | bestmove none]
   legal                             legal moves, both notations [legal <n>, then n lines]
   exact [movetime MS]               proven win/draw/loss/unknown of every move (dimy, Sivy)
-                                    [n lines 'move .. path .. value ..', then exact <value>]
+                                    [n lines 'move .. path .. value ..', 'distance <plies>' when the tables know it, then exact <value>]
   convert <move>                    both notations of a legal move
   status                            ongoing | win <colour> <reason> | draw <reason>
   fen | d                           current position
