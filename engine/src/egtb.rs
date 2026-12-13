@@ -755,6 +755,9 @@ pub struct Solver<'a> {
     pub tb_hits: u64,
     /// Repetitions met (a counter, to tell which answers depended on one).
     reps: u64,
+    /// Game-length search: per position and question (mover wins / mover loses), the largest
+    /// number of plies known not to be enough, and the fewest known to be enough.
+    len_memo: HashMap<u128, [(i32, u32); 2]>,
 }
 
 /// Most cache entries kept (about 40 bytes each); the cache is emptied when full.
@@ -790,6 +793,7 @@ impl<'a> Solver<'a> {
             etc_hits: 0,
             tb_hits: 0,
             reps: 0,
+            len_memo: HashMap::new(),
         }
     }
     /// Use a cache kept from earlier searches (dropped if it was made with other tables).
@@ -1002,6 +1006,109 @@ impl<'a> Solver<'a> {
             }
         }
         result
+    }
+
+    /// Does the side to move (`mover_wins`) win, or else lose, within `k` plies with best play
+    /// on both sides? Tables with distances end the search; win/draw/loss-only tables and the
+    /// proof cache prune it (a position that cannot be won, or cannot be held, is not searched).
+    fn within(&mut self, us: u64, them: u64, k: u32, mover_wins: bool) -> bool {
+        let stones = (us | them).count_ones() as usize;
+        if stones <= self.tb.max_stones {
+            if let Some(v) = self.tb.probe(us, them) {
+                if self.tb.has_distance(stones) || us == 0 || them == 0 {
+                    return if mover_wins {
+                        v > 0 && (v - 1) as u32 <= k
+                    } else {
+                        v < 0 && (-v - 1) as u32 <= k
+                    };
+                }
+                // Win/draw/loss only: the result is known, its length is searched for.
+                if (mover_wins && v <= 0) || (!mover_wins && v >= 0) {
+                    return false;
+                }
+            }
+        } else {
+            let r = if mover_wins {
+                self.peek(us, them, true)
+            } else {
+                self.peek(us, them, false)
+            };
+            if (mover_wins && r == Pr::No) || (!mover_wins && r == Pr::Yes) {
+                return false;
+            }
+        }
+        if k == 0 {
+            // Only a position where the mover has no move (a blockade) ends the game here.
+            let p = with(&self.tpl, us, them);
+            let mut buf = Vec::new();
+            generate(&p, &self.rules, &mut buf);
+            return buf.is_empty()
+                && matches!(
+                    (self.rules.blockade, mover_wins),
+                    (Blockade::Win, true) | (Blockade::Lose, false)
+                );
+        }
+        let key = self.key(us, them);
+        let m = mover_wins as usize;
+        if let Some(e) = self.len_memo.get(&key) {
+            if k as i32 <= e[m].0 {
+                return false;
+            }
+            if k >= e[m].1 {
+                return true;
+            }
+        }
+        if self.tick() {
+            return false;
+        }
+        let kids = self.children(us, them);
+        let res = if kids.is_empty() {
+            matches!(
+                (self.rules.blockade, mover_wins),
+                (Blockade::Win, true) | (Blockade::Lose, false)
+            )
+        } else if mover_wins {
+            kids.iter().any(|&(a, b)| self.within(a, b, k - 1, false))
+        } else {
+            kids.iter().all(|&(a, b)| self.within(a, b, k - 1, true))
+        };
+        if !self.stopped {
+            let e = self.len_memo.entry(key).or_insert([(-1, u32::MAX); 2]);
+            if res {
+                e[m].1 = e[m].1.min(k);
+            } else {
+                e[m].0 = e[m].0.max(k as i32);
+            }
+        }
+        res
+    }
+
+    /// Length in plies of the game from `pos` with best play (a win's shortest, a loss's
+    /// longest), found by deepening, when the position is won or lost and the time allows.
+    /// Works above the tables' stone count: the tables and the proof cache prune the search.
+    pub fn game_length(&mut self, pos: &Position, max_plies: u32) -> Option<(Wdl, u32)> {
+        self.stopped = false;
+        self.len_memo.clear();
+        let w = self.value(pos, 200)?;
+        let (us, them) = (pos.us(), pos.them());
+        let mover_wins = match w {
+            Wdl::Win => true,
+            Wdl::Loss => false,
+            Wdl::Draw => return None,
+        };
+        self.stopped = false;
+        self.path.clear();
+        let mut k = 0;
+        while k <= max_plies {
+            if self.within(us, them, k, mover_wins) {
+                return Some((w, k));
+            }
+            if self.stopped {
+                return None;
+            }
+            k += 1;
+        }
+        None
     }
 
     /// Cache / table answer for (us, them) without searching.
@@ -1481,5 +1588,76 @@ mod compact_tests {
                 }
             }
         }
+    }
+
+    /// The game length found by search above the distance tables is the tables' own distance:
+    /// every 5-stone sample, with distances held only up to 4 stones.
+    #[test]
+    fn game_length_by_search_matches_table_distances() {
+        let rules = TbRules {
+            blockade: Blockade::Lose,
+        };
+        let full = Tablebase::build_here(Variant::Dimy, 5, rules);
+        let c = Tablebase::from_bundle(&full.to_compact_bundle(4)).expect("compact");
+        assert!(c.wdl_only(5));
+        let (mut checked, mut longest) = (0, 0);
+        for (a, b) in [(2usize, 3usize), (3, 2), (1, 4), (4, 1)] {
+            let n = full.size(a, b);
+            let step = (n / 150).max(1);
+            let mut idx = 0;
+            while idx < n {
+                let (us, them) = full.unindex(idx, a, b);
+                idx += step;
+                let v = full.probe(us, them).unwrap();
+                if v == 0 {
+                    continue;
+                }
+                let pos = with(&template(Variant::Dimy), us, them);
+                let mut solver = Solver::new(&c, SolverConfig::default());
+                let (w, plies) = solver.game_length(&pos, 200).expect("length");
+                assert_eq!(w, if v > 0 { Wdl::Win } else { Wdl::Loss });
+                assert_eq!(plies as i16, v.abs() - 1, "{a}-{b} idx {}", idx - step);
+                checked += 1;
+                longest = longest.max(plies);
+            }
+        }
+        assert!(checked > 200 && longest >= 5, "{checked} {longest}");
+    }
+
+    /// The same at the app's size: 7-stone tables with distances only up to 6 stones, against
+    /// the full tables. Slow (builds the 7-stone tables), so run on request:
+    /// `cargo test --release -- --ignored game_length_at_7`.
+    #[test]
+    #[ignore]
+    fn game_length_at_7_stones_matches_full_tables() {
+        let rules = TbRules {
+            blockade: Blockade::Lose,
+        };
+        let full = Tablebase::build_here(Variant::Dimy, 7, rules);
+        let c = Tablebase::from_bundle(&full.to_compact_bundle(6)).expect("compact");
+        let (mut checked, mut longest) = (0, 0);
+        for (a, b) in [(3usize, 4usize), (4, 3), (2, 5), (5, 2)] {
+            let n = full.size(a, b);
+            let step = (n / 120).max(1);
+            let mut idx = 0;
+            while idx < n {
+                let (us, them) = full.unindex(idx, a, b);
+                idx += step;
+                let v = full.probe(us, them).unwrap();
+                if v == 0 {
+                    continue;
+                }
+                let pos = with(&template(Variant::Dimy), us, them);
+                let mut solver = Solver::new(&c, SolverConfig::default());
+                solver.deadline = crate::clock::now_ms() + 20000.0;
+                let (w, plies) = solver.game_length(&pos, 200).expect("length");
+                assert_eq!(w, if v > 0 { Wdl::Win } else { Wdl::Loss });
+                assert_eq!(plies as i16, v.abs() - 1, "{a}-{b} idx {}", idx - step);
+                checked += 1;
+                longest = longest.max(plies);
+            }
+        }
+        eprintln!("checked {checked}, longest {longest}");
+        assert!(checked > 200 && longest >= 9, "{checked} {longest}");
     }
 }

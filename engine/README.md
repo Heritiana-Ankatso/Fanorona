@@ -168,6 +168,9 @@ b2-c3A is the only first move that does not lose**. Measurements: [../study/resu
 - **`exact [movetime MS]`** lists every legal move with `value win|draw|loss|unknown`, then
   `exact <value of the position>`. When the tables hold exact distances for the position (up to 6 stones of the
   7-stone app bundle) a `distance <plies>` line comes just before it.
+- **`length [movetime MS]`** plies to the end of a won or lost position with best play (`length 21`, or
+  `length unknown`): found by deepening over the winning moves only, the win/draw/loss tables and the proof
+  cache pruning the rest, so it works above the tables' stone count. Run `exact` first.
 - The tables model the default chain rules (`directionRule no-repeat`, chains may stop early)
   and any `blockade` rule; they are not used during the vela restriction or a single-step
   first move. Repetition counts as a draw; a table win is only trusted if it ends within the

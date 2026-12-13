@@ -529,6 +529,22 @@ impl Searcher {
         }
     }
 
+    /// Length in plies of the game from `game`'s position with best play, when the position is
+    /// won or lost and it is found within `ms` milliseconds (dimy or Sivy).
+    pub fn game_length(&mut self, game: &Game, ms: u64) -> Option<(crate::egtb::Wdl, u32)> {
+        self.rules = game.rules;
+        if !self.tb_usable(&game.pos) {
+            return None;
+        }
+        let tb = self.tables_for(game.pos.variant)?;
+        let mut solver = crate::egtb::Solver::new(&tb, crate::egtb::SolverConfig::default())
+            .with_cache(std::mem::take(&mut self.exact_cache));
+        solver.deadline = now_ms() + ms as f64;
+        let r = solver.game_length(&game.pos, 400);
+        self.exact_cache = solver.into_cache();
+        r
+    }
+
     /// Exact verdict on every move of `game`'s position (dimy or Sivy), within `ms` milliseconds.
     pub fn exact_analysis(
         &mut self,

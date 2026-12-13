@@ -57,6 +57,12 @@ export function parseExact(reply: string): Proof | null {
   return { value: end[1] === 'unknown' ? null : (end[1] as Wdl), moves, ...(d ? { distance: Number(d[1]) } : {}) };
 }
 
+/** Parse the reply to "length": plies to the end of the game with best play, or null when unknown. */
+export function parseLength(reply: string): number | null {
+  const m = /^length (\d+)\s*$/m.exec(reply);
+  return m ? Number(m[1]) : null;
+}
+
 /** Stored moves proven to lose, when at least one move is not proven to lose. */
 export function provenLosing(p: Proof | undefined): string[] {
   if (!p || p.value === 'loss') return [];
@@ -85,6 +91,8 @@ export interface AnalysisRequest {
   proofOnly?: boolean;
   /** Most time spent proving one position when `proofOnly` (default 20 s). */
   proofCapMs?: number;
+  /** Time to measure the length of a proven win or loss the tables give no distance for (default 1.5 s). */
+  lengthMs?: number;
 }
 
 /**
@@ -161,7 +169,12 @@ export function analyse(
     const ev: PositionEval = { ply, score: legal > 1 ? scoreOfReply(reply) : null, best: bestOfReply(reply), legal, pv: pvOfReply(reply) };
     if (req.proofOnly) {
       proveInto(cmd, req, ply, ev);
+      // The winner is shown at once; the length follows when the search for it succeeds.
       onPosition(ev);
+      if (ev.score && ev.score.kind !== 'cp' && ev.score.far) {
+        const plies = parseLength(cmd(`length movetime ${req.lengthMs ?? 1500}`));
+        if (plies) onPosition({ ...ev, score: { kind: ev.score.kind, n: plies } });
+      }
       continue;
     }
     if (req.exactMs && legal > 1) {

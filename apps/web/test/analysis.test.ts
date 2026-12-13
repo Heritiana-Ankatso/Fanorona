@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Game, loadRecord, toFen } from '@fanorona/rules';
-import { analyse, judge, negate, parseExact, proofScore, scoreSentence, scoreText, whiteBar, type PositionEval, type Score } from '../src/analysis';
+import { analyse, judge, negate, parseExact, parseLength, proofScore, scoreSentence, scoreText, whiteBar, type PositionEval, type Score } from '../src/analysis';
 // @ts-expect-error plain JS module without types
 import { FanoronaEngine } from '../../../engine/wasm/fanorona-engine.js';
 import { TELO_GAME } from '../../../packages/rules/test/fixtures';
@@ -91,6 +91,12 @@ describe('exact Fanoron-dimy bar (proof only)', () => {
     expect(proofScore('win')).toEqual({ kind: 'win', n: 1, far: true });
   });
 
+  it('reads the reply to "length"', () => {
+    expect(parseLength('length 21\n')).toBe(21);
+    expect(parseLength('length unknown\n')).toBeNull();
+    expect(parseLength('error length needs dimy\n')).toBeNull();
+  });
+
   it('shows White wins / Draw / Black wins, with moves only when known', () => {
     const far: Score = { kind: 'win', n: 1, far: true };
     expect(scoreText(far, 1, true)).toBe('1–0');
@@ -115,7 +121,7 @@ describe('exact Fanoron-dimy bar (proof only)', () => {
   const analyseAll = (e: { command(s: string): string }, g: Game, extra: object = {}) => {
     const moves = g.history.map((h) => h.stored);
     const evals: PositionEval[] = [];
-    analyse((l) => e.command(l), { startFen: toFen(g.start), moves, options: { ...g.options }, movetimeMs: 30, exactMs: 700, exactFirstMs: 6000, proofOnly: true, proofCapMs: 20000, ...extra }, (p) => evals.push(p), false);
+    analyse((l) => e.command(l), { startFen: toFen(g.start), moves, options: { ...g.options }, movetimeMs: 30, exactMs: 700, exactFirstMs: 6000, proofOnly: true, proofCapMs: 20000, ...extra }, (p) => (evals[p.ply] = p), false);
     return evals;
   };
 
@@ -129,9 +135,9 @@ describe('exact Fanoron-dimy bar (proof only)', () => {
     expect(evals[0].score).toEqual({ kind: 'cp', n: 0 }); // the dimy start is a draw...
     expect(evals[0].proof?.value).toBe('draw');
     expect(evals[0].proof?.moves['c2 8A']).toBe('loss'); // ...but c2-c3A loses
-    // After it White is lost: shown from Black's side as a win, with no move count (24 stones: no distance).
-    expect(evals[1].score).toEqual({ kind: 'win', n: 1, far: true });
-    expect(scoreText(evals[1].score, 2, true)).toBe('0–1');
+    // After it White is lost: shown from Black's side as a win, in 21 plies (11 moves) found by search above the tables.
+    expect(evals[1].score).toEqual({ kind: 'win', n: 21 });
+    expect(scoreText(evals[1].score, 2, true)).toBe('−#11');
     for (const ev of evals) expect(ev.score === null || ev.score.kind !== 'cp' || ev.score.n === 0).toBe(true);
     // The best move of a drawn position keeps the draw.
     expect(evals[0].proof?.moves[evals[0].best!]).toBe('draw');
@@ -142,20 +148,24 @@ describe('exact Fanoron-dimy bar (proof only)', () => {
     // Three White stones against one Black stone: White wins, and 4 stones are in the tables with distances.
     const fen = '5/5/1B3/5/WW1W1 w 0 1 -';
     const evals: PositionEval[] = [];
-    analyse((l) => e.command(l), { startFen: fen, moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => evals.push(p), false);
+    analyse((l) => e.command(l), { startFen: fen, moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => (evals[p.ply] = p), false);
     const s = evals[0].score;
     expect(s?.kind).toBe('win');
     expect((s as { far?: true }).far).toBeUndefined();
     expect(scoreText(s, 1, true)).toMatch(/^#\d+$/);
     // The same position at 6 stones' limit: the distance is the table's, e.g. win in 13 plies for 5 stones.
     const five: PositionEval[] = [];
-    analyse((l) => e.command(l), { startFen: 'BB3/5/5/2W2/WWW2 w 0 1 -', moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => five.push(p), false);
+    analyse((l) => e.command(l), { startFen: 'BB3/5/5/2W2/WWW2 w 0 1 -', moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => (five[p.ply] = p), false);
     expect(five[0].proof?.distance).toBe(13);
     expect(scoreText(five[0].score, 1, true)).toBe('#7');
     // At 7 stones the tables have no distance: the result is shown without a number.
     const seven: PositionEval[] = [];
-    analyse((l) => e.command(l), { startFen: 'BB3/5/5/2W2/WWWW1 w 0 1 -', moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => seven.push(p), false);
+    analyse((l) => e.command(l), { startFen: 'BB3/5/5/2W2/WWWW1 w 0 1 -', moves: [], options: {}, movetimeMs: 30, exactMs: 500, proofOnly: true }, (p) => (seven[p.ply] = p), false);
     expect(seven[0].proof?.distance).toBeUndefined();
+    // ...but the search for the shortest win finds the length, and it agrees with the table for the 6-stone result of the same line.
+    expect(seven[0].score?.kind).toBe('win');
+    expect((seven[0].score as { far?: true }).far).toBeUndefined();
+    expect(scoreText(seven[0].score, 1, true)).toMatch(/^#\d+$/);
     // A proof that gets no time stays unknown: no stone count in its place.
     const start = new Game({ variant: 'dimy' });
     const cut = analyseAll(e, start, { exactMs: 1, exactFirstMs: 1, proofCapMs: 1 });

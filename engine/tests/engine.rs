@@ -172,3 +172,18 @@ fn exact_gives_the_distance_where_the_tables_know_it() {
     let o = run(&mut e, "position startpos dimy\nexact movetime 100");
     assert!(!o.contains("distance"), "{o}");
 }
+
+#[test]
+fn length_of_a_won_position_and_none_for_a_draw() {
+    let mut e = Engine::new();
+    // Same position as the distance test: the length agrees with the table's distance.
+    let o = run(
+        &mut e,
+        "position fen 5/5/1B3/5/WW1W1 w 0 1 -\nexact movetime 5000\nlength movetime 5000",
+    );
+    let d = o.lines().find_map(|l| l.strip_prefix("distance ")).unwrap();
+    let n = o.lines().find_map(|l| l.strip_prefix("length ")).unwrap();
+    assert_eq!(d, n, "{o}");
+    let o = run(&mut e, "position startpos dimy\nlength movetime 50");
+    assert!(o.contains("length unknown"), "{o}");
+}
