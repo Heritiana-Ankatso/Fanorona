@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { writeManifest } from './scripts/web-bundle.mjs';
 
 const version: string = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')).version;
 // Changes with every build: the web app compares it with dist/version.json to offer a reload.
@@ -15,6 +16,21 @@ const versionFile = (): Plugin => ({
   },
 });
 
+/** Writes web-manifest.json (hash of every built file) once the build is on disk: see scripts/web-bundle.mjs. */
+const webManifest = (): Plugin => {
+  let outDir = '';
+  return {
+    name: 'web-manifest',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    closeBundle() {
+      writeManifest(outDir, __dirname, { version, build });
+    },
+  };
+};
+
 // base './' so the build works from any sub-path (GitHub Pages) and inside an Android WebView.
 export default defineConfig(({ command }) => ({
   base: './',
@@ -22,7 +38,7 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(version),
     __BUILD_ID__: JSON.stringify(command === 'build' ? build : 'dev'),
   },
-  plugins: [versionFile()],
+  plugins: [versionFile(), webManifest()],
   worker: { format: 'es' },
   build: {
     target: 'es2022',
