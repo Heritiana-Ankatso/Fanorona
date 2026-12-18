@@ -95,4 +95,6 @@ workflow then builds the APK with that version and attaches it to the release.
 reads it from four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep a backup of the
 keystore and its password: without it, new versions cannot be installed as updates. Pull-request and
-local builds without the secrets are signed with a debug key and are only for testing.
+local builds without the secrets are signed with a debug key and are only for testing. Every build signed with the
+release key is checked against the release certificate (SHA-256 `5afd37df…aaa9fb30`); a release build
+that is not signed with it fails instead of publishing an APK that can't update the installed app.
