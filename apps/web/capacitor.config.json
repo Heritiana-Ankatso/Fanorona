@@ -3,6 +3,7 @@
   "appName": "Fanorona",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#f6efe3"
+    "backgroundColor": "#f6efe3",
+    "allowMixedContent": true
   }
 }
