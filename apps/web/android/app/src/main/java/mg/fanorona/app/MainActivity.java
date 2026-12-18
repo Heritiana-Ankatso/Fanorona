@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugins that live in this app must be registered before the bridge starts.
         registerPlugin(UpdaterPlugin.class);
+        // A web update that never reported starting is dropped before the bridge picks its folder.
+        WebUpdates.bootCheck(this);
         super.onCreate(savedInstanceState);
     }
 }
