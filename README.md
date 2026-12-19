@@ -74,6 +74,9 @@ Rule choices that players vary, or that are still to be confirmed (vela stone co
 are options in `packages/rules/src/options.ts` and in the engine, with the agreed rules as defaults.
 The TypeScript core and the engine are cross-checked by perft counts.
 
+The interface icons come from [Lucide](https://lucide.dev) (ISC licence, a few derived from Feather under MIT);
+the full licence text ships with the app in `apps/web/public/licenses/lucide.txt`.
+
 ## Developing
 
 ```sh
