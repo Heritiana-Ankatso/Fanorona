@@ -1,11 +1,11 @@
 /**
  * Endgame tables for the engine (WASM), for Fanoron-dimy and Fanoron-tsivy.
  *
- * - Shipped with the app (built by CI into public/tables): dimy up to 6 stones (5 MB),
- *   Sivy up to 4 stones (0.6 MB).
- * - Optional downloads from Settings, kept in the Cache API on this device: dimy up to
- *   7 stones (11 MB; proves the dimy start in 2.5 s instead of 9 s) and Sivy up to
- *   5 stones (13 MB; proves more Sivy endgames).
+ * - Shipped with the app (built by CI into public/tables): dimy up to 7 stones (compact FTB2
+ *   bundle, 11 MB gzipped: distances up to 6 stones, win/draw/loss at 7), Sivy up to 4 stones
+ *   (0.6 MB). The dimy analysis proves every position with them.
+ * - Optional download from Settings, kept in the Cache API on this device: Sivy up to 5
+ *   stones (13 MB; proves more Sivy endgames).
  *
  * Works in the page (download, remove) and in the workers (load the best tables there).
  */
@@ -19,8 +19,8 @@ export type TableGame = 'dimy' | 'tsivy';
 export interface TableSet {
   /** Shipped file, in public/tables. */
   base: string;
-  /** Optional download, in public/tables on the website. */
-  full: string;
+  /** Optional download, in public/tables on the website; none when the shipped file is the best. */
+  full?: string;
   /** Largest stone count of the download. */
   stones: number;
   /** Approximate download size in MB. */
@@ -28,7 +28,7 @@ export interface TableSet {
 }
 
 export const TABLE_SETS: Record<TableGame, TableSet> = {
-  dimy: { base: 'dimy-6.ftb.gz', full: 'dimy-7.ftb.gz', stones: 7, mb: 11 },
+  dimy: { base: 'dimy-7.ftb.gz', stones: 7, mb: 11 },
   tsivy: { base: 'sivy-4.ftb.gz', full: 'sivy-5.ftb.gz', stones: 5, mb: 13 },
 };
 
@@ -42,6 +42,8 @@ export function tableGame(fen: string): TableGame | null {
 
 /** Cache key of a downloaded file (any URL works as a Cache API key). */
 const keyOf = (g: TableGame) => `https://fanorona.invalid/tables/${TABLE_SETS[g].full}`;
+/** Games with an optional download. */
+export const hasDownload = (g: TableGame) => !!TABLE_SETS[g].full;
 
 /** Unpack gzip bytes; some servers already unpacked them (Content-Encoding: gzip). */
 async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
@@ -51,7 +53,7 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 async function cached(g: TableGame): Promise<Response | undefined> {
-  if (typeof caches === 'undefined') return undefined;
+  if (typeof caches === 'undefined' || !hasDownload(g)) return undefined;
   try {
     return await (await caches.open(CACHE)).match(keyOf(g));
   } catch {
@@ -91,8 +93,10 @@ export async function bestTableBytes(g: TableGame, base: string): Promise<Uint8A
 export async function downloadFullTables(g: TableGame, onProgress: (f: number) => void, signal?: AbortSignal): Promise<void> {
   if (typeof caches === 'undefined') throw new Error('no-cache');
   const set = TABLE_SETS[g];
+  if (!set.full) throw new Error('no-download');
   let lastError: unknown = new Error('not-found');
-  for (const url of [new URL(`tables/${set.full}`, location.href).href, REMOTE + set.full]) {
+  const full = set.full;
+  for (const url of [new URL(`tables/${full}`, location.href).href, REMOTE + full]) {
     try {
       const bytes = await fetchWithProgress(url, set.mb, onProgress, signal);
       // Check it really is a table bundle before keeping it (an app shell may answer with a page).
@@ -135,6 +139,6 @@ async function fetchWithProgress(url: string, mb: number, onProgress: (f: number
 }
 
 export async function removeFullTables(g: TableGame): Promise<void> {
-  if (typeof caches === 'undefined') return;
+  if (typeof caches === 'undefined' || !hasDownload(g)) return;
   await (await caches.open(CACHE)).delete(keyOf(g));
 }

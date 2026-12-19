@@ -62,6 +62,10 @@ pub extern "C" fn tb_load(ptr: *const u8, len: usize) -> u32 {
         Ok(t) => {
             let n = t.max_stones as u32;
             engine().searcher.add_tables(t);
+            // The bundle bytes are no longer needed: give their memory back to the allocator.
+            unsafe {
+                INPUT = Vec::new();
+            }
             n
         }
         Err(_) => 0,

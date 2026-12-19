@@ -509,6 +509,42 @@ impl Searcher {
         self.egtb.push(std::sync::Arc::new(t));
     }
 
+    /// Length in plies of the game from `pos` (side to move) when the tables hold the exact
+    /// distance for it (a win or a loss, up to the stones with distances); None otherwise.
+    pub fn table_distance(&mut self, pos: &Position) -> Option<(crate::egtb::Wdl, u32)> {
+        if !self.tb_usable(pos) {
+            return None;
+        }
+        let tb = self.tables_for(pos.variant)?;
+        let stones = pos.occupied().count_ones() as usize;
+        if !tb.has_distance(stones) {
+            return None;
+        }
+        let v = tb.probe(pos.us(), pos.them())?;
+        let d = (v.unsigned_abs() - 1) as u32;
+        match v {
+            0 => None,
+            v if v > 0 => Some((crate::egtb::Wdl::Win, d)),
+            _ => Some((crate::egtb::Wdl::Loss, d)),
+        }
+    }
+
+    /// Length in plies of the game from `game`'s position with best play, when the position is
+    /// won or lost and it is found within `ms` milliseconds (dimy or Sivy).
+    pub fn game_length(&mut self, game: &Game, ms: u64) -> Option<(crate::egtb::Wdl, u32)> {
+        self.rules = game.rules;
+        if !self.tb_usable(&game.pos) {
+            return None;
+        }
+        let tb = self.tables_for(game.pos.variant)?;
+        let mut solver = crate::egtb::Solver::new(&tb, crate::egtb::SolverConfig::default())
+            .with_cache(std::mem::take(&mut self.exact_cache));
+        solver.deadline = now_ms() + ms as f64;
+        let r = solver.game_length(&game.pos, 400);
+        self.exact_cache = solver.into_cache();
+        r
+    }
+
     /// Exact verdict on every move of `game`'s position (dimy or Sivy), within `ms` milliseconds.
     pub fn exact_analysis(
         &mut self,
