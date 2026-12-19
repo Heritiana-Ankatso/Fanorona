@@ -40,12 +40,29 @@ jobs:
       # Endgame tables shipped with the app: dimy up to 6 stones (5 MB), Sivy up to 4 (0.6 MB).
       - run: npm run tables -w apps/web
       - run: npm run build
+      # Partial in-app updates: the build writes dist/web-manifest.json; staging turns dist into
+      # release assets (the manifest and one web-<sha256> per distinct file), attached below with
+      # the APK. Phones on a matching APK then download only the files that changed.
+      - name: Web files for partial updates
+        run: |
+          mkdir -p release-web
+          if [ -f apps/web/scripts/web-bundle.mjs ]; then
+            node apps/web/scripts/web-bundle.mjs stage apps/web/dist release-web
+          else
+            echo "No web-bundle.mjs: releases carry the APK only."
+          fi
       - name: Copy the web app into the Android project
         working-directory: apps/web
         run: npx cap sync android
       - name: Version from the tag
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # The web files and their manifest carry apps/web/package.json's version, so the tag must match it.
+            pkg=$(node -p "require('./apps/web/package.json').version")
+            if [ "${GITHUB_REF_NAME#v}" != "$pkg" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match apps/web/package.json version $pkg."
+              exit 1
+            fi
             echo "APP_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
             echo "APP_VERSION_NAME=0.0.${GITHUB_RUN_NUMBER}-dev" >> "$GITHUB_ENV"
@@ -114,4 +131,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: Fanorona-*.apk
+          files: |
+            Fanorona-*.apk
+            release-web/*
