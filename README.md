@@ -96,10 +96,7 @@ cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-re
 GitHub Actions (`.github/workflows`) test every pull request, deploy the web app to GitHub Pages on
 every push to `main`, and build an APK for every pull request and push. To release a version, publish
 a GitHub release with a tag like `v0.2.0` (on GitHub: *Releases → Draft a new release*); the Android
-workflow then builds the APK with that version and attaches it to the release. The tag must match the
-version in `apps/web/package.json`, or the build fails. Once partial in-app updates are in, the release
-also gets `web-manifest.json` and the web app's files (`web-<sha256>`), so phones can download only
-the files that changed.
+workflow then builds the APK with that version and attaches it to the release.
 
 **Updates in the app.** The Android app checks GitHub releases (at most once a day, and from
 Settings) and updates itself after the person agrees. When a release changes only the web app (HTML,

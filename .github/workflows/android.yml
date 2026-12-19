@@ -42,7 +42,7 @@ jobs:
       - run: npm run build
       # Partial in-app updates: the build writes dist/web-manifest.json; staging turns dist into
       # release assets (the manifest and one web-<sha256> per distinct file), attached below with
-      # the APK. Skipped until apps/web/scripts/web-bundle.mjs exists (PR #48).
+      # the APK. Phones on a matching APK then download only the files that changed.
       - name: Web files for partial updates
         run: |
           mkdir -p release-web
