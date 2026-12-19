@@ -67,8 +67,12 @@ public class LocalGamePlugin extends Plugin {
         synchronized (LocalGamePlugin.class) {
             if (server == null || !server.isRunning()) {
                 AssetManager assets = getContext().getAssets();
+                android.content.Context ctx = getContext().getApplicationContext();
                 GameServer s = new GameServer(path -> {
                     try {
+                        // The guest gets the version this phone runs: a downloaded web update if there is one.
+                        java.io.File bundle = WebUpdates.current(ctx);
+                        if (bundle != null) return new java.io.FileInputStream(new java.io.File(bundle, path));
                         return assets.open("public/" + path);
                     } catch (FileNotFoundException e) {
                         return null;

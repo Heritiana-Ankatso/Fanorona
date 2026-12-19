@@ -98,6 +98,17 @@ every push to `main`, and build an APK for every pull request and push. To relea
 a GitHub release with a tag like `v0.2.0` (on GitHub: *Releases → Draft a new release*); the Android
 workflow then builds the APK with that version and attaches it to the release.
 
+**Updates in the app.** The Android app checks GitHub releases (at most once a day, and from
+Settings) and updates itself after the person agrees. When a release changes only the web app (HTML,
+JavaScript, the engine's WASM, the endgame tables), the phone downloads just the files that changed,
+keeps the others, deletes the ones the release no longer has, and restarts into the new version; if
+that version does not start, the next launch goes back to the previous one. A full APK download (and
+Android's installer) is needed only when native code changed: the Android project, its Capacitor
+packages or `capacitor.config.json`. Each build writes `dist/web-manifest.json` (every file's SHA-256,
+and a fingerprint of the native side), and a release carries that manifest and one `web-<sha256>`
+asset per file, made by `node apps/web/scripts/web-bundle.mjs stage apps/web/dist release-web` in the
+job that builds the APK. The release tag must match the version in `apps/web/package.json`.
+
 **Signing.** Release APKs are signed with a private key that is not in the repository. GitHub Actions
 reads it from four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep a backup of the

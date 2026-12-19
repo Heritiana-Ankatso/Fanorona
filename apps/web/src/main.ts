@@ -18,6 +18,7 @@ import {
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 import { setupUpdates } from './update-ui';
+import { Capacitor } from '@capacitor/core';
 import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
 import {
   anonymousTags, clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
@@ -2158,7 +2159,17 @@ function init(): void {
   void flushShared();
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if (Capacitor.isNativePlatform()) {
+      // The Android app serves its files from the phone (and swaps them in updates): no offline cache,
+      // which could keep serving files of an older version. Remove the one older versions registered.
+      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister())).catch(() => {});
+      // Its file cache too (fanorona-v*); the downloaded endgame tables (fanorona-tables-v1) stay.
+      if ('caches' in self) {
+        caches.keys().then((ks) => ks.filter((k) => /^fanorona-v\d/.test(k)).forEach((k) => void caches.delete(k))).catch(() => {});
+      }
+    } else {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
   setupUpdates({ auto: () => prefs.autoUpdate, toast });
 }

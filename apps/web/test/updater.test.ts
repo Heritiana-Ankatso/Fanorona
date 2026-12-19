@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, notesHtml, parseVersion, pickUpdate, type GhRelease } from '../src/updater';
+import { compareVersions, newerVersion, notesHtml, parseVersion, pickUpdate, type GhRelease } from '../src/updater';
 
 const dl = 'https://github.com/Heritiana-Ankatso/Fanorona/releases/download/';
 const rel = (tag: string, extra: Partial<GhRelease> = {}): GhRelease => ({
@@ -42,6 +42,20 @@ describe('pickUpdate', () => {
   });
   it('offers a release to development builds', () => {
     expect(pickUpdate(list, '0.0.88-dev')?.version).toBe('0.4.0');
+  });
+  it('finds the release\'s web manifest for partial updates, only on GitHub', () => {
+    const web = (url: string) => rel('v0.7.0', {
+      assets: [...rel('v0.7.0').assets, { name: 'web-manifest.json', size: 3000, browser_download_url: url }],
+    });
+    expect(pickUpdate([web(`${dl}v0.7.0/web-manifest.json`)], '0.6.1')?.webManifestUrl).toBe(`${dl}v0.7.0/web-manifest.json`);
+    expect(pickUpdate([web('https://example.com/web-manifest.json')], '0.6.1')?.webManifestUrl).toBeUndefined();
+    expect(pickUpdate(list, '0.3.1')?.webManifestUrl).toBeUndefined();
+  });
+  it('counts a web update on top of the APK as the installed version', () => {
+    expect(newerVersion('0.6.1', '0.7.0')).toBe('0.7.0');
+    expect(newerVersion('0.7.0', '')).toBe('0.7.0');
+    expect(newerVersion('0.0.88-dev', '0.7.0')).toBe('0.7.0');
+    expect(newerVersion('0.8.0', '0.7.0')).toBe('0.8.0');
   });
   it('ignores APKs hosted elsewhere', () => {
     const evil = rel('v9.0.0', { assets: [{ name: 'x.apk', size: 1, browser_download_url: 'https://example.com/x.apk' }] });
