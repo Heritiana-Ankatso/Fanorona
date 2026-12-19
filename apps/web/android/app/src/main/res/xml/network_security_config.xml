@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Two-device games talk to the host phone over the local network at http://192.168.x.y:8765,
+  which has no certificate, so plain HTTP must be allowed. Android can't limit this to local
+  addresses; the app's other connections (GitHub releases, the website) use HTTPS addresses.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

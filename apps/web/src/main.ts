@@ -18,11 +18,15 @@ import {
 import { feedback, unlockAudio } from './feedback';
 import { loadPrefs, savePrefs, applyTheme, ANIM_MS, type Prefs } from './prefs';
 import { setupUpdates } from './update-ui';
+import { Capacitor } from '@capacitor/core';
 import { explorerGames, explorerLoaded, explorerRows, loadExplorer } from './explorer';
 import {
   anonymousTags, clearHistory, deleteGame, loadHistory, newGameId, outcomeOf, recordVsComputer, upsertGame, type SavedGame,
 } from './history';
 import { flushShared, setShareChoice, shareBody, shareGame, shareState, sharingAvailable, shouldAskToShare } from './share';
+import { intentLink, joinUrl, NetClient, NetError, targetFromAppLink, targetFromPage, type NetSetup, type NetState, type NetTarget } from './netgame';
+import { canHost, inAndroidApp, LocalGame, type HostStatus } from './host';
+import { qrSvg } from './qr';
 
 // ---------------------------------------------------------------- settings and state
 
@@ -203,12 +207,14 @@ const isComputer = (c: Color) => settings.mode === 'computer' && c !== settings.
 
 /** Short name of the side: "You", "Computer", or the colour with two players. */
 function who(c: Color): string {
+  if (net) return c === net.color ? t('You') : t('Opponent');
   if (settings.mode === 'local') return names[c] || colorName(c);
   return c === settings.humanColor ? t('You') : t('Computer');
 }
 
 function humanToMove(): boolean {
   if (game.result || thinking || animPos) return false;
+  if (net) return !!net.state?.setup && game.position.turn === net.color;
   return settings.mode === 'local' || game.position.turn === settings.humanColor;
 }
 
@@ -277,13 +283,18 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- playing moves
 
-function commit(move: Move): PlayedMove {
+/** Plays a move on the board; in a two-device game, sends this device's own moves. */
+function commit(move: Move, remote = false): PlayedMove {
   const pm = game.play(move);
   partial = null;
   pendingDir = null;
   lastMove = pm;
   viewPly = null;
   save();
+  if (net && !remote) {
+    net.outbox = { ply: game.history.length - 1, stored: pm.stored };
+    void flushOutbox();
+  }
   return pm;
 }
 
@@ -327,7 +338,8 @@ function afterMove(): void {
 
 /** Sends the finished game, anonymously, if the player agreed to share (share.ts). */
 function shareFinished(): void {
-  if (!game.result || gameImported || !game.history.length) return;
+  // In a two-device game the host's phone shares it, so the game is sent once.
+  if (!game.result || gameImported || !game.history.length || net?.seat === 'guest') return;
   const g = loadHistory().find((x) => x.id === gameId);
   if (!g) return;
   void shareGame(gameId, shareBody(game.toRecord(anonymousTags(g)), game.options));
@@ -756,7 +768,7 @@ function renderPlayer(el: HTMLElement, c: Color): void {
   const active = !r && viewPly === null && pos.turn === c;
   const meta: string[] = [];
   if (isComputer(c)) meta.push(`${t('Level {n}', { n: settings.level })} · ${t(levelName(settings.level))}`);
-  if (settings.mode === 'local') meta.push(names[c] ? colorName(c) : c === WHITE ? t('Player 1 · moves first') : t('Player 2'));
+  if (settings.mode === 'local' && !net) meta.push(names[c] ? colorName(c) : c === WHITE ? t('Player 1 · moves first') : t('Player 2'));
   else meta.push(colorName(c));
   if (game.start.vela === c) meta.push(t('gives the vela'));
   let turn = '';
@@ -783,6 +795,12 @@ function statusText(): string {
   if (r) return resultText(r);
   const pos = game.position;
   const name = who(pos.turn);
+  if (net) {
+    if (net.link === false) return t('Connection lost. Trying again…');
+    if (!net.state?.setup) return t('Connecting to the other phone…');
+    if (net.seat === 'host' && !net.state.guest) return t('Waiting for the other player to join.');
+    if (net.state.offer && net.state.offer !== net.color && !partial) return t('The other player offers a draw. Tap Draw to accept.');
+  }
   if (thinking || animPos) return settings.mode === 'computer' ? t('The computer is thinking…') : '';
   if (pendingDir !== null) return t('Both captures are possible. Choose one:');
   if (partial && partial.steps.length) {
@@ -827,12 +845,16 @@ const REASONS: Record<GameResult['reason'], string> = {
 
 function resultHeadline(r: GameResult): string {
   if (r.winner === 0) return t('Draw');
+  if (net) return r.winner === net.color ? t('You win!') : t('{name} wins', { name: t('Opponent') });
   if (settings.mode === 'computer') return r.winner === settings.humanColor ? t('You win!') : t('The computer wins');
   return t('{name} wins', { name: colorName(r.winner) });
 }
 
 function resultText(r: GameResult): string {
   if (r.winner === 0) return t('Draw {how}.', { how: t(REASONS[r.reason]) });
+  if (net) {
+    return r.winner === net.color ? t('You win {how}.', { how: t(REASONS[r.reason]) }) : t('{name} wins {how}.', { name: t('Opponent'), how: t(REASONS[r.reason]) });
+  }
   if (settings.mode === 'computer') {
     return t(r.winner === settings.humanColor ? 'You win {how}.' : 'The computer wins {how}.', { how: t(REASONS[r.reason]) });
   }
@@ -841,13 +863,14 @@ function resultText(r: GameResult): string {
 
 function renderPanel(): void {
   $('#game-title').textContent = `${VARIANT_NAMES[game.start.variant]}${game.start.vela ? ' · vela' : ''}`;
-  const opp = settings.mode === 'computer' ? t('vs computer, level {n}', { n: settings.level }) : t('two players');
+  const opp = net ? t('two devices') : settings.mode === 'computer' ? t('vs computer, level {n}', { n: settings.level }) : t('two players');
   $('#game-sub').textContent = `${VARIANT_SIZES[game.start.variant]} · ${opp}`;
   const status = $('#status');
   const n = game.history.length;
   status.textContent = viewPly !== null ? (viewPly ? t('Looking at move {i} of {n}.', { i: viewPly, n }) : t('Looking at the start.')) : statusText();
   ($('#btn-live') as HTMLButtonElement).hidden = viewPly === null;
-  status.classList.toggle('win', !!game.result && settings.mode === 'computer' && game.result.winner === settings.humanColor);
+  const mine = net ? net.color : settings.mode === 'computer' ? settings.humanColor : 0;
+  status.classList.toggle('win', !!game.result && !!mine && game.result.winner === mine);
 
   const human = humanToMove();
   const { canStop } = human ? nextSteps() : { canStop: false };
@@ -859,7 +882,9 @@ function renderPanel(): void {
     $('#btn-withdraw').textContent = t('Withdrawal (takes {n})', { n: n('W') });
   }
   ($('#btn-end') as HTMLButtonElement).hidden = !(partial && partial.steps.length && canStop);
-  ($('#btn-undo') as HTMLButtonElement).disabled = !game.history.length && !(partial && partial.steps.length);
+  const stepBack = !!(partial && partial.steps.length);
+  // Moves can't be taken back in a two-device game; a step of a move being made can.
+  ($('#btn-undo') as HTMLButtonElement).disabled = net ? !stepBack : !game.history.length && !stepBack;
   const over = !!game.result;
   ($('#btn-resign') as HTMLButtonElement).disabled = over;
   ($('#btn-draw') as HTMLButtonElement).disabled = over;
@@ -1307,6 +1332,7 @@ function importRecord(text: string): boolean {
     err.textContent = `${msg} ${t('The game was checked with the rule options of your games (New game → Rule options).')}`;
     return false;
   }
+  leaveNet();
   stopSearch();
   stopAnalysis();
   archive();
@@ -1427,6 +1453,7 @@ function openSaved(id: string): void {
   if (!g) return;
   ($('#games-dialog') as HTMLDialogElement).close();
   if (g.id === gameId) return;
+  leaveNet();
   stopSearch();
   stopAnalysis();
   archive();
@@ -1577,6 +1604,10 @@ function startVela(): void {
   if (!r || !r.winner) return;
   // The previous loser plays White and moves first; the previous winner gives the vela with Black.
   const loser = other(r.winner);
+  if (net) {
+    void netNewGame({ hostColor: net.state?.hostColor === loser ? WHITE : BLACK, vela: BLACK });
+    return;
+  }
   if (settings.mode === 'computer') settings.humanColor = settings.humanColor === loser ? WHITE : BLACK;
   newGame(BLACK);
 }
@@ -1590,6 +1621,10 @@ function stopSearch(): void {
 }
 
 function newGame(vela?: Color): void {
+  if (net) {
+    void netNewGame({ vela });
+    return;
+  }
   archive();
   freshId();
   viewPly = null;
@@ -1616,6 +1651,7 @@ function undo(): void {
     render();
     return;
   }
+  if (net) return;
   stopSearch();
   partial = null;
   pendingDir = null;
@@ -1631,8 +1667,13 @@ function undo(): void {
   maybeComputerMove();
 }
 
-function endManually(result: GameResult): void {
+/** Resignation or agreed draw; in a two-device game, sent to the other phone first (remote: it came from there). */
+function endManually(result: GameResult, remote = false): void {
   if (game.result) return;
+  if (net && !remote) {
+    void netEnd(result);
+    return;
+  }
   gameEndedManually = result;
   game.finish(result);
   stopSearch();
@@ -1659,7 +1700,8 @@ function openNewGameDialog(): void {
   const f = $('#new-form') as HTMLFormElement;
   const o = settings.options;
   (f.elements.namedItem('variant') as RadioNodeList).value = settings.variant;
-  (f.elements.namedItem('mode') as RadioNodeList).value = settings.mode;
+  $('#mode-host').hidden = !canHost() && !net;
+  (f.elements.namedItem('mode') as RadioNodeList).value = net ? 'host' : settings.mode;
   (f.elements.namedItem('level') as HTMLSelectElement).value = String(settings.level);
   (f.elements.namedItem('color') as HTMLSelectElement).value = settings.humanColor === WHITE ? 'w' : 'b';
   (f.elements.namedItem('openingSingleStep') as HTMLInputElement).checked = o.openingSingleStep;
@@ -1683,7 +1725,9 @@ function openNewGameDialog(): void {
 function syncForm(): void {
   const f = $('#new-form') as HTMLFormElement;
   const mode = (f.elements.namedItem('mode') as RadioNodeList).value;
-  $('#computer-opts').hidden = mode !== 'computer';
+  $('#computer-opts').hidden = mode !== 'computer' && mode !== 'host';
+  $('#level-opt').hidden = mode === 'host';
+  $('#host-help').hidden = mode !== 'host' || net?.seat === 'guest';
   const changed = optionsFromForm(f);
   const differs = (Object.keys(DEFAULT_OPTIONS) as (keyof RuleOptions)[]).some((k) => changed[k] !== DEFAULT_OPTIONS[k]);
   $('#rules-badge').textContent = t(differs ? 'changed' : 'agreed rules');
@@ -1723,6 +1767,15 @@ function optionsFromForm(f: HTMLFormElement): RuleOptions {
 function applyNewGameForm(): void {
   const f = $('#new-form') as HTMLFormElement;
   const val = (n: string) => (f.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | RadioNodeList).value;
+  if (val('mode') === 'host') {
+    const c = val('color');
+    const mine: Color = c === 'r' ? (Math.random() < 0.5 ? WHITE : BLACK) : c === 'b' ? BLACK : WHITE;
+    const setup: NetSetup = { variant: val('variant') as Variant, options: optionsFromForm(f), vela: 0 };
+    if (net) void netNewGame({ setup, hostColor: net.seat === 'host' ? mine : other(mine) });
+    else void startHosting(setup, mine);
+    return;
+  }
+  leaveNet();
   settings.variant = val('variant') as Variant;
   settings.mode = val('mode') as Mode;
   settings.level = Number(val('level'));
@@ -2014,12 +2067,13 @@ function init(): void {
   });
   $('#btn-resign').addEventListener('click', async () => {
     if (game.result) return;
-    const loser = settings.mode === 'computer' ? settings.humanColor : game.position.turn;
-    const text = settings.mode === 'computer' ? t('The computer wins the game.') : t('{a} resigns and {b} wins.', { a: colorName(loser), b: colorName(other(loser)) });
+    const loser = net ? net.color : settings.mode === 'computer' ? settings.humanColor : game.position.turn;
+    const text = net ? t('The other player wins the game.') : settings.mode === 'computer' ? t('The computer wins the game.') : t('{a} resigns and {b} wins.', { a: colorName(loser), b: colorName(other(loser)) });
     if (await confirmDialog(t('Resign?'), text, t('Resign'))) endManually({ winner: other(loser), reason: 'resignation' });
   });
   $('#btn-draw').addEventListener('click', async () => {
     if (game.result) return;
+    if (net) return void netDraw();
     if (await confirmDialog(t('Agree a draw?'), t('The game ends as a draw by agreement.'), t('Agree draw'))) {
       endManually({ winner: 0, reason: 'agreement' });
     }
@@ -2076,14 +2130,440 @@ function init(): void {
     }
   });
 
+  $('#btn-host').addEventListener('click', () => void openHostDialog());
+  $('#host-addr').addEventListener('change', (e) => {
+    if (net?.host) net.host.addr = (e.target as HTMLSelectElement).value;
+    renderHost();
+  });
+  $('#btn-host-stop').addEventListener('click', async () => {
+    if (await confirmDialog(t('Stop hosting?'), t('The other phone can no longer play this game. The game stays on this phone.'), t('Stop hosting'))) {
+      leaveNet();
+      render();
+      toast(t('Hosting stopped.'));
+    }
+  });
+  $('#btn-host-free').addEventListener('click', async () => {
+    const n = net;
+    if (!n) return;
+    try {
+      netApply(await n.client.freeSeat());
+      toast(t('Another phone can join now.'));
+    } catch {
+      toast(t('That did not work. Try again.'));
+    }
+  });
+  setupJoining();
+
   maybeComputerMove();
 
   void flushShared();
 
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if (Capacitor.isNativePlatform()) {
+      // The Android app serves its files from the phone (and swaps them in updates): no offline cache,
+      // which could keep serving files of an older version. Remove the one older versions registered.
+      navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister())).catch(() => {});
+      // Its file cache too (fanorona-v*); the downloaded endgame tables (fanorona-tables-v1) stay.
+      if ('caches' in self) {
+        caches.keys().then((ks) => ks.filter((k) => /^fanorona-v\d/.test(k)).forEach((k) => void caches.delete(k))).catch(() => {});
+      }
+    } else {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
   setupUpdates({ auto: () => prefs.autoUpdate, toast });
+}
+
+// ---------------------------------------------------------------- two-device games
+
+/** A game played with another phone through the host phone's server (netgame.ts). */
+interface Net {
+  client: NetClient;
+  seat: 'host' | 'guest';
+  /** This device's colour in the game on the board. */
+  color: Color;
+  /** The server's game number shown on the board, or -1 before the first state. */
+  game: number;
+  /** The server answered the last request (null: not known yet). */
+  link: boolean | null;
+  state: NetState | null;
+  /** A move of ours that the server has not confirmed yet. */
+  outbox: { ply: number; stored: string } | null;
+  sending: boolean;
+  /** Host only: this phone's addresses on the local network and the server's port. */
+  host?: { addresses: string[]; port: number; addr: string };
+  /** State updates are applied one at a time (remote moves are animated). */
+  queue: Promise<void>;
+}
+let net: Net | null = null;
+const NET_KEY = 'fanorona.net';
+interface SavedNet {
+  base: string;
+  key: string;
+  token: string;
+  seat: 'host' | 'guest';
+  /** The server's game number on the board, so a reload doesn't start a new saved game. */
+  game?: number;
+}
+
+function makeNet(client: NetClient, seat: Net['seat'], color: Color): Net {
+  return { client, seat, color, game: -1, link: null, state: null, outbox: null, sending: false, queue: Promise.resolve() };
+}
+
+function saveNet(): void {
+  try {
+    if (!net) localStorage.removeItem(NET_KEY);
+    else {
+      const s: SavedNet = { ...net.client.target, token: net.client.token, seat: net.seat, game: net.game };
+      localStorage.setItem(NET_KEY, JSON.stringify(s));
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function savedNet(): SavedNet | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(NET_KEY) ?? 'null') as SavedNet | null;
+    return s && typeof s.base === 'string' && typeof s.key === 'string' && typeof s.token === 'string' ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ends this device's part in the two-device game; the host also stops its server. */
+function leaveNet(): void {
+  const n = net;
+  if (!n) return;
+  net = null;
+  n.client.stop();
+  saveNet();
+  if (n.seat === 'host') void LocalGame.stop().catch(() => {});
+  ($('#host-dialog') as HTMLDialogElement).close();
+  renderHost();
+}
+
+function runNet(n: Net): void {
+  void n.client.run(
+    (s) => {
+      if (net === n) netApply(s);
+    },
+    (ok, e) => {
+      if (net !== n) return;
+      n.link = ok;
+      if (!ok && e instanceof NetError && e.status === 403) {
+        leaveNet();
+        toast(t('The two-device game has ended.'));
+      }
+      render();
+      renderHost();
+    },
+  );
+}
+
+/** Applies a state from the server, after any update still being applied. */
+function netApply(s: NetState): void {
+  const n = net;
+  if (!n) return;
+  n.queue = n.queue.then(() => applyNetState(n, s)).catch(() => {});
+}
+
+async function applyNetState(n: Net, s: NetState): Promise<void> {
+  if (net !== n) return;
+  // Answers can arrive out of order: keep the newest.
+  if (n.state && s.v < n.state.v) return;
+  const before = n.state;
+  n.state = s;
+  n.color = s.color;
+  if (!s.setup) {
+    render();
+    renderHost();
+    return;
+  }
+  if (n.outbox && s.moves.length > n.outbox.ply) n.outbox = null;
+  const local = game.history.map((h) => h.stored);
+  const known = n.outbox ? local.slice(0, n.outbox.ply) : local;
+  const follows = s.game === n.game && s.moves.length >= known.length && known.every((m, i) => s.moves[i] === m);
+  if (!follows) {
+    netRebuild(n, s);
+  } else {
+    for (const stored of s.moves.slice(local.length)) {
+      const m = parseLegal(game.position, game.options, stored);
+      if (!m) {
+        toast(t('The two phones disagree about a move. Start a new game.'));
+        break;
+      }
+      if (m.type === 'drop' || prefs.anim === 'off' || document.hidden) feedback(prefs, apply(m).captured.length);
+      else await animate(m);
+      if (net !== n) return;
+      commit(m, true);
+      afterMove();
+    }
+    if (s.end && !game.result) endManually(s.end, true);
+  }
+  if (s.offer && s.offer !== n.color && before?.offer !== s.offer && !game.result) toast(t('The other player offers a draw. Tap Draw to accept.'));
+  render();
+  renderHost();
+}
+
+/** Puts the server's game on the board (a new game, or after the two phones lost step). */
+function netRebuild(n: Net, s: NetState): void {
+  const setup = s.setup!;
+  stopSearch();
+  stopAnalysis();
+  if (n.game !== s.game) {
+    archive();
+    freshId();
+  }
+  n.game = s.game;
+  n.outbox = null;
+  settings.variant = setup.variant;
+  settings.options = withDefaults(setup.options);
+  settings.mode = 'local';
+  settings.flipped = n.color === BLACK;
+  game = gameFromSaved({ variant: setup.variant, options: settings.options, vela: setup.vela, moves: s.moves, ended: s.end });
+  if (game.history.length !== s.moves.length) toast(t('The two phones disagree about a move. Start a new game.'));
+  names = {};
+  gameEndedManually = s.end;
+  partial = null;
+  pendingDir = null;
+  lastMove = game.history[game.history.length - 1] ?? null;
+  viewPly = null;
+  kbdCell = -1;
+  save();
+  saveNet();
+}
+
+/** Sends our move; on a lost connection it is sent again until the server answers. */
+async function flushOutbox(): Promise<void> {
+  const n = net;
+  if (!n || !n.outbox || n.sending) return;
+  const o = n.outbox;
+  n.sending = true;
+  try {
+    const s = await n.client.move(o.ply, o.stored);
+    if (n.outbox === o) n.outbox = null;
+    netApply(s);
+  } catch (e) {
+    if (net !== n) return;
+    if (e instanceof NetError && e.status) {
+      // The server said no (not our turn, or the game moved on): take its game.
+      if (n.outbox === o) n.outbox = null;
+      if (e.state) netApply(e.state);
+      else toast(t('The other phone did not take the move.'));
+    } else setTimeout(() => void flushOutbox(), 3000);
+  } finally {
+    n.sending = false;
+  }
+}
+
+/** Starts a new game in the two-device session; the other phone follows. */
+async function netNewGame(o: { setup?: NetSetup; hostColor?: Color; vela?: Color } = {}): Promise<void> {
+  const n = net;
+  if (!n) return;
+  const cur = n.state?.setup;
+  const setup = o.setup ?? { variant: cur?.variant ?? settings.variant, options: cur?.options ?? settings.options, vela: o.vela ?? 0 };
+  const hostColor = o.hostColor ?? n.state?.hostColor ?? WHITE;
+  try {
+    netApply(await n.client.setup(setup, hostColor, !!game.result));
+  } catch (e) {
+    toast(e instanceof NetError && e.code === 'playing' ? t('You can start a new game once this one is over.') : t('Could not reach the other phone.'));
+  }
+}
+
+async function netEnd(result: GameResult): Promise<void> {
+  const n = net;
+  if (!n) return;
+  try {
+    netApply(await n.client.end(result));
+  } catch {
+    toast(t('Could not reach the other phone.'));
+  }
+}
+
+async function netDraw(): Promise<void> {
+  const n = net;
+  if (!n || game.result) return;
+  const offer = n.state?.offer ?? 0;
+  if (offer && offer !== n.color) {
+    if (await confirmDialog(t('Accept the draw?'), t('The other player offers a draw. The game ends as a draw by agreement.'), t('Agree draw'))) {
+      await netEnd({ winner: 0, reason: 'agreement' });
+    }
+    return;
+  }
+  const on = offer !== n.color;
+  if (on && !(await confirmDialog(t('Offer a draw?'), t('The other player can accept it until the next move.'), t('Offer draw')))) return;
+  try {
+    netApply(await n.client.offerDraw(on));
+    toast(t(on ? 'Draw offered.' : 'Draw offer withdrawn.'));
+  } catch {
+    toast(t('Could not reach the other phone.'));
+  }
+}
+
+/** Starts this phone's server and the first game, then shows the QR code. */
+async function startHosting(setup: NetSetup, hostColor: Color): Promise<void> {
+  let st: HostStatus;
+  try {
+    st = await LocalGame.start();
+  } catch {
+    st = { running: false, addresses: [] };
+  }
+  if (!st.running || !st.port || !st.key || !st.token) {
+    toast(t('This phone could not start the game server.'));
+    return;
+  }
+  if (net && net.seat !== 'host') leaveNet();
+  else if (net) {
+    net.client.stop();
+    net = null;
+  }
+  const n = makeNet(new NetClient({ base: `http://127.0.0.1:${st.port}`, key: st.key }, st.token), 'host', hostColor);
+  n.host = { addresses: st.addresses, port: st.port, addr: st.addresses[0] ?? '' };
+  net = n;
+  saveNet();
+  try {
+    netApply(await n.client.setup(setup, hostColor));
+  } catch {
+    toast(t('This phone could not start the game server.'));
+    leaveNet();
+    return;
+  }
+  runNet(n);
+  void openHostDialog();
+}
+
+/** Takes the guest seat in a game hosted by another phone. */
+async function joinGame(target: NetTarget): Promise<void> {
+  if (net && net.client.target.base === target.base && net.client.target.key === target.key) return;
+  const old = savedNet();
+  const token = old && old.base === target.base && old.key === target.key ? old.token : '';
+  const client = new NetClient(target, token);
+  try {
+    await client.join();
+  } catch (e) {
+    toast(
+      e instanceof NetError && e.code === 'full'
+        ? t('This game already has two players.')
+        : e instanceof NetError && e.status === 403
+          ? t('This game has ended. Ask the other player for a new QR code.')
+          : t('Could not reach the other phone. Check that both phones are on the same Wi-Fi.'),
+    );
+    return;
+  }
+  leaveNet();
+  const n = makeNet(client, 'guest', BLACK);
+  net = n;
+  saveNet();
+  try {
+    netApply(await client.fetchState());
+  } catch {
+    /* the run loop keeps trying */
+  }
+  runNet(n);
+  toast(t('You joined the game.'));
+}
+
+/** After a reload: picks the two-device game up again. */
+async function resumeNet(): Promise<void> {
+  const s = savedNet();
+  if (!s) return;
+  if (s.seat === 'host') {
+    const st = await LocalGame.status().catch(() => null);
+    if (!st?.running || st.key !== s.key || !st.port || !st.token) {
+      localStorage.removeItem(NET_KEY);
+      toast(t('The two-device game ended when the app closed.'));
+      return;
+    }
+    const n = makeNet(new NetClient({ base: `http://127.0.0.1:${st.port}`, key: st.key }, st.token), 'host', WHITE);
+    n.host = { addresses: st.addresses, port: st.port, addr: st.addresses[0] ?? '' };
+    net = n;
+  } else {
+    net = makeNet(new NetClient({ base: s.base, key: s.key }, s.token), 'guest', BLACK);
+  }
+  const n = net;
+  n.game = s.game ?? -1;
+  try {
+    netApply(await n.client.fetchState());
+  } catch (e) {
+    if (e instanceof NetError && e.status === 403) {
+      leaveNet();
+      toast(t('The two-device game has ended.'));
+      return;
+    }
+  }
+  runNet(n);
+  renderHost();
+}
+
+async function openHostDialog(): Promise<void> {
+  const n = net;
+  if (!n?.host) return;
+  const st = await LocalGame.status().catch(() => null);
+  if (st?.addresses) {
+    n.host.addresses = st.addresses;
+    if (!st.addresses.includes(n.host.addr)) n.host.addr = st.addresses[0] ?? '';
+  }
+  const dlg = $('#host-dialog') as HTMLDialogElement;
+  if (!dlg.open) dlg.showModal();
+  renderHost();
+}
+
+function renderHost(): void {
+  const n = net;
+  ($('#btn-host') as HTMLButtonElement).hidden = !n?.host;
+  const dlg = $('#host-dialog') as HTMLDialogElement;
+  if (!n?.host || !dlg.open) return;
+  const h = n.host;
+  const qr = $('#host-qr');
+  const url = h.addr ? joinUrl(h.addr, h.port, n.client.target.key) : '';
+  if (qr.dataset.url !== url) {
+    qr.innerHTML = url ? qrSvg(url, t('QR code to join the game')) : '';
+    qr.dataset.url = url;
+  }
+  qr.hidden = !url;
+  $('#host-url').textContent = url || t('Connect this phone to Wi-Fi or turn on its hotspot, then open this again.');
+  const sel = $('#host-addr') as HTMLSelectElement;
+  $('#host-addr-row').hidden = h.addresses.length < 2;
+  const opts = h.addresses.map((a) => `<option value="${a}">${a}</option>`).join('');
+  if (sel.innerHTML !== opts) sel.innerHTML = opts;
+  sel.value = h.addr;
+  const s = n.state;
+  $('#host-status').textContent = !s?.guest
+    ? t('Waiting for the other phone…')
+    : s.online
+      ? t('The other phone has joined.')
+      : t('The other phone joined but is not answering.');
+  ($('#btn-host-free') as HTMLButtonElement).hidden = !s?.guest;
+}
+
+/** A join link on this page (?join=…) or from the app's link (fanorona://join…). */
+function setupJoining(): void {
+  const page = targetFromPage(location);
+  if (page) {
+    const web = new URLSearchParams(location.search).get('web') === '1';
+    const known = savedNet();
+    const rejoin = known && known.base === page.base && known.key === page.key;
+    // On an Android phone's browser, first offer the installed app (it opens only on a tap).
+    if (/Android/i.test(navigator.userAgent) && !inAndroidApp() && !web && !rejoin) {
+      ($('#btn-join-app') as HTMLAnchorElement).href = intentLink(page);
+      const dlg = $('#join-dialog') as HTMLDialogElement;
+      dlg.addEventListener('close', () => {
+        if (dlg.returnValue === 'web') void joinGame(page);
+      }, { once: true });
+      dlg.showModal();
+    } else if (rejoin) void resumeNet();
+    else void joinGame(page);
+    return;
+  }
+  if (!inAndroidApp()) return;
+  void resumeNet();
+  const fromLink = (url?: string | null) => {
+    const tgt = url ? targetFromAppLink(url) : null;
+    if (tgt) void joinGame(tgt);
+  };
+  void LocalGame.pendingJoin().then((r) => fromLink(r.url)).catch(() => {});
+  void LocalGame.addListener('join', (e) => fromLink(e.url)).catch(() => {});
 }
 
 let toastTimer = 0;

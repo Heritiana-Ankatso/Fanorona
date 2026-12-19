@@ -5,6 +5,11 @@
  * release itself: at start (at most once a day, only online, can be turned off) and from Settings.
  * With the person's consent it downloads the release's signed APK and opens the system installer.
  *
+ * Partial updates: when the release changes only web code (its web-manifest.json has the same native
+ * fingerprint as the installed APK), the app downloads just the files that changed, keeps the others,
+ * drops the ones the release no longer has, and restarts into the new version. A full APK is needed
+ * only when native code changed (or the installed APK predates partial updates).
+ *
  * Web: the page compares its build id with dist/version.json and offers to reload when they differ.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
@@ -54,6 +59,8 @@ export interface Update {
   page: string;
   apkUrl: string;
   apkSize: number;
+  /** The release's web-manifest.json, for a partial update (releases from 0.7.0 on). */
+  webManifestUrl?: string;
   date?: string;
 }
 
@@ -67,6 +74,7 @@ export function pickUpdate(releases: GhRelease[], current: string): Update | nul
     if (r.draft || r.prerelease || !/^v\d+\.\d+\.\d+$/.test(r.tag_name)) continue;
     const apk = r.assets.find((a) => a.name.endsWith('.apk') && a.browser_download_url.startsWith(ASSET_PREFIX));
     if (!apk) continue;
+    const web = r.assets.find((a) => a.name === 'web-manifest.json' && a.browser_download_url.startsWith(ASSET_PREFIX));
     const version = r.tag_name.slice(1);
     if (compareVersions(version, current) <= 0) continue;
     if (best && compareVersions(version, best.version) <= 0) continue;
@@ -77,6 +85,7 @@ export function pickUpdate(releases: GhRelease[], current: string): Update | nul
       page: r.html_url,
       apkUrl: apk.browser_download_url,
       apkSize: apk.size,
+      webManifestUrl: web?.browser_download_url,
       date: r.published_at ?? undefined,
     };
   }
@@ -117,8 +126,25 @@ export function notesHtml(md: string): string {
 
 // ---------------------------------------------------------------- Android
 
+/** What a partial update would take (the phone compares the release's file list with its own). */
+export interface WebPlan {
+  possible: boolean;
+  /** ok | native (needs the full APK) | old-apk | failed-before | same */
+  reason: string;
+  version: string;
+  downloadBytes?: number;
+  downloadFiles?: number;
+  keptFiles?: number;
+  removedFiles?: number;
+  totalBytes?: number;
+}
+
 interface UpdaterPlugin {
-  info(): Promise<{ versionName: string; versionCode: number; canInstall: boolean }>;
+  info(): Promise<{ versionName: string; versionCode: number; canInstall: boolean; native?: string; webVersion?: string }>;
+  webPlan(o: { url: string }): Promise<WebPlan>;
+  webDownload(): Promise<{ bytes: number }>;
+  webApply(): Promise<void>;
+  webReady(): Promise<{ removed: number }>;
   download(o: { url: string }): Promise<{ bytes: number }>;
   install(): Promise<{ needsPermission: boolean }>;
   openUrl(o: { url: string }): Promise<void>;
@@ -130,13 +156,62 @@ const Updater = registerPlugin<UpdaterPlugin>('Updater');
 /** True inside the Android app, where updates come from GitHub releases. */
 export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('Updater');
 
-/** The installed app's version (Android), or the web build's version. */
+/** The newer of two version names (an empty or unparsable one loses). */
+export function newerVersion(a: string, b: string): string {
+  if (!parseVersion(a)) return b || a;
+  if (!parseVersion(b)) return a;
+  return compareVersions(a, b) >= 0 ? a : b;
+}
+
+/**
+ * The installed version (Android): the APK's, or the web update's when one runs on top of it.
+ * On the web, the build's version.
+ */
 export async function installedVersion(): Promise<string> {
   if (!isAndroidApp()) return APP_VERSION;
   try {
-    return (await Updater.info()).versionName || APP_VERSION;
+    const i = await Updater.info();
+    return newerVersion(i.versionName || APP_VERSION, i.webVersion ?? '');
   } catch {
     return APP_VERSION;
+  }
+}
+
+/** Asks the phone what a partial update to `u` would take; null when the release has none or it can't be read. */
+export async function planWebUpdate(u: Update): Promise<WebPlan | null> {
+  if (!isAndroidApp() || !u.webManifestUrl) return null;
+  try {
+    return await Updater.webPlan({ url: u.webManifestUrl });
+  } catch {
+    return null;
+  }
+}
+
+/** Downloads the changed files of the last planned update, reporting progress from 0 to 1. */
+export async function downloadWeb(onProgress: (f: number) => void): Promise<void> {
+  const h = await Updater.addListener('progress', (e) => onProgress(e.total > 0 ? Math.min(1, e.done / e.total) : -1));
+  try {
+    await Updater.webDownload();
+  } finally {
+    await h.remove();
+  }
+}
+
+/** Restarts the app into the downloaded version (the page reloads; the game is saved in storage). */
+export async function applyWeb(): Promise<void> {
+  await Updater.webApply();
+}
+
+/**
+ * Tells the phone this version started, so it keeps it (a version that never says so is dropped at
+ * the next launch) and deletes older versions' files. Call once the app is on screen.
+ */
+export async function confirmStarted(): Promise<void> {
+  if (!isAndroidApp()) return;
+  try {
+    await Updater.webReady();
+  } catch {
+    /* an APK from before partial updates */
   }
 }
 
