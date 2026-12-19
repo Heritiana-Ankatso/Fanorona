@@ -24,6 +24,9 @@
         <a id="btn-learn" class="button learn-link" href="./learn.html" title="Rules, puzzles and strategy">
           <svg aria-hidden="true"><use href="#i-book" /></svg><span>Learn</span>
         </a>
+        <button id="btn-host" class="icon" hidden aria-label="Invite the other player" title="Invite the other player">
+          <svg aria-hidden="true"><use href="#i-qr" /></svg>
+        </button>
         <button id="btn-games" class="icon" aria-label="Your games" title="Your games">
           <svg aria-hidden="true"><use href="#i-games" /></svg>
         </button>
@@ -108,9 +111,11 @@
           <legend>Opponent</legend>
           <label><input type="radio" name="mode" value="computer" /><span>Computer</span></label>
           <label><input type="radio" name="mode" value="local" /><span>Two players, one device</span></label>
+          <label id="mode-host" hidden><input type="radio" name="mode" value="host" /><span>Two devices</span></label>
         </fieldset>
+        <p id="host-help" class="muted small" hidden>This phone hosts the game. The other phone scans a QR code on the same Wi-Fi or on this phone's hotspot, and plays in the Fanorona app or in its browser.</p>
         <div id="computer-opts" class="row2">
-          <label>Level <select name="level"></select></label>
+          <label id="level-opt">Level <select name="level"></select></label>
           <label>You play
             <select name="color">
               <option value="w">White (moves first)</option>
@@ -215,6 +220,34 @@
         </div>
         <div class="dialog-actions">
           <button value="close" class="primary">Done</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="host-dialog" class="host" aria-labelledby="host-head">
+      <form method="dialog">
+        <h2 id="host-head">Invite the other player</h2>
+        <p class="muted small">On the other phone, scan this code with the camera. Both phones must be on the same Wi-Fi, or the other phone on this phone's hotspot.</p>
+        <div id="host-qr" class="host-qr"></div>
+        <p class="host-url"><code id="host-url"></code></p>
+        <label id="host-addr-row" class="host-addr" hidden>Network <select id="host-addr"></select></label>
+        <p id="host-status" class="host-status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button type="button" id="btn-host-stop" class="danger">Stop hosting</button>
+          <button type="button" id="btn-host-free" hidden>Let another phone join</button>
+          <span class="spacer"></span>
+          <button value="close" class="primary">Close</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="join-dialog" aria-labelledby="join-head">
+      <form method="dialog">
+        <h2 id="join-head">Join the game</h2>
+        <p>If the Fanorona app is on this phone, open the game there. Otherwise, play here in the browser.</p>
+        <div class="dialog-actions">
+          <a id="btn-join-app" class="button" href="#">Open in the app</a>
+          <button value="web" class="primary">Play in the browser</button>
         </div>
       </form>
     </dialog>
@@ -329,6 +362,7 @@
         <circle cx="8" cy="24" r="3.6" fill="#fbf6ec" /><circle cx="24" cy="8" r="3.6" fill="#231d19" stroke="#f3d9a8" stroke-width=".8" />
       </symbol>
       <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" /></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2v2h-2zM18 14h2M14 19v1" stroke-linecap="round" /></g></symbol>
       <symbol id="i-games" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M8 8.5h8M8 12.5h8M8 16.5h5" /></g></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></g></symbol>
       <symbol id="i-tree" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2" /><circle cx="18" cy="12" r="2" /><circle cx="6" cy="19" r="2" /><path d="M6 7v10M6 12h4a4 4 0 0 0 4-4V7.5M10 12h6" /></g></symbol>
