@@ -37,7 +37,7 @@ jobs:
             apps/web/android/**/*.gradle*
             apps/web/android/**/gradle-wrapper.properties
       - run: npm ci
-      # Endgame tables shipped with the app: dimy up to 6 stones (5 MB), Sivy up to 4 (0.6 MB).
+      # Endgame tables shipped with the app: dimy up to 7 stones (compact bundle, 11 MB gzipped), Sivy up to 4 (0.6 MB).
       - run: npm run tables -w apps/web
       - run: npm run build
       # Partial in-app updates: the build writes dist/web-manifest.json; staging turns dist into

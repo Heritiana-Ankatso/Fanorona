@@ -111,6 +111,7 @@ impl Engine {
             "play" => self.play(args, out),
             "go" => self.go(args, out),
             "exact" => self.exact(args, out),
+            "length" => self.length(args, out),
             "legal" => {
                 self.legal(out);
                 Ok(())
@@ -425,6 +426,23 @@ impl Engine {
         Ok(())
     }
 
+    /// length [movetime MS]: plies to the end of the game with best play ("length 13", or
+    /// "length unknown"), for a won or lost position (dimy and Sivy). Run `exact` first: its
+    /// proofs make this quick.
+    fn length(&mut self, args: &[&str], out: &mut String) -> Result<(), String> {
+        let ms = match args {
+            ["movetime", v] => v.parse::<u64>().map_err(|_| "movetime needs a number")?,
+            [] => 2000,
+            _ => return Err("usage: length [movetime MS]".into()),
+        };
+        let game = self.game.clone();
+        match self.searcher.game_length(&game, ms) {
+            Some((_, plies)) => out.push_str(&format!("length {plies}\n")),
+            None => out.push_str("length unknown\n"),
+        }
+        Ok(())
+    }
+
     /// exact [movetime MS]: proven value of every legal move (dimy and Sivy).
     fn exact(&mut self, args: &[&str], out: &mut String) -> Result<(), String> {
         let ms = match args {
@@ -470,6 +488,12 @@ impl Engine {
         } else {
             "unknown"
         };
+        // Where the tables know the exact length of the game, say it (plies, quickest win or slowest loss).
+        if let Some((w, plies)) = self.searcher.table_distance(&game.pos) {
+            if w.name() == word {
+                out.push_str(&format!("distance {plies}\n"));
+            }
+        }
         out.push_str(&format!("exact {word}\n"));
         Ok(())
     }
@@ -550,8 +574,9 @@ FEP commands (one per line; responses end with the line shown in brackets):
   play <move> [...]                 add moves to the current game [status ...]
   go [level L] [depth D] [movetime MS] [nodes N]   [bestmove <move> | bestmove none]
   legal                             legal moves, both notations [legal <n>, then n lines]
+  length [movetime MS]              plies to the end of a won/lost position with best play (dimy, Sivy)
   exact [movetime MS]               proven win/draw/loss/unknown of every move (dimy, Sivy)
-                                    [n lines 'move .. path .. value ..', then exact <value>]
+                                    [n lines 'move .. path .. value ..', 'distance <plies>' when the tables know it, then exact <value>]
   convert <move>                    both notations of a legal move
   status                            ongoing | win <colour> <reason> | draw <reason>
   fen | d                           current position

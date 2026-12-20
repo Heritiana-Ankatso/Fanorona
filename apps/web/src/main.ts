@@ -10,9 +10,9 @@ import { LANGS, lang, setLang, t, tn, translateDom, type Lang } from './i18n';
 const tr = t;
 import { cancelSearch, requestMove, startAnalysis, tablesChanged } from './engine-client';
 import { patternOf, PATTERN_LESSON, PATTERN_TEXT, type Pattern } from './patterns';
-import { downloadFullTables, hasFullTables, removeFullTables, TABLE_SETS, type TableGame } from './tables';
+import { downloadFullTables, hasFullTables, removeFullTables, removeObsoleteTables, TABLE_SETS, type TableGame } from './tables';
 import {
-  accuracy, completeScores, judge, JUDGEMENT_TEXT, knowsDistance, provenLosing, scoreSentence, scoreText, whiteBar,
+  accuracy, completeScores, judge, JUDGEMENT_TEXT, provenLosing, scoreSentence, scoreText, whiteBar,
   type MoveVerdict, type PositionEval, type Score,
 } from './analysis';
 import { feedback, unlockAudio } from './feedback';
@@ -994,7 +994,13 @@ function movePattern(v: MoveVerdict, i: number, evals: (PositionEval | undefined
   return patternCache.get(key)!;
 }
 
-const analysisExact = () => game.start.variant === 'telo' && game.options.teloVariant === 'row';
+const analysisExact = () => (game.start.variant === 'telo' && game.options.teloVariant === 'row') || proofAnalysis();
+
+/**
+ * Fanoron-dimy with the standard rules the proof search knows: every position is proven, so
+ * the bar shows White wins / Draw / Black wins (or unknown while it is being proven), never a stone score.
+ */
+const proofAnalysis = () => game.start.variant === 'dimy';
 
 /** Start (or continue) the analysis for positions not scored yet. */
 function ensureAnalysis(): void {
@@ -1017,8 +1023,9 @@ function ensureAnalysis(): void {
       movetimeMs: game.start.variant === 'tsivy' ? 400 : 250,
       // Proof search: which moves win, draw or lose for sure (dimy with tables, Sivy endgames).
       exactMs: game.start.variant === 'dimy' ? 700 : game.start.variant === 'tsivy' ? 150 : 0,
-      // The dimy start needs about 9 s with the shipped tables, 2.5 s with the 7-stone ones.
-      exactFirstMs: game.start.variant === 'dimy' ? 10000 : undefined,
+      // The dimy start needs about 1 s with the shipped 7-stone tables.
+      exactFirstMs: game.start.variant === 'dimy' ? 4000 : undefined,
+      proofOnly: proofAnalysis(),
       fromPly: from,
       telo: st.exact,
       tables: game.start.variant === 'dimy' || game.start.variant === 'tsivy' ? game.start.variant : undefined,
@@ -1079,16 +1086,17 @@ function renderAnalysis(): void {
   const w = whiteBar(score, shownTurn);
   bar.style.setProperty('--w', String(w === null ? 0.5 : (w + 1) / 2));
   bar.classList.toggle('unknown', w === null);
-  const provenDraw = view.evals[at]?.proof?.value === 'draw';
-  $('#eval-text').textContent = provenDraw ? '=' : scoreText(score, shownTurn, view.exact, knowsDistance(game.start.variant)) || '…';
-  bar.title = scoreSentence(score, shownTurn, view.exact, knowsDistance(game.start.variant));
+  // Dimy: only a proven result is shown. "…" while the proof runs, "?" if it could not be proven in time.
+  const unknownText = proofAnalysis() && !analysis?.running && view.evals[at] ? '?' : '…';
+  $('#eval-text').textContent = scoreText(score, shownTurn, view.exact) || unknownText;
+  bar.title = scoreSentence(score, shownTurn, view.exact) || (proofAnalysis() ? t(unknownText === '?' ? 'Not proven in time.' : 'Proving…') : '');
 
   // Progress.
   const done = view.evals.filter(Boolean).length;
   const prog = $('#an-progress');
   if (analysis?.error) prog.textContent = analysis.error;
   else if (analysis?.running) prog.textContent = t('Analysing… {i} of {n}', { i: done, n: n + 1 });
-  else prog.textContent = t(view.exact ? 'Exact, from the solved game' : 'Engine level 10');
+  else prog.textContent = t(proofAnalysis() ? 'Exact, proven with endgame tables' : view.exact ? 'Exact, from the solved game' : 'Engine level 10');
 
   renderGraph(view, at);
 
@@ -1111,14 +1119,15 @@ function renderAnalysis(): void {
   const e = view.evals[at];
   if (e?.over === undefined && score) {
     // A proven value (below) replaces the engine's estimate.
-    let t = e?.proof?.value ? '' : scoreSentence(score, shownTurn, view.exact, knowsDistance(game.start.variant));
+    let t = e?.proof?.value && !proofAnalysis() ? '' : scoreSentence(score, shownTurn, view.exact);
     const pos = at === 0 ? game.start : game.history[at - 1].after;
     if (e?.best) t += (t ? ' ' : '') + tr('Best move: {m}.', { m: `<b>${shownMove(pos, e.best)}</b>` });
     lines.push(t);
-    if (e?.proof) lines.push(proofText(e.proof, pos));
+    if (e?.proof) lines.push(proofText(e.proof, pos, proofAnalysis()));
   } else if (e?.over !== undefined) {
     lines.push(e.over === 0 ? tr('The game is drawn.') : tr('{name} has won.', { name: colorName(e.over as Color) }));
-  } else if (analysis?.running) lines.push(tr('Waiting for the engine…'));
+  } else if (e && proofAnalysis()) lines.push(tr('Not proven in time.'));
+  else if (analysis?.running) lines.push(tr('Waiting for the engine…'));
   $('#an-move').innerHTML = lines.map((l) => `<span>${l}</span>`).join('');
 
   // Summary for each side.
@@ -1135,9 +1144,10 @@ function renderAnalysis(): void {
 }
 
 /** What the proof search proved in a position: its value, and the moves that lose for sure. */
-function proofText(p: NonNullable<PositionEval['proof']>, pos: Position): string {
+function proofText(p: NonNullable<PositionEval['proof']>, pos: Position, valueShown = false): string {
   const parts: string[] = [];
-  if (p.value === 'draw') parts.push(tr('Proven: a draw with best play.'));
+  if (valueShown) { /* the sentence above already gives the proven result */ }
+  else if (p.value === 'draw') parts.push(tr('Proven: a draw with best play.'));
   else if (p.value) {
     const whiteWins = (p.value === 'win') === (pos.turn === WHITE);
     parts.push(tr(whiteWins ? 'Proven: White wins with best play.' : 'Proven: Black wins with best play.'));
@@ -1794,7 +1804,6 @@ function openSettings(): void {
   (f.elements.namedItem('theme') as HTMLSelectElement).value = prefs.theme;
   ($('#share-switch') as HTMLElement).hidden = !sharingAvailable();
   (f.elements.namedItem('share') as HTMLInputElement).checked = shareState().choice === 'yes';
-  void refreshTablesRow('dimy');
   void refreshTablesRow('tsivy');
   ($('#settings-dialog') as HTMLDialogElement).showModal();
 }
@@ -1932,6 +1941,7 @@ function onBoardKey(e: KeyboardEvent): void {
 // ---------------------------------------------------------------- wiring
 
 function init(): void {
+  void removeObsoleteTables();
   applyTheme(prefs);
   translateDom();
   const langSel = $('#lang-select') as HTMLSelectElement;
@@ -2091,7 +2101,7 @@ function init(): void {
     settings.options = tmp;
   });
   $('#settings-form').addEventListener('change', readSettings);
-  for (const g of ['dimy', 'tsivy'] as const) tableRow(g).querySelector('button')!.addEventListener('click', () => void toggleTables(g));
+  for (const g of ['tsivy'] as const) tableRow(g).querySelector('button')!.addEventListener('click', () => void toggleTables(g));
 
   const result = $('#result-dialog') as HTMLDialogElement;
   // After a game, ask once about sharing games for the study (only when a receiver is set up).
