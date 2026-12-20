@@ -10,7 +10,7 @@ import { LANGS, lang, setLang, t, tn, translateDom, type Lang } from './i18n';
 const tr = t;
 import { cancelSearch, requestMove, startAnalysis, tablesChanged } from './engine-client';
 import { patternOf, PATTERN_LESSON, PATTERN_TEXT, type Pattern } from './patterns';
-import { downloadFullTables, hasFullTables, removeFullTables, TABLE_SETS, type TableGame } from './tables';
+import { downloadFullTables, hasFullTables, removeFullTables, removeObsoleteTables, TABLE_SETS, type TableGame } from './tables';
 import {
   accuracy, completeScores, judge, JUDGEMENT_TEXT, provenLosing, scoreSentence, scoreText, whiteBar,
   type MoveVerdict, type PositionEval, type Score,
@@ -1941,6 +1941,7 @@ function onBoardKey(e: KeyboardEvent): void {
 // ---------------------------------------------------------------- wiring
 
 function init(): void {
+  void removeObsoleteTables();
   applyTheme(prefs);
   translateDom();
   const langSel = $('#lang-select') as HTMLSelectElement;

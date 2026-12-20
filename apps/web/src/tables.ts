@@ -142,3 +142,19 @@ export async function removeFullTables(g: TableGame): Promise<void> {
   if (typeof caches === 'undefined' || !hasDownload(g)) return;
   await (await caches.open(CACHE)).delete(keyOf(g));
 }
+
+/**
+ * Downloads that earlier versions offered and this one no longer uses: the 7-stone dimy
+ * tables now ship with the app, so a copy downloaded before is only taking space.
+ */
+const OBSOLETE = ['https://fanorona.invalid/tables/dimy-7.ftb.gz'];
+
+export async function removeObsoleteTables(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(CACHE);
+    for (const key of OBSOLETE) await cache.delete(key);
+  } catch {
+    /* nothing to clean, or no Cache API here */
+  }
+}
