@@ -1,7 +1,7 @@
 /** The update dialog, the Settings "Version" row, and the web reload banner. */
 import {
-  APP_VERSION, autoCheck, downloadApk, findUpdate, installApk, installedVersion, isAndroidApp, notesHtml, openExternal,
-  RELEASES_PAGE, skipVersion, webHasNewBuild, type Update,
+  APP_VERSION, applyWeb, autoCheck, confirmStarted, downloadApk, downloadWeb, findUpdate, installApk, installedVersion, isAndroidApp,
+  notesHtml, openExternal, planWebUpdate, RELEASES_PAGE, skipVersion, webHasNewBuild, type Update, type WebPlan,
 } from './updater';
 import { lang, t } from './i18n';
 
@@ -26,21 +26,43 @@ let shown: Update | null = null;
 let busy = false;
 /** Android sent the person to "allow installs from this app": install when they come back. */
 let installOnReturn = false;
+/** The partial update planned for `shown` (only the changed files), when the phone can take one. */
+let web: WebPlan | null = null;
+/** Bumped by each showUpdate, so a late plan for an older dialog is ignored. */
+let planSeq = 0;
 
 function setStatus(text: string): void {
   $('#update-status').textContent = text || ' ';
 }
 
-function showUpdate(u: Update): void {
-  shown = u;
-  const dlg = $<HTMLDialogElement>('#update-dialog');
-  $('#update-head').textContent = t('Fanorona {v} is ready', { v: u.version });
+function subText(u: Update): string {
   const when = u.date ? dateText(new Date(u.date)) : '';
-  $('#update-sub').textContent = [
+  return [
     t('You have {v}.', { v: current }),
     when ? t('Released {date}.', { date: when }) : '',
-    t('Download: {size}.', { size: mb(u.apkSize) }),
+    web
+      ? t('Download: {size}, only what changed.', { size: mb(web.downloadBytes ?? 0) })
+      : t('Download: {size}.', { size: mb(u.apkSize) }),
   ].filter(Boolean).join(' ');
+}
+
+function showUpdate(u: Update): void {
+  shown = u;
+  web = null;
+  const seq = ++planSeq;
+  const dlg = $<HTMLDialogElement>('#update-dialog');
+  $('#update-head').textContent = t('Fanorona {v} is ready', { v: u.version });
+  $('#update-sub').textContent = subText(u);
+  // Ask the phone whether only the web files changed; until it answers, the full APK is offered.
+  void planWebUpdate(u).then((p) => {
+    const go0 = $<HTMLButtonElement>('#btn-update-go');
+    // An APK already downloaded for this version is installed as it is.
+    if (seq !== planSeq || busy || !p?.possible || go0.dataset.ready === u.version) return;
+    web = p;
+    $('#update-sub').textContent = subText(u);
+    const go = $<HTMLButtonElement>('#btn-update-go');
+    if (!go.dataset.ready && !go.dataset.fallback) go.textContent = t('Update');
+  });
   $('#update-notes').innerHTML = notesHtml(u.notes);
   $('#update-progress').hidden = true;
   $('#update-help').hidden = true;
@@ -48,6 +70,7 @@ function showUpdate(u: Update): void {
   go.disabled = false;
   go.textContent = t('Download and install');
   delete go.dataset.fallback;
+  delete go.dataset.restart;
   $<HTMLButtonElement>('#btn-update-skip').disabled = false;
   $<HTMLButtonElement>('#btn-update-later').disabled = false;
   dlg.returnValue = '';
@@ -82,6 +105,11 @@ async function downloadAndInstall(): Promise<void> {
     await tryInstall().catch(() => failed(u));
     return;
   }
+  if (go.dataset.restart === u.version) {
+    go.disabled = true;
+    await applyWeb().catch(() => webFailed(u));
+    return;
+  }
   busy = true;
   go.disabled = true;
   $<HTMLButtonElement>('#btn-update-skip').disabled = true;
@@ -91,16 +119,34 @@ async function downloadAndInstall(): Promise<void> {
   const pct = $('#update-pct');
   bar.value = 0;
   pct.textContent = t('Starting…');
+  const onProgress = (f: number) => {
+    if (f < 0) {
+      bar.removeAttribute('value');
+      pct.textContent = t('Downloading…');
+    } else {
+      bar.value = f;
+      pct.textContent = `${Math.round(f * 100)}%`;
+    }
+  };
+  if (web) {
+    try {
+      await downloadWeb(onProgress);
+      bar.value = 1;
+      pct.textContent = t('Downloaded');
+      go.dataset.restart = u.version;
+      go.textContent = t('Restart now');
+      go.disabled = false;
+      help(t('The update is ready. Fanorona restarts into the new version. Your games and settings are kept.'));
+    } catch {
+      webFailed(u);
+    } finally {
+      busy = false;
+      $<HTMLButtonElement>('#btn-update-skip').disabled = false;
+    }
+    return;
+  }
   try {
-    await downloadApk(u, (f) => {
-      if (f < 0) {
-        bar.removeAttribute('value');
-        pct.textContent = t('Downloading…');
-      } else {
-        bar.value = f;
-        pct.textContent = `${Math.round(f * 100)}%`;
-      }
-    });
+    await downloadApk(u, onProgress);
     bar.value = 1;
     pct.textContent = t('Downloaded');
     go.dataset.ready = u.version;
@@ -111,6 +157,20 @@ async function downloadAndInstall(): Promise<void> {
     busy = false;
     $<HTMLButtonElement>('#btn-update-skip').disabled = false;
   }
+}
+
+/** The partial update did not work: offer the full APK instead. */
+function webFailed(u: Update): void {
+  web = null;
+  const go = $<HTMLButtonElement>('#btn-update-go');
+  delete go.dataset.restart;
+  $('#update-progress').hidden = true;
+  $('#update-sub').textContent = subText(u);
+  go.disabled = false;
+  go.textContent = t('Download and install');
+  help(navigator.onLine
+    ? t('The quick update did not work. You can download the full app instead.')
+    : t('You are offline. Try again when you are connected.'));
 }
 
 function failed(u: Update): void {
@@ -158,6 +218,8 @@ function anyDialogOpen(): boolean {
 
 export function setupUpdates(hooks: Hooks): void {
   const android = isAndroidApp();
+  // This version is on screen: keep it, and let the phone delete older versions' files.
+  if (android) void confirmStarted();
   $('#app-version').textContent = current;
   $('#auto-update-row').hidden = !android;
   void installedVersion().then((v) => {

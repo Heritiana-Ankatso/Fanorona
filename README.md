@@ -14,6 +14,13 @@ Apps, an engine and study tools for **Fanorona**, the Malagasy strategy game, in
 In the app, choose **New game** to pick the game, play against the computer (levels 1–10) or with
 two players on one device, and change rule options.
 
+**Two phones.** In the Android app, choose **New game → Two devices**. Your phone hosts the game and
+shows a QR code. The other phone scans it with its camera and plays in the Fanorona app if it is
+installed (Android), or in its browser otherwise (any phone). Both phones must be on the same Wi-Fi,
+or the other phone on the host phone's hotspot; no internet is needed. The QR button at the top
+shows the code again. Moves can't be taken back in a two-device game. Keep the app open on the host
+phone: Android may stop it in the background, which ends the game for the other phone.
+
 ## How to play
 
 New to Fanorona? The **learning guide** takes you from the first rules to strategy for all three games: in the app under **Learn** ([learn.html](https://heritiana-ankatso.github.io/Fanorona/learn.html)), with boards to step through and puzzles to play, or as a page to read: [docs/learn.md](docs/learn.md).
@@ -67,6 +74,9 @@ Rule choices that players vary, or that are still to be confirmed (vela stone co
 are options in `packages/rules/src/options.ts` and in the engine, with the agreed rules as defaults.
 The TypeScript core and the engine are cross-checked by perft counts.
 
+The interface icons come from [Lucide](https://lucide.dev) (ISC licence, a few derived from Feather under MIT);
+the full licence text ships with the app in `apps/web/public/licenses/lucide.txt`.
+
 ## Developing
 
 ```sh
@@ -91,8 +101,21 @@ every push to `main`, and build an APK for every pull request and push. To relea
 a GitHub release with a tag like `v0.2.0` (on GitHub: *Releases → Draft a new release*); the Android
 workflow then builds the APK with that version and attaches it to the release.
 
+**Updates in the app.** The Android app checks GitHub releases (at most once a day, and from
+Settings) and updates itself after the person agrees. When a release changes only the web app (HTML,
+JavaScript, the engine's WASM, the endgame tables), the phone downloads just the files that changed,
+keeps the others, deletes the ones the release no longer has, and restarts into the new version; if
+that version does not start, the next launch goes back to the previous one. A full APK download (and
+Android's installer) is needed only when native code changed: the Android project, its Capacitor
+packages or `capacitor.config.json`. Each build writes `dist/web-manifest.json` (every file's SHA-256,
+and a fingerprint of the native side), and a release carries that manifest and one `web-<sha256>`
+asset per file, made by `node apps/web/scripts/web-bundle.mjs stage apps/web/dist release-web` in the
+job that builds the APK. The release tag must match the version in `apps/web/package.json`.
+
 **Signing.** Release APKs are signed with a private key that is not in the repository. GitHub Actions
 reads it from four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep a backup of the
 keystore and its password: without it, new versions cannot be installed as updates. Pull-request and
-local builds without the secrets are signed with a debug key and are only for testing.
+local builds without the secrets are signed with a debug key and are only for testing. Every build signed with the
+release key is checked against the release certificate (SHA-256 `5afd37df…aaa9fb30`); a release build
+that is not signed with it fails instead of publishing an APK that can't update the installed app.
